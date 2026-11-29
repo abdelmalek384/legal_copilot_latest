@@ -199,6 +199,7 @@ def _emit_incomplete_report(args, backend: str, exc: Exception, findings: list) 
     print(f"staged-object recovery could not safely complete: {exc}", file=sys.stderr)
     return 2
 
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Recover only verified staged original-file uploads; no orphan deletion."
