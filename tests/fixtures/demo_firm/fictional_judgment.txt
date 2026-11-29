@@ -1,0 +1,10 @@
+FICTIONAL TEST DOCUMENT — NOT A COURT JUDGMENT OR LEGAL PRECEDENT
+Document ID: DEMO-JUDGMENT-001
+Simulated date: 2026-03-05
+Simulated forum: محكمة افتراضية — دائرة تجريبية
+Fictional parties: أحمد المثال ضد شركة النماذج الوهمية
+
+SIMULATED DISPOSITION:
+For interface demonstration only, the fictional panel records that the sample claim is accepted for the invented amount of EGP 2,500, subject to the fictional scenario's stated facts.
+
+This is fabricated text. It is not issued by any court, does not quote or summarize any real judgment or statute, creates no deadline, and must never be cited as law or legal authority.
