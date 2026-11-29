@@ -10,3 +10,5 @@ Evidence log; no retroactive certification.
 
 ## Evidence requirements
 Record exact commit SHA, supported runtime, command, exit status, test output/count, and whether local or CI. Separate source inspection, synthetic harnesses, CI, staging, and live acceptance. Never claim unexecuted tests passed.
+
+| 2026-11-29 | PR #2051 head `9c8b5a92640f7c9b3b51f3cace00cbb458daf2de` | Draft implementation and synthetic tests; workflow command `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` is registered in `.github/workflows/tests.yml` and security matrix. Local checkout attempt: `git clone --depth 1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_today` | Not executed locally; clone failed (DNS resolution). CI not yet confirmed. | Implementation/CI-pending |
