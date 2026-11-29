@@ -306,7 +306,7 @@ def main() -> int:
             count, tenant_findings = _process_tenant(database_path, firm_id, store, args.apply)
             recovered += count
             findings.extend(tenant_findings)
-    except (RuntimeError, ValueError, sqlite3.Error, TenantCatalogError, ObjectStorageError) as exc:
+    except (OSError, RuntimeError, ValueError, sqlite3.Error, TenantCatalogError, ObjectStorageError) as exc:
         return _emit_incomplete_report(args, backend, exc, findings)
 
     unresolved = any(
