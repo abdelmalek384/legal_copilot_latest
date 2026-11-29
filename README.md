@@ -44,6 +44,29 @@ Open http://127.0.0.1:8000 on the same machine. The launchers and commands initi
 
 The repository includes case-management workflows, profile-separated storage, Arabic lexical retrieval, citation checks, and fail-closed source-only behavior. These are software capabilities with automated tests; they do not establish the correctness of legal content.
 
+## Fictional demo firm (isolated local testing)
+
+Use this workflow only with the local development database paths shown above. It creates a separate tenant marked `is_demo=1`, with ten fictional Arabic case records, draft-only sample deadlines and fees, and one explicitly non-collectible demo invoice. It does not import client records or legal-source content.
+
+After setting `COPILOT_CONTROL_DB`, `COPILOT_TENANT_DB_ROOT`, and `COPILOT_CORPUS_DB` as shown in Quick start, create a demo owner. The password is entered at a hidden prompt; do not put it on the command line:
+
+```bash
+python manage.py demo-firm create \
+  --firm-name "مكتب تجريبي — Legal Copilot" \
+  --owner-name "مدير المكتب التجريبي" \
+  --owner-email demo-owner@example.test
+```
+
+Start the local server with `./start_mac.command` (Mac) or the Windows launcher, then sign in using the demo-owner email and the password entered at creation. Use only fictional names and documents during the rehearsal. The demo tenant is excluded from ordinary pilot metrics.
+
+To remove a demo tenant after the rehearsal, first remove any retained original-file objects through the approved document-deletion workflow. Then use the reported numeric `firm_id`:
+
+```bash
+python manage.py demo-firm remove --firm-id 123 --confirm-remove
+```
+
+Removal refuses ordinary firms and demo tenants that still have original-file objects. It disables the demo firm, revokes its memberships, and removes its tenant database. Replace `123` with the actual ID; never run the command against a non-demo firm. This is a local test-data lifecycle, not a production cleanup procedure.
+
 ## Lawyer answer ratings
 
 Every assistant answer displays a trust-tier badge. Firm users can save or update a private quality assessment (overall answer verdict, cited-article accuracy, expected article IDs, answerability and optional notes) directly beneath the answer in Legal Research. Firm administrators can list current firm ratings and export the structured CSV. Ratings are provisional quality feedback, not legal-source verification, counsel approval, model-training consent, or permission to reuse firm data outside that firm. See [the rating/export contract](docs/answer_rating_export_contract.md).
