@@ -2061,5 +2061,10 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("control.removeAttribute('aria-busy')", helper)
         self.assertIn("control.textContent=label", helper)
 
+    def test_mobile_data_tables_can_scroll_without_forcing_page_width(self):
+        self.assertIn("@media(max-width:800px){#main table{display:block;max-width:100%;overflow-x:auto", HTML)
+        self.assertIn("#main table th,#main table td{white-space:normal;overflow-wrap:anywhere;min-width:72px}", HTML)
+        self.assertIn("#main table caption{white-space:normal;text-align:start}", HTML)
+
 if __name__ == "__main__":
     unittest.main()
