@@ -29,7 +29,11 @@ def _fernet(environ: Mapping[str, str] | None = None) -> Fernet:
 def encrypt_totp_secret(secret: str, *, environ: Mapping[str, str] | None = None) -> str:
     if not isinstance(secret, str) or not secret:
         raise MFAConfigurationError("TOTP secret is invalid")
-    return _fernet(environ).encrypt(secret.encode("ascii")).decode("ascii")
+    try:
+        encoded = secret.encode("ascii")
+    except UnicodeEncodeError as exc:
+        raise MFAConfigurationError("TOTP secret must contain ASCII characters") from exc
+    return _fernet(environ).encrypt(encoded).decode("ascii")
 
 
 def decrypt_totp_secret(ciphertext: str, *, environ: Mapping[str, str] | None = None) -> str:
