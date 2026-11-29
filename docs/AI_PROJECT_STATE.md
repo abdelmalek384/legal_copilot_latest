@@ -19,7 +19,7 @@ Controlled law-firm pilot. Fail-closed source trust, tenant isolation, security,
 - No repository tests executed. No legal permissions, status, or real-source data altered.
 
 ## Next implementation action
-Implement adapter exposure and candidate retrieval with synthetic evidence only, exact version/source binding and firm/environment/policy gate; test isolation and malformed/missing evidence. Current workspace cannot clone GitHub (DNS resolution failed), so source changes/test execution are blocked until a checkout/runtime is available. Do not claim implementation or tests passed.
+Verify exact-head CI for PR #2051 and fix any test failures; then review the integration boundary, isolation regressions, and source-status/answer hand-off. Current workspace cannot clone GitHub (DNS resolution failed), so full repository test execution is blocked. Do not claim unexecuted tests passed.
 
 
 ## Session update — 2026-11-29 (draft PR #2051)
