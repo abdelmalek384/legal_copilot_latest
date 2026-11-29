@@ -171,7 +171,6 @@ def _process_tenant(database_path: Path, firm_id: int, store, apply: bool):
     return recovered, findings
 
 
-
 def _emit_incomplete_report(args, backend: str, exc: Exception, findings: list) -> int:
     """Emit an explicit fail-closed report when recovery cannot finish."""
     if args.json:
