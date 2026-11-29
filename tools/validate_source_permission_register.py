@@ -158,7 +158,7 @@ def validate(data: object) -> list[str]:
 
         sid = source.get("source_id")
         if not isinstance(sid, str) or not sid:
-            errors.append(f"{label} requires non-empty source_id")
+            errors.append(f"{label}.source_id must be a 1-128 character ASCII identifier using letters, digits, dot, underscore, or hyphen")
         elif not SOURCE_ID_PATTERN.fullmatch(sid):
             errors.append(f"{label}.source_id must be a 1-128 character ASCII identifier using letters, digits, dot, underscore, or hyphen")
         elif sid in seen:

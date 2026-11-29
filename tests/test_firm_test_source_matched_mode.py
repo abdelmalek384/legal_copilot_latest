@@ -95,6 +95,7 @@ class FirmTestSourceMatchedModeTests(unittest.TestCase):
     def test_enabled_test_firm_accepts_packet_nested_in_citation_provenance(self):
         hit = source_hit()
         hit.pop("source_match_evidence")
+        hit["provenance"]["source_match_evidence"] = synthetic_source_match_evidence()
         with patch.dict(os.environ, {
             "COPILOT_ENV": "test",
             "LEGAL_FIRM_TEST_SOURCE_MATCHED": "1",
