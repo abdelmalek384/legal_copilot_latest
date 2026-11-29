@@ -191,3 +191,5 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Added regressions in `tests/test_database_backup_bundle.py`. This module is already registered in both `scripts/security_regression_check.sh` and `.github/workflows/tests.yml`.
 - Commits: `5bc54707c73f11e5a10577174b52cba240b5f43e` and `aa21e4b176cccf7bdea7b95368b24866f92f7054`.
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
+
+- 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.

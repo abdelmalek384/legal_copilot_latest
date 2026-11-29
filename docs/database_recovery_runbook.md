@@ -90,7 +90,7 @@ A backup bundle must not be created while any tenant original-file metadata rema
 
        python tools/recover_staged_original_files.py --apply --quiesced --json
 
-   The command requires both flags together. It finalizes verified staged bytes and updates tenant metadata transactionally. If storage finalization fails, the metadata transaction rolls back and the staged bytes must remain available for another reviewed attempt.
+   The command requires both flags together. It finalizes verified staged bytes and updates tenant metadata transactionally. If storage finalization fails, the metadata transaction rolls back and the staged bytes must remain available for another reviewed attempt. If the JSON report has `status: error` or `report_complete: false`, the mutation and finding counts are unknown and the findings may be partial: stop, do not repeat `--apply`, preserve staged and finalized bytes, and inspect the tenant metadata and storage under quiescence before another attempt. The error report is a stop signal, not proof that no mutation occurred.
 5. Re-run the command without --apply. Require recovered_count to be zero, manual_review_required to be false, and no remaining recovery candidates. Then run the backend-appropriate read-only reconciliation:
    - Local staging: python tools/reconcile_original_file_storage.py --json
    - S3 staging: python tools/reconcile_s3_original_file_storage.py --json
