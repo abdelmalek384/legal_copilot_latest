@@ -209,5 +209,6 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
         self.assertIsNone(report["mutations_performed"])
         self.assertIn("synthetic runtime failure", stderr.getvalue())
 
+
 if __name__ == "__main__":
     unittest.main()
