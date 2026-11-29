@@ -171,7 +171,7 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
         self.assertEqual(exit_code, 2)
         self.assertEqual(report["status"], "error")
         self.assertEqual(report["error"]["code"], "recovery_incomplete")
-        self.assertEqual(report["error"]["type"], "OSError")
+        self.assertEqual(report["error"]["type"], "RuntimeError")
         self.assertTrue(report["manual_review_required"])
         self.assertFalse(report["report_complete"])
         self.assertFalse(report["findings_complete"])
