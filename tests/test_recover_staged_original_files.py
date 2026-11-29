@@ -201,7 +201,7 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
         report = json.loads(stdout.getvalue())
         self.assertEqual(exit_code, 2)
         self.assertEqual(report["status"], "error")
-        self.assertEqual(report["error"]["type"], "RuntimeError")
+        self.assertEqual(report["error"]["type"], "OSError")
         self.assertTrue(report["manual_review_required"])
         self.assertFalse(report["report_complete"])
         self.assertFalse(report["findings_complete"])
