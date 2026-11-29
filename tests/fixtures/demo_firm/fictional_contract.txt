@@ -1,0 +1,12 @@
+FICTIONAL TEST DOCUMENT — NOT A REAL CONTRACT
+Document ID: DEMO-CONTRACT-001
+Date: 2026-02-10
+Parties: شركة الأفق الافتراضية (Fictional Horizon LLC) and مؤسسة النهر التجريبية (Demo River Establishment)
+Subject: Supply of 40 fictional office chairs.
+
+1. Delivery: The supplier will deliver the sample chairs to the fictional address "12 شارع الاختبار، مدينة افتراضية".
+2. Price: The total demonstration price is EGP 48,000 (forty-eight thousand Egyptian pounds), used only as invented test data.
+3. Payment: A fictional deposit of EGP 8,000 is recorded as paid; the remainder is due 14 calendar days after the simulated delivery date.
+4. Inspection: The fictional buyer has five days to record defects in the demo workflow.
+
+This document, all parties, dates, addresses, amounts, and terms are invented. It is not legal advice, an enforceable agreement, or evidence of Egyptian law.

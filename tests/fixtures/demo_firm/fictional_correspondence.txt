@@ -1,0 +1,14 @@
+FICTIONAL TEST DOCUMENT — NOT A REAL EMAIL
+From: منى سالم (fictional demo user) <mona@example.test>
+To: كريم فوزي (fictional demo user) <karim@example.test>
+Date: 2026-02-18
+Subject: DEMO — delivery inspection
+
+Hello,
+
+The forty sample chairs for DEMO-CONTRACT-001 arrived at the fictional test address on 17 February 2026. Our invented inspection checklist records three chairs with cosmetic marks. Please record a fictional follow-up task for 24 February 2026.
+
+Regards,
+Mona
+
+All names, addresses, email addresses, events, and dates are synthetic placeholders created solely for software testing. Do not contact these addresses or rely on this text as evidence.
