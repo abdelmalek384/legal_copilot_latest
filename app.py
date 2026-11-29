@@ -1247,7 +1247,11 @@ def _search_source_matched_candidates(c, q, firm_id, as_of, k):
     if not expanded_qt:
         return []
     fts_query = " OR ".join('"%s"' % token.replace('"', '""') for token in expanded_qt)
-    rows = c.execute(_SOURCE_MATCHED_SEARCH_SQL, (fts_query, as_of, as_of)).fetchall()
+    try:
+        rows = c.execute(_SOURCE_MATCHED_SEARCH_SQL, (fts_query, as_of, as_of)).fetchall()
+    except sqlite3.OperationalError:
+        # Legacy/unmigrated corpus databases or unavailable FTS/schema fail closed.
+        return []
     qg, expanded_qg = grams(q), grams(" ".join(expanded_qt))
     ranked = []
     for row in rows:
