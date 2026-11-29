@@ -171,6 +171,34 @@ def _process_tenant(database_path: Path, firm_id: int, store, apply: bool):
     return recovered, findings
 
 
+
+def _emit_incomplete_report(args, backend: str, exc: Exception, findings: list) -> int:
+    """Emit an explicit fail-closed report when recovery cannot finish."""
+    if args.json:
+        payload = {
+            "status": "error",
+            "backend": backend,
+            "apply": args.apply,
+            "quiescence_asserted": args.quiesced,
+            "recovered_count": None,
+            "findings": findings,
+            "findings_complete": False,
+            "mutations_performed": None,
+            "manual_review_required": True,
+            "report_complete": False,
+            "error": {
+                "code": "recovery_incomplete",
+                "type": type(exc).__name__,
+                "message": (
+                    "Recovery stopped before a complete report was produced. "
+                    "Inspect stderr and storage/database state before retrying."
+                ),
+            },
+        }
+        print(json.dumps(payload, sort_keys=True))
+    print(f"staged-object recovery could not safely complete: {exc}", file=sys.stderr)
+    return 2
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Recover only verified staged original-file uploads; no orphan deletion."
@@ -190,16 +218,26 @@ def main() -> int:
 
     backend = os.environ.get("COPILOT_OBJECT_STORAGE_BACKEND", "local").strip().lower()
     production = os.environ.get("COPILOT_ENV", "").strip().lower() in {"prod", "production"}
+    findings = []
+    recovered = 0
     if backend == "local":
         if production:
-            parser.error("local filesystem recovery is disabled in production mode")
+            return _emit_incomplete_report(
+                args, backend, RuntimeError("local filesystem recovery is disabled in production mode"), findings
+            )
         if not args.object_root:
-            parser.error("set COPILOT_OBJECT_STORAGE_ROOT or pass --object-root")
+            return _emit_incomplete_report(
+                args, backend, RuntimeError("set COPILOT_OBJECT_STORAGE_ROOT or pass --object-root"), findings
+            )
     elif backend == "s3":
         if args.object_root:
-            parser.error("--object-root is only valid for the local backend")
+            return _emit_incomplete_report(
+                args, backend, RuntimeError("--object-root is only valid for the local backend"), findings
+            )
     else:
-        parser.error("COPILOT_OBJECT_STORAGE_BACKEND must be local or s3")
+        return _emit_incomplete_report(
+            args, backend, RuntimeError("COPILOT_OBJECT_STORAGE_BACKEND must be local or s3"), findings
+        )
 
     try:
         runtime = DatabaseRuntime.from_env()
@@ -264,15 +302,12 @@ def main() -> int:
         finally:
             control.close()
 
-        findings = []
-        recovered = 0
         for firm_id, database_path in tenant_paths:
             count, tenant_findings = _process_tenant(database_path, firm_id, store, args.apply)
             recovered += count
             findings.extend(tenant_findings)
     except (RuntimeError, ValueError, sqlite3.Error, TenantCatalogError, ObjectStorageError) as exc:
-        print(f"staged-object recovery could not safely complete: {exc}", file=sys.stderr)
-        return 2
+        return _emit_incomplete_report(args, backend, exc, findings)
 
     unresolved = any(
         item["status"] in {"manual_review_required", "skipped_concurrent_change"}
