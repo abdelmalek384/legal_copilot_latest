@@ -2051,5 +2051,15 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("'aria-controls':'login-password'", login)
         self.assertIn("p.type=p.type==='password'?'text':'password'", login)
 
+
+    def test_shared_action_button_announces_pending_state_and_restores_label(self):
+        helper_start = HTML.index("const actionButton=")
+        helper_end = HTML.index("function applyMotionPreference()", helper_start)
+        helper = HTML[helper_start:helper_end]
+        self.assertIn("control.setAttribute('aria-busy','true')", helper)
+        self.assertIn("control.textContent=uiText('جار التنفيذ…','Working…')", helper)
+        self.assertIn("control.removeAttribute('aria-busy')", helper)
+        self.assertIn("control.textContent=label", helper)
+
 if __name__ == "__main__":
     unittest.main()
