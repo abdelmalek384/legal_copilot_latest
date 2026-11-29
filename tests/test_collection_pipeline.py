@@ -336,7 +336,7 @@ class CollectionPipelineTests(unittest.TestCase):
             meta_dir.mkdir()
             current = meta_dir / "TEST-LAW.json"
             current.write_text('{"document_id":"TEST-LAW","document_id":"OTHER"}', encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "unreadable or ambiguous"):
+            with self.assertRaisesRegex(ValueError, "unreadable, ambiguous"):
                 collector.persist_metadata(out, "TEST-LAW", {"document_id": "TEST-LAW"})
             self.assertEqual(current.read_text(encoding="utf-8"), '{"document_id":"TEST-LAW","document_id":"OTHER"}')
 
@@ -732,37 +732,41 @@ class CollectionPipelineTests(unittest.TestCase):
                 collector.sha256_file(fifo)
 
     def test_manifest_reader_rejects_symlink_swap_between_check_and_open(self):
-        target = self.root / "manifest-race.json"
-        target.write_text(json.dumps({"documents": []}), encoding="utf-8")
-        outside = self.root / "outside-manifest.json"
-        outside.write_text(json.dumps({"documents": []}), encoding="utf-8")
-        real_open = collector.os.open
-        swapped = False
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            target = root / "manifest-race.json"
+            target.write_text(json.dumps({"documents": []}), encoding="utf-8")
+            outside = root / "outside-manifest.json"
+            outside.write_text(json.dumps({"documents": []}), encoding="utf-8")
+            real_open = collector.os.open
+            swapped = False
 
-        def replace_before_open(path, flags, *args, **kwargs):
-            nonlocal swapped
-            if Path(path) == target and not swapped:
-                swapped = True
-                target.unlink()
-                target.symlink_to(outside)
-            return real_open(path, flags, *args, **kwargs)
+            def replace_before_open(path, flags, *args, **kwargs):
+                nonlocal swapped
+                if Path(path) == target and not swapped:
+                    swapped = True
+                    target.unlink()
+                    target.symlink_to(outside)
+                return real_open(path, flags, *args, **kwargs)
 
-        with patch.object(collector.os, "open", side_effect=replace_before_open):
-            with self.assertRaises((OSError, ValueError)):
-                collector.load_manifest(target)
-        self.assertTrue(swapped)
+            with patch.object(collector.os, "open", side_effect=replace_before_open):
+                with self.assertRaises((OSError, ValueError)):
+                    collector.load_manifest(target)
+            self.assertTrue(swapped)
 
     def test_manifest_reader_rejects_fifo_and_oversized_inputs(self):
         import os
-        if hasattr(os, "mkfifo"):
-            fifo = self.root / "manifest.fifo"
-            os.mkfifo(fifo)
-            with self.assertRaises((OSError, ValueError)):
-                collector.load_manifest(fifo)
-        oversized = self.root / "oversized-manifest.json"
-        oversized.write_bytes(b" " * (5 * 1024 * 1024 + 1))
-        with self.assertRaises(ValueError):
-            collector.load_manifest(oversized)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            if hasattr(os, "mkfifo"):
+                fifo = root / "manifest.fifo"
+                os.mkfifo(fifo)
+                with self.assertRaises((OSError, ValueError)):
+                    collector.load_manifest(fifo)
+            oversized = root / "oversized-manifest.json"
+            oversized.write_bytes(b" " * (5 * 1024 * 1024 + 1))
+            with self.assertRaises(ValueError):
+                collector.load_manifest(oversized)
 
 
     def test_extract_text_reads_plain_text_from_stable_original_bytes(self):
