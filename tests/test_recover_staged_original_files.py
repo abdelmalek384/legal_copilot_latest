@@ -171,7 +171,7 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
         self.assertEqual(exit_code, 2)
         self.assertEqual(report["status"], "error")
         self.assertEqual(report["error"]["code"], "recovery_incomplete")
-        self.assertEqual(report["error"]["type"], "RuntimeError")
+        self.assertEqual(report["error"]["type"], "OSError")
         self.assertTrue(report["manual_review_required"])
         self.assertFalse(report["report_complete"])
         self.assertFalse(report["findings_complete"])
@@ -191,7 +191,7 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
                 ]),
                 patch(
                     "tools.recover_staged_original_files.DatabaseRuntime.from_env",
-                    side_effect=RuntimeError("synthetic runtime failure"),
+                    side_effect=OSError("synthetic filesystem failure"),
                 ),
                 patch.object(sys, "stdout", stdout),
                 patch.object(sys, "stderr", stderr),
@@ -207,7 +207,7 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
         self.assertFalse(report["findings_complete"])
         self.assertIsNone(report["recovered_count"])
         self.assertIsNone(report["mutations_performed"])
-        self.assertIn("synthetic runtime failure", stderr.getvalue())
+        self.assertIn("synthetic filesystem failure", stderr.getvalue())
 
 
 if __name__ == "__main__":
