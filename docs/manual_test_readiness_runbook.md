@@ -14,12 +14,8 @@ This runbook consolidates the shortest safe manual acceptance path for a control
 - [ ] Proxy trust: verify client identity is accepted only through configured trusted proxies; untrusted forwarded headers cannot alter identity or throttling.
 - [ ] Authorization: verify privileged routes reject non-authorized roles and inactive memberships.
 
-## P0: Original-file lifecycle (staging only)
-- [ ] Reconcile synthetic object key, tenant binding, size, and SHA-256 before lifecycle action.
-- [ ] Verify legal hold and incomplete/in-flight states refuse purge.
-- [ ] Verify purge requires distinct requester/approver/operator roles and expected object fingerprint.
-- [ ] Witness recovery of a synthetic encrypted bundle into an isolated target; record actual outcome, integrity, and recovery duration.
-- [ ] Do not perform a live purge until the AWS/KMS/IAM policy and independent no-writer acceptance prerequisites in issue #886 are complete.
+## P0: Fictional-data file lifecycle (owner's Mac)
+- [ ] Exercise upload, firm-bound access, deletion and restore flows using fixture files only; do not use live AWS resources.
 
 ## P1: Reminder delivery acceptance (synthetic records)
 - [ ] Preview scheduler output in dry-run mode and confirm deterministic due items and recipients.
@@ -29,7 +25,7 @@ This runbook consolidates the shortest safe manual acceptance path for a control
 
 ## P1: Bilingual research workflow and accessibility
 - [ ] Arabic RTL and English LTR: research scope, result status, exact passage, source/version provenance, citation copy, and memo export.
-- [ ] Confirm unverified sources are not presented as verified/current law and firm documents are not blended with corpus sources.
+- [ ] Confirm fictional/demo sources are clearly labeled and firm documents are not blended with corpus sources.
 - [ ] Keyboard-only: navigation, dialogs, focus return, Escape, form errors, disclosure state, and copy actions.
 - [ ] Screen reader: labels, async status, result summaries, dialog naming, and error association.
 - [ ] Reflow/zoom/contrast: 320px, 390px, tablet, desktop, 200% zoom, forced colors, and representative WCAG contrast pairs.
