@@ -26,5 +26,5 @@ Implement adapter exposure and candidate retrieval with synthetic evidence only,
 - Implemented the separate source-matched candidate query and retrieval helper on branch `issue-1903-source-matched-candidate-retrieval`, PR #2051.
 - Retrieval is gated by the explicit non-production firm feature switch and policy-approval switch. Candidate rows require `verified=0`, `in_force=0`, pending source/lawyer review, unknown/under-review legal status, exact source/version evidence identity, all six rights-use records, date/hash checks, and no lawyer-approval/failure event. Retrieved hits must pass the existing `source_matched_unreviewed` classifier.
 - Added synthetic candidate retrieval regressions and CI/security-matrix registration. No Law 14/2025 content is enabled.
-- Local execution remains blocked: shallow Git clone failed with DNS/network resolution error. CI on exact head is pending; no test pass or pilot acceptance is claimed.
+- Local execution remains blocked: shallow Git clone failed with DNS/network resolution error. CI on exact head remains unconfirmed. A local standalone SQLite SQL sanity check returned one synthetic row (Python 3.13.5 / SQLite 3.46.1); this is query syntax/shape only, not the repository test suite or full application integration. No test pass or pilot acceptance is claimed.
 - Main remains unchanged; PR #2051 is draft and unmerged.
