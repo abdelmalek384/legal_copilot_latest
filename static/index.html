@@ -4698,5 +4698,7 @@ body:has(.research-layout){background:#f3f5f8;color:#1d2c42;font-family:Inter,"N
  #side{flex-wrap:wrap!important;align-items:center!important}
  #side .primary-nav{flex:0 0 100%!important;width:100%!important;max-width:100%!important;min-width:0!important;order:10!important;min-height:46px!important}
 }
+/* Ensure compact table cells may wrap even where legacy rules set table-wide nowrap. */
+@media(max-width:800px){#main table th,#main table td{white-space:normal!important;overflow-wrap:anywhere!important;min-width:72px}#main table caption{white-space:normal!important;text-align:start!important}}
 </style>
 </html>
