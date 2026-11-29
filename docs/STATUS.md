@@ -2478,3 +2478,9 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Candidate query requires unverified/non-operative chunk flags, pending review state, under-review/unknown legal status, exact version/source linkage, current date-bound evidence, original and independent-copy hash checks, full six-use permission records, source-level permissions, and no lawyer-approval/failure event. Existing provenance and source-status classification remain the final per-hit fail-closed check.
 - The retrieval helper additionally checks the exact non-production firm feature gate and independent policy approval. Test regressions are synthetic and registered in CI/security matrix.
 - Local tests not run (GitHub DNS resolution failed); CI is pending. PR #2051 is draft/unmerged. No readiness percentage change is assigned pending verification.
+
+
+## #1903 draft retrieval query sanity — 2026-11-29
+- PR #2051 now also fails closed when the candidate query schema/FTS is unavailable and includes a second-version isolation regression.
+- A standalone SQL-only sanity check (Python 3.13.5 / SQLite 3.46.1, minimal synthetic schema) successfully executed the query and returned one fixture row. This does not validate the application adapter, migrations, source-status classifier, or the repository tests.
+- Exact-head workflow evidence remains unavailable. PR stays draft; no overall project/readiness change.
