@@ -106,6 +106,10 @@ class ResearchInspectorTests(unittest.TestCase):
             "amendment_history_verified": False,
             "review_evidence": [],
             "source_match_evidence": {
+                "source_id": "primary-source-1",
+                "version_id": 77,
+                "evidence_id": 101,
+                "evidence_revision": 1,
                 "validator_passed": True,
                 "original_capture_sha256": "a" * 64,
                 "independent_copy_sha256": "b" * 64,
