@@ -1199,7 +1199,7 @@ _CORPUS_EXACT_ARTICLE_SQL = (
 
 
 _SOURCE_MATCHED_SEARCH_SQL = (
-    "SELECT chunks.*, bm25(chunks_fts) AS r, s.source_class AS source_type "
+    "SELECT chunks.*, bm25(chunks_fts) AS r, s.source_class AS source_type, d.source_id AS matched_source_id "
     "FROM chunks_fts JOIN chunks ON chunks.id=chunks_fts.rowid "
     "JOIN legal_document_versions v ON v.version_id=chunks.document_version_id "
     "JOIN legal_documents d ON d.document_id=v.document_id "
@@ -1259,7 +1259,7 @@ def _search_source_matched_candidates(c, q, firm_id, as_of, k):
         provenance = citation_provenance(c, version_id)
         if (not isinstance(provenance, dict) or provenance.get("status") != "registry_linked"
                 or provenance.get("version_id") != version_id
-                or provenance.get("source_id") != provenance.get("source_id")):
+                or provenance.get("source_id") != row.get("matched_source_id")):
             continue
         source_id = provenance.get("source_id")
         if not isinstance(source_id, str) or not source_id.strip():
