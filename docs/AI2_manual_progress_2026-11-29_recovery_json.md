@@ -11,7 +11,7 @@ Changes on branch `ai2/structured-recovery-error-report-20261129`:
 - JSON-mode preflight and runtime failures now emit `status=error`, `report_complete=false`, `findings_complete=false`, `manual_review_required=true`, and an error code/type.
 - Incomplete reports explicitly set `recovered_count` and `mutations_performed` to null, rather than implying zero mutations; completed-tenant findings may be partial.
 - A safe generic JSON message is emitted while the detailed diagnostic remains on stderr.
-- Added two regressions in the existing recovery test module for a production-local preflight refusal and a synthetic runtime/configuration exception.
+- Added two regressions in the existing recovery test module for a production-local preflight refusal and a synthetic filesystem exception.
 - Updated the recovery runbook to require a stop/review procedure for incomplete reports and prohibit repeating `--apply` without inspecting storage and tenant metadata.
 
 **Files changed:**
