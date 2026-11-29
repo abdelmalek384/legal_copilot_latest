@@ -98,6 +98,7 @@ tests=(
   test_legal_release_readiness.py
   test_legal_candidate_catalog.py
   test_legal_corpus_audit.py
+  test_source_matched_candidate_retrieval.py
   test_source_permission_register.py
   test_legal_versioned_registry.py
   test_amendment_relationship_validator.py
