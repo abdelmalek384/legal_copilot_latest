@@ -28,6 +28,8 @@ jobs:
         run: PYTHONPATH=. python tests/test_research_inspector.py
       - name: Test firm-test source-matched answer tier
         run: PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py
+      - name: Test isolated source-matched candidate retrieval
+        run: PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py
 
   test:
     runs-on: ubuntu-latest
