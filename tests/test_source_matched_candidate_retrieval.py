@@ -132,6 +132,29 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
             with self.subTest(env=env):
                 self.assertEqual(self._search(env), [])
 
+    def test_evidence_for_one_version_is_not_reused_for_another_version(self):
+        self.db.execute(
+            "INSERT INTO legal_document_versions("
+            "version_id,document_id,version_label,source_url,original_sha256,publication_date,"
+            "effective_date,gazette_issue,gazette_pages,legal_status,review_status,"
+            "authenticity_verified,status_verified,amendment_history_verified,permission_evidence"
+            ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (102, "synthetic-doc-1", "synthetic-v2", "https://example.test/source-v2",
+             "c" * 64, "2025-06-03", "2025-10-01", "Synthetic Gazette 2", "3-4",
+             "under_review", "pending_source_review", 0, 0, 0,
+             "Synthetic version-level permission evidence."),
+        )
+        self.db.execute(
+            "INSERT INTO chunks(ref,article,page,text,norm,document_version_id,in_force,verified) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            ("SYNTHETIC-ARTICLE-2", "1", "3",
+             "The fictional employer must give written notice.",
+             "fictional employer written notice", 102, 0, 0),
+        )
+        self.db.commit()
+        hits = self._search()
+        self.assertEqual([hit["document_version_id"] for hit in hits], [101])
+
     def test_verified_chunk_never_enters_source_matched_candidate_scope(self):
         self.db.execute("UPDATE chunks SET verified=1 WHERE document_version_id=101")
         self.db.commit()
