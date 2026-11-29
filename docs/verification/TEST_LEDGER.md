@@ -12,3 +12,5 @@ Evidence log; no retroactive certification.
 Record exact commit SHA, supported runtime, command, exit status, test output/count, and whether local or CI. Separate source inspection, synthetic harnesses, CI, staging, and live acceptance. Never claim unexecuted tests passed.
 
 | 2026-11-29 | PR #2051 head `9c8b5a92640f7c9b3b51f3cace00cbb458daf2de` | Draft implementation and synthetic tests; workflow command `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` is registered in `.github/workflows/tests.yml` and security matrix. Local checkout attempt: `git clone --depth 1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_today` | Not executed locally; clone failed (DNS resolution). CI not yet confirmed. | Implementation/CI-pending |
+
+| 2026-11-29 | PR #2051 head `8f1c87c12b94be7dcccabcc900836a60c6914feb` | Standalone SQLite sanity check using the candidate-query SQL and minimal synthetic schema (Python 3.13.5; SQLite 3.46.1) | Query parsed and returned 1 synthetic candidate row; **not** full app, migration, or repository test evidence. GitHub CI remains unconfirmed. | SQL-only sanity |
