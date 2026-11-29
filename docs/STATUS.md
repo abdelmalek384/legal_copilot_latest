@@ -2471,3 +2471,10 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Direct-main commit: `9da78afdc3e5bea98b5fbaad795072e7b7d3d079`.
 - PR #2042 was reviewed and squash-merged as `039e7249ce365050977037d187f758005c411cb0`: the claim-support numeric tokenizer now recognizes Arabic percent symbol `٪` as a unit marker and adds regression coverage for matching `10٪` to `10 بالمئة` and rejecting evidence without the unit. Tests were authored but not executed; this is lexical consistency only.
 - Overall project readiness estimate remains **76.8%** (+0.0 pp) because neither repository tests nor app/tenant/browser acceptance have been executed. Lawyer verification remains **0%**; pilot remains **NOT READY**.
+
+
+## AI-2 source-matched retrieval integration draft — 2026-11-29
+- Draft PR #2051 implements a dedicated candidate-search SQL path and retrieval helper for the isolated `firm_test_source_matched` scope. It does not alter verified-corpus query gates.
+- Candidate query requires unverified/non-operative chunk flags, pending review state, under-review/unknown legal status, exact version/source linkage, current date-bound evidence, original and independent-copy hash checks, full six-use permission records, source-level permissions, and no lawyer-approval/failure event. Existing provenance and source-status classification remain the final per-hit fail-closed check.
+- The retrieval helper additionally checks the exact non-production firm feature gate and independent policy approval. Test regressions are synthetic and registered in CI/security matrix.
+- Local tests not run (GitHub DNS resolution failed); CI is pending. PR #2051 is draft/unmerged. No readiness percentage change is assigned pending verification.
