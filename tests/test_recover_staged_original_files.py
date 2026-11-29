@@ -189,7 +189,10 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
                 patch.object(sys, "argv", [
                     "recover_staged_original_files.py", "--object-root", str(self.object_root), "--json",
                 ]),
-                patch("tools.recover_staged_original_files.DatabaseRuntime.from_env", side_effect=RuntimeError("synthetic runtime failure")),
+                patch(
+                    "tools.recover_staged_original_files.DatabaseRuntime.from_env",
+                    side_effect=RuntimeError("synthetic runtime failure"),
+                ),
                 patch.object(sys, "stdout", stdout),
                 patch.object(sys, "stderr", stderr),
             ):
@@ -205,8 +208,6 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
         self.assertIsNone(report["recovered_count"])
         self.assertIsNone(report["mutations_performed"])
         self.assertIn("synthetic runtime failure", stderr.getvalue())
-
-
 
 if __name__ == "__main__":
     unittest.main()
