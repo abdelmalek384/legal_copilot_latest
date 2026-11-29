@@ -185,10 +185,14 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
         with patch.dict(os.environ, {
             "COPILOT_ENV": "development", "COPILOT_OBJECT_STORAGE_BACKEND": "local",
         }, clear=False):
-            with patch.object(sys, "argv", [
-                "recover_staged_original_files.py", "--object-root", str(self.object_root), "--json",
-            ]), patch("tools.recover_staged_original_files.DatabaseRuntime.from_env", side_effect=RuntimeError("synthetic runtime failure")), \
-                 patch.object(sys, "stdout", stdout), patch.object(sys, "stderr", stderr):
+            with (
+                patch.object(sys, "argv", [
+                    "recover_staged_original_files.py", "--object-root", str(self.object_root), "--json",
+                ]),
+                patch("tools.recover_staged_original_files.DatabaseRuntime.from_env", side_effect=RuntimeError("synthetic runtime failure")),
+                patch.object(sys, "stdout", stdout),
+                patch.object(sys, "stderr", stderr),
+            ):
                 exit_code = recovery_main()
 
         report = json.loads(stdout.getvalue())
