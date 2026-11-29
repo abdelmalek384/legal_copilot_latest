@@ -1,11 +1,15 @@
+import io
+import json
+import os
 import sqlite3
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
 
 from original_file_storage import LocalPrivateObjectStore, ObjectStorageError
-from tools.recover_staged_original_files import _process_tenant
+from tools.recover_staged_original_files import _process_tenant, main as recovery_main
 
 
 class RecoverStagedOriginalFilesTests(unittest.TestCase):
@@ -151,6 +155,53 @@ class RecoverStagedOriginalFilesTests(unittest.TestCase):
         self.assertTrue(staged_path.is_file())
         self.assertEqual(staged_path.read_bytes(), b"keep recovery bytes")
         self.assertEqual(self.store.object_presence(7, staged.object_id), (True, False))
+
+    def test_json_preflight_failure_is_explicit_and_fail_closed(self):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.dict(os.environ, {
+            "COPILOT_ENV": "production", "COPILOT_OBJECT_STORAGE_BACKEND": "local",
+        }, clear=False):
+            with patch.object(sys, "argv", [
+                "recover_staged_original_files.py", "--object-root", str(self.object_root), "--json",
+            ]), patch.object(sys, "stdout", stdout), patch.object(sys, "stderr", stderr):
+                exit_code = recovery_main()
+
+        report = json.loads(stdout.getvalue())
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(report["status"], "error")
+        self.assertEqual(report["error"]["code"], "recovery_incomplete")
+        self.assertEqual(report["error"]["type"], "RuntimeError")
+        self.assertTrue(report["manual_review_required"])
+        self.assertFalse(report["report_complete"])
+        self.assertFalse(report["findings_complete"])
+        self.assertIsNone(report["recovered_count"])
+        self.assertIsNone(report["mutations_performed"])
+        self.assertIn("disabled in production", stderr.getvalue())
+
+    def test_json_runtime_failure_marks_mutation_and_findings_counts_unknown(self):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.dict(os.environ, {
+            "COPILOT_ENV": "development", "COPILOT_OBJECT_STORAGE_BACKEND": "local",
+        }, clear=False):
+            with patch.object(sys, "argv", [
+                "recover_staged_original_files.py", "--object-root", str(self.object_root), "--json",
+            ]), patch("tools.recover_staged_original_files.DatabaseRuntime.from_env", side_effect=RuntimeError("synthetic runtime failure")), \
+                 patch.object(sys, "stdout", stdout), patch.object(sys, "stderr", stderr):
+                exit_code = recovery_main()
+
+        report = json.loads(stdout.getvalue())
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(report["status"], "error")
+        self.assertEqual(report["error"]["type"], "RuntimeError")
+        self.assertTrue(report["manual_review_required"])
+        self.assertFalse(report["report_complete"])
+        self.assertFalse(report["findings_complete"])
+        self.assertIsNone(report["recovered_count"])
+        self.assertIsNone(report["mutations_performed"])
+        self.assertIn("synthetic runtime failure", stderr.getvalue())
+
 
 
 if __name__ == "__main__":
