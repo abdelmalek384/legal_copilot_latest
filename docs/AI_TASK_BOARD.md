@@ -25,5 +25,5 @@ Checkpoint: 2026-11-28. Continuity baseline merged in #2048 (`2a16454`). Estimat
 
 ## 2026-11-30 update
 - PR #2051 contains additional synthetic regressions and test corrections, but exact-head test execution is not yet confirmed. Keep #1903 at 65% draft implementation; no acceptance percentage increase.
-- PR #2050 merged as `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`. Main app read-back SHA: `511d5a7b86c240cca2fd455a300e96c725567800`.
+- PR #2050 merged as `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`. Current main HEAD: `41f0306b7f344148a608570fdddd3144dc910c6b`; app-file blob SHA `511d5a7b86c240cca2fd455a300e96c725567800`.
 - Overall readiness is unchanged; pilot remains NOT READY.
