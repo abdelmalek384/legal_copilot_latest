@@ -11,6 +11,8 @@ Use Python **3.12**. The supported runtime has three separate database domains: 
 **Mac:** run `./start_mac.command` (or double-click it in Finder).  
 **Windows 10/11:** install Python 3.12 with the Python Launcher, then run `start_windows.bat`.
 
+Both local launchers require Python 3.12, install the hash-locked dependencies, run the fictional-fixture guard, initialize the separate local databases, and bootstrap the first firm when needed. The Windows launcher accepts `COPILOT_PORT` (default `8000`) to avoid port conflicts; in Command Prompt, set it before running `start_windows.bat` (for example, `set COPILOT_PORT=8001`). Both launchers bind only to `127.0.0.1` and refuse production mode.
+
 **Manual setup (Mac/Linux):**
 
 ```bash
