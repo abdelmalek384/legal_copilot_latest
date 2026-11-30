@@ -36,3 +36,10 @@ Verify exact-head CI for PR #2051 and fix any test failures; then review the int
 - Latest completed CI evidence is on superseded head `b597323b184757075c8b4154402b420c563112a1`: the focused retrieval module ran 11 tests with 1 error caused by that test's attempted delete of an append-only approved-use row; the test was repaired in later commits. Frontend UX contract remained failing (227 tests, 31 failures, 12 errors). Dependency audit passed; browser and CodeQL jobs were cancelled after the branch advanced.
 - Exact-head workflow evidence for `ccf6ff4534ba6f7a58e744a70fdb3cecff724fbf` is not visible yet. Local checkout remains blocked by DNS resolution. No test pass, legal activation, or pilot acceptance is claimed.
 - The repository's latest recorded whole-project estimate remains 76.8% in `docs/STATUS.md`; the earlier conversational 66% estimate was provisional and not a repository-calculated metric. No readiness increase is awarded.
+
+
+## 2026-11-30 focused CI acceptance update
+- Exact PR head read-back `4485adc60696d0e226eb6cee36a1b81ad198bc78` (code/test commit `ccf6ff4534ba6f7a58e744a70fdb3cecff724fbf`) passed the focused source-trust job: `tests/test_research_inspector.py` 35 tests, `tests/test_firm_test_source_matched_mode.py` 13 tests, and `tests/test_source_matched_candidate_retrieval.py` 13 tests, all OK (Python 3.12.16; GitHub Actions).
+- CodeQL/Bandit jobs and dependency audit passed. Browser acceptance remains failing: 21 tests, 2 failures and 6 errors. The frontend UX contract fails in both test and non-database jobs: 227 tests, 31 failures and 12 errors.
+- #1903 draft implementation estimate is revised to **80%** following focused exact-head test evidence; full UX/browser acceptance, independent review and staging/legal acceptance remain outstanding. Whole-project readiness remains **76.8%** (latest repository-recorded estimate; not independently revalidated), with no overall increase.
+- PR #2051 remains draft and unmerged; no main code changes or Law 14/2025 activation.
