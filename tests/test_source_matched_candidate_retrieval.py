@@ -185,6 +185,39 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         self.db.commit()
         self.assertEqual(self._search(), [])
 
+    def _public_search(self, separate_runtime, case_id=None, env=None):
+        env = self.env if env is None else env
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            app, "_central_source_permission_evidence", return_value=self.register
+        ), patch.object(
+            app, "_separate_runtime_enabled", return_value=separate_runtime
+        ), patch.object(app, "corpus_conn", return_value=self.db):
+            return app.search(
+                self.db, "fictional employer written notice", case_id=case_id,
+                k=5, firm_id=42, as_of=TODAY, scope="firm_test_source_matched",
+            )
+
+    def test_public_search_dispatches_in_both_runtime_modes(self):
+        for separate_runtime in (False, True):
+            with self.subTest(separate_runtime=separate_runtime):
+                hits = self._public_search(separate_runtime)
+                self.assertEqual([hit["document_version_id"] for hit in hits], [101])
+                self.assertEqual(hits[0]["scope"], "firm_test_source_matched")
+                self.assertFalse(hits[0]["verified"])
+                self.assertFalse(hits[0]["in_force"])
+
+    def test_public_search_scope_rejects_matter_documents_in_both_runtime_modes(self):
+        for separate_runtime in (False, True):
+            with self.subTest(separate_runtime=separate_runtime):
+                self.assertEqual(self._public_search(separate_runtime, case_id=7), [])
+
+    def test_registry_date_mismatch_fails_closed_after_query_match(self):
+        self.db.execute(
+            "UPDATE legal_document_versions SET effective_date='2025-09-02' WHERE version_id=101"
+        )
+        self.db.commit()
+        self.assertEqual(self._search(), [])
+
     def test_verified_corpus_query_remains_separately_strict(self):
         self.assertIn("chunks.verified=1", app._CORPUS_SEARCH_SQL)
         self.assertIn("v.review_status='verified'", app._CORPUS_SEARCH_SQL)
