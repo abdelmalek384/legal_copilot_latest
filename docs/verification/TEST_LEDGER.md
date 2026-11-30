@@ -32,3 +32,12 @@ Record exact commit SHA, supported runtime, command, exit status, test output/co
 
 
 | 2026-11-30 | Main read-back | Commit search and compare: current main HEAD `41f0306b7f344148a608570fdddd3144dc910c6b`, 7 commits ahead of #2050 merge commit `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96` | Current main ref confirmed; this is repository metadata, not test evidence. | Source read-back |
+
+
+| 2026-11-30 | PR #2051 head `4485adc60696d0e226eb6cee36a1b81ad198bc78`; run `46393171883`, job `141760428326` | GitHub Actions Python 3.12.16: `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | 35 + 13 + 13 tests, all OK (61 total; exit success in focused job). Includes both public-search runtime dispatch paths and fail-closed regressions. | CI PASS (focused) |
+
+| 2026-11-30 | PR #2051 head `4485adc60696d0e226eb6cee36a1b81ad198bc78`; runs `46393171883`, `46393171897` | `python tests/test_frontend_ux_contract.py` in full and non-database jobs | Frontend UX contract: 227 tests, 31 failures, 12 errors; both jobs fail. | CI failure |
+
+| 2026-11-30 | PR #2051 head `4485adc60696d0e226eb6cee36a1b81ad198bc78`; run `46393171876` | Browser acceptance suite with pinned Chromium and synthetic disposable data | 21 tests; 2 failures, 6 errors. | Browser acceptance failure |
+
+| 2026-11-30 | PR #2051 head `4485adc60696d0e226eb6cee36a1b81ad198bc78`; runs `46393171867`, `46393171904` | CodeQL/Bandit and dependency audit | CodeQL (JS/TS and Python analysis) and Bandit jobs PASS; dependency audit PASS. | CI PASS |
