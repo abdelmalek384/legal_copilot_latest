@@ -161,8 +161,20 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         self.assertEqual(self._search(), [])
 
     def test_incomplete_rights_use_list_is_not_retrieved(self):
+        # Append-only evidence is not edited or deleted: a later revision with
+        # incomplete approved-use rows must supersede, and invalidate, revision 1.
         self.db.execute(
-            "DELETE FROM legal_source_match_evidence_uses WHERE approved_use='excerpt_display'"
+            "INSERT INTO legal_source_match_evidence("
+            "version_id,source_id,evidence_revision,validator_passed,original_capture_sha256,"
+            "independent_copy_source_id,independent_copy_sha256,publication_date,effective_date,"
+            "reuse_rights_evidence,reuse_rights_evidence_url,article_inventory_complete,"
+            "differences_resolved_against_primary,publication_and_effective_dates_verified,"
+            "reuse_rights_allowed,recorded_by"
+            ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (101, "SYNTHETIC-SOURCE-1", 2, 1, ORIGINAL_HASH,
+             "SYNTHETIC-INDEPENDENT-COPY", COPY_HASH, "2025-05-03", "2025-09-01",
+             "Synthetic rights evidence revision 2", "https://example.test/rights-v2",
+             1, 1, 1, 1, "synthetic-test"),
         )
         self.db.commit()
         self.assertEqual(self._search(), [])
