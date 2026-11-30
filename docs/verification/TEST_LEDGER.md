@@ -29,3 +29,6 @@ Record exact commit SHA, supported runtime, command, exit status, test output/co
 | 2026-11-30 | PR #2051 head `ccf6ff4534ba6f7a58e744a70fdb3cecff724fbf` | GitHub commit read-back; test module amended with public-search dispatch, matter-scope refusal, date binding, rights-denied latest revision, and source-ID mismatch regressions | Exact-head workflow run not yet visible; local clone blocked by DNS (`github.com` resolution failure). Tests not executed at this head. | Implementation / CI pending |
 
 | 2026-11-29 | PR #2051 head `46e2103e44a06851806fa38e6671654d4913ca87`; runs `46244233639`, `46244233674`, `46244233657`, `46244233715`, `46244233689` | Focused trust job, non-database safety, browser acceptance, CodeQL, dependency audit | Research inspector: 35 tests, 1 failure; source permission register: 44 tests, 1 failure (empty-ID message contract); browser: 21 tests, 2 failures and 6 errors; CodeQL: 3 jobs PASS; dependency audit PASS. These runs predate PR #2050 merge. | CI partial / failures |
+
+
+| 2026-11-30 | Main read-back | Commit search and compare: current main HEAD `41f0306b7f344148a608570fdddd3144dc910c6b`, 7 commits ahead of #2050 merge commit `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96` | Current main ref confirmed; this is repository metadata, not test evidence. | Source read-back |
