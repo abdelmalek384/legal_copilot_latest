@@ -230,6 +230,31 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         self.db.commit()
         self.assertEqual(self._search(), [])
 
+    def test_latest_rights_denied_revision_supersedes_earlier_allowed_packet(self):
+        self.db.execute(
+            "INSERT INTO legal_source_match_evidence("
+            "version_id,source_id,evidence_revision,validator_passed,original_capture_sha256,"
+            "independent_copy_source_id,independent_copy_sha256,publication_date,effective_date,"
+            "reuse_rights_evidence,reuse_rights_evidence_url,article_inventory_complete,"
+            "differences_resolved_against_primary,publication_and_effective_dates_verified,"
+            "reuse_rights_allowed,recorded_by"
+            ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (101, "SYNTHETIC-SOURCE-1", 2, 1, ORIGINAL_HASH,
+             "SYNTHETIC-INDEPENDENT-COPY", COPY_HASH, "2025-05-03", "2025-09-01",
+             "Synthetic rights evidence revision 2 denied", "https://example.test/rights-v2",
+             1, 1, 1, 0, "synthetic-test"),
+        )
+        self.db.commit()
+        self.assertEqual(self._search(), [])
+
+    def test_document_source_id_mismatch_blocks_candidate(self):
+        self.db.execute(
+            "UPDATE legal_documents SET source_id='SYNTHETIC-INDEPENDENT-COPY' "
+            "WHERE document_id='synthetic-doc-1'"
+        )
+        self.db.commit()
+        self.assertEqual(self._search(), [])
+
     def test_verified_corpus_query_remains_separately_strict(self):
         self.assertIn("chunks.verified=1", app._CORPUS_SEARCH_SQL)
         self.assertIn("v.review_status='verified'", app._CORPUS_SEARCH_SQL)
