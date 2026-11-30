@@ -2487,7 +2487,7 @@ Percentages are scoped to the described implementation or acceptance phase. They
 
 
 ## Legal for Today automation session — 2026-11-30
-- PR #2050 is confirmed merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; main app file read-back SHA `511d5a7b86c240cca2fd455a300e96c725567800`. No main changes were made by this session.
+- PR #2050 is confirmed merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; current main HEAD `41f0306b7f344148a608570fdddd3144dc910c6b`; app-file blob SHA `511d5a7b86c240cca2fd455a300e96c725567800`. No main changes were made by this session.
 - PR #2051 head `ccf6ff4534ba6f7a58e744a70fdb3cecff724fbf` adds synthetic public-path dispatch coverage in both shared and separate-runtime branches, matter scope rejection, exact-date mismatch fail-closed behavior, latest rights-denied revision, and source ID mismatch. An append-only test defect was fixed without modifying/deleting evidence-use rows.
 - Last completed workflow on the superseded PR head `b597323b184757075c8b4154402b420c563112a1`: focused retrieval tests 11 tests, 1 error (test attempted mutation of append-only approved-use data); frontend UX contract 227 tests, 31 failures/12 errors. Dependency audit passed. Browser and CodeQL were cancelled after further branch commits. Exact-head run for `ccf6ff4534ba6f7a58e744a70fdb3cecff724fbf` is not yet visible; local checkout remains DNS-blocked.
 - PR #2051 stays draft/unmerged; #1903 remains incomplete. No Law 14/2025 source is activated, no verified-corpus gate is relaxed, and no pilot acceptance is claimed.
