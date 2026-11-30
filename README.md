@@ -81,6 +81,17 @@ Every assistant answer displays a trust-tier badge. Firm users can save or updat
 - **MFA encryption requires a dedicated secret.** Generate `MFA_ENCRYPTION_KEY` with `python manage.py gen-mfa-key` and store it in the deployment secret manager. Losing it makes enrolled TOTP secrets unrecoverable.
 - WhatsApp/SMS delivery, embedding-based semantic search, and a complete end-to-end amendment/consolidation workflow are not included.
 
+### Mac pilot first-run checklist
+
+1. Confirm Python 3.12 is installed; the launcher will preserve an existing virtual environment rather than replacing it.
+2. Run `./start_mac.command` from Finder or Terminal and wait for the local server URL.
+3. Complete the first-firm setup prompts; keep the database paths local and distinct as described above.
+4. Sign in using the owner account you created. Use only fictional records during this rehearsal.
+5. In a demo matter, upload a converted fictional PDF or DOCX, search a distinctive phrase, and inspect the displayed excerpt and provenance.
+6. If launch fails, retain the terminal output and stop there; do not switch to production settings or real client data to troubleshoot.
+
+This checklist is an operator aid, not evidence that launch, upload, extraction, or search has been validated on your Mac.
+
 ### Fictional-data pilot rehearsal
 
 Before launching on macOS, run the fixture-only integrity guard from the repository root:
