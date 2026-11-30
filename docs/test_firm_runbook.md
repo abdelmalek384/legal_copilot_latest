@@ -8,7 +8,10 @@
 2. Keep both model-processing attestations unset/false by default: `LLM_DATA_PROCESSING_APPROVED` and `LLM_FIRM_DATA_PROCESSING_APPROVED`. Do not configure an external model until its provider, model, region, retention and matter-data terms have been reviewed and separately approved.
 3. Create the fictional demo firm from the repository root:
    ```bash
-   python manage.py demo-firm create \\\n  --firm-name "Demo Firm — Fictional Pilot" \\\n  --owner-name "Demo Owner" \\\n  --owner-email demo-owner@example.test
+   python manage.py demo-firm create \
+  --firm-name "Demo Firm — Fictional Pilot" \
+  --owner-name "Demo Owner" \
+  --owner-email demo-owner@example.test
    ```
    Enter a unique test-only email and a strong test password at the interactive prompt. The command marks the firm as demo and seeds fictional cases, deadlines, fees and one clearly labelled demonstration invoice.
 4. Sign in as the demo owner, complete the first-run wizard in Arabic and English, and confirm the test-mode/demo identity is visible before entering any records.
