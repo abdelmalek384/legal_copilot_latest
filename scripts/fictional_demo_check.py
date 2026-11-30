@@ -11,7 +11,8 @@ for name in EXPECTED:
     if not path.is_file():
         raise SystemExit(f"MISSING fixture: {path}")
     text = path.read_text(encoding="utf-8")
-    if "fictional" not in text.lower() or len(text.strip()) < 100:
-        raise SystemExit(f"Fixture failed fictional-content sanity check: {name}")
+    lowered = text.lower()
+    if len(text.strip()) < 100 or "fictional" not in lowered or "not legal advice" not in lowered or "no legal force" not in lowered:
+        raise SystemExit(f"Fixture must be long enough and carry an explicit fictional/not-legal-advice/no-legal-force disclaimer: {name}")
     print(f"OK: {name} ({len(text)} characters)")
 print("Fictional fixture integrity check complete.")
