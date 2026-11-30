@@ -57,7 +57,7 @@ python manage.py demo-firm create \
   --owner-email demo-owner@example.test
 ```
 
-Start the local server with `./start_mac.command` (Mac) or the Windows launcher, then sign in using the demo-owner email and the password entered at creation. Use only fictional names and documents during the rehearsal. The demo tenant is excluded from ordinary pilot metrics. Three synthetic source-text samples are provided in [tests/fixtures/demo_firm](tests/fixtures/demo_firm): a contract, correspondence, and a simulated judgment. These text files must be converted to PDF or DOCX locally before uploading. These `.txt` files are reference content, not directly uploadable; the Documents workspace accepts PDF and DOCX, so convert a sample locally before uploading. Each file is explicitly marked fictional and must never be cited as law or a real court record.
+Start the local server with `./start_mac.command` (Mac) or the Windows launcher, then sign in using the demo-owner email and the password entered at creation. Use only fictional names and documents during the rehearsal. The demo tenant is excluded from ordinary pilot metrics. Three synthetic source-text samples are provided in [tests/fixtures/demo_firm](tests/fixtures/demo_firm): a contract, correspondence, and a simulated judgment. These `.txt` files are reference content, not directly uploadable; the Documents workspace accepts PDF and DOCX, so convert a sample locally before uploading. Each file is explicitly marked fictional and must never be cited as law or a real court record.
 
 To remove a demo tenant after the rehearsal, first remove any retained original-file objects through the approved document-deletion workflow. Then use the reported numeric `firm_id`:
 
