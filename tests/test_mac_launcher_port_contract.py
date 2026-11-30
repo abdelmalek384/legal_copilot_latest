@@ -15,6 +15,11 @@ class MacLauncherPortContractTests(unittest.TestCase):
         self.assertIn('--host 127.0.0.1 --port "${COPILOT_PORT}"', text)
         self.assertIn('http://127.0.0.1:${COPILOT_PORT}', text)
 
+    def test_launcher_runs_fictional_fixture_check_before_database_initialization(self):
+        text = LAUNCHER.read_text(encoding="utf-8")
+        self.assertIn("python scripts/fictional_demo_check.py", text)
+        self.assertLess(text.index("python scripts/fictional_demo_check.py"), text.index("DatabaseRuntime.from_env().initialize()"))
+
     def test_launcher_validates_port_range_before_server_start(self):
         text = LAUNCHER.read_text(encoding="utf-8")
         validation = '(( COPILOT_PORT < 1 || COPILOT_PORT > 65535 ))'
