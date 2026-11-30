@@ -2492,3 +2492,10 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Last completed workflow on the superseded PR head `b597323b184757075c8b4154402b420c563112a1`: focused retrieval tests 11 tests, 1 error (test attempted mutation of append-only approved-use data); frontend UX contract 227 tests, 31 failures/12 errors. Dependency audit passed. Browser and CodeQL were cancelled after further branch commits. Exact-head run for `ccf6ff4534ba6f7a58e744a70fdb3cecff724fbf` is not yet visible; local checkout remains DNS-blocked.
 - PR #2051 stays draft/unmerged; #1903 remains incomplete. No Law 14/2025 source is activated, no verified-corpus gate is relaxed, and no pilot acceptance is claimed.
 - Whole-project estimate remains the latest repository-recorded **76.8%** (not independently revalidated). Earlier conversational 66% was an uncalculated provisional estimate and is not adopted. No readiness increase is assigned.
+
+
+## #1903 focused retrieval CI — 2026-11-30
+- Exact PR #2051 head `4485adc60696d0e226eb6cee36a1b81ad198bc78` passed the focused source-trust job: 35 research-inspector tests, 13 source-matched answer-tier tests, and 13 source-matched candidate retrieval tests (Python 3.12.16; 61 total).
+- Added synthetic regressions exercise the public search entrypoint in shared/separate runtime modes, matter-scope rejection, date/source binding, latest evidence revision, denied rights and source-ID mismatch. The append-only test correction inserts a new revision rather than modifying/deleting evidence-use rows.
+- CodeQL/Bandit and dependency audit passed. Frontend UX contract remains failing (227 tests, 31 failures, 12 errors in both full and non-database jobs); browser acceptance remains failing (21 tests, 2 failures, 6 errors).
+- #1903 task-level draft implementation estimate rises to **80%**; no overall project-readiness change. The whole-project estimate remains the latest repository-recorded **76.8%** (not independently revalidated). Pilot remains NOT READY.
