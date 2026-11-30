@@ -34,6 +34,9 @@ fi
 source .venv/bin/activate
 python -m pip install --require-hashes -r requirements-py312.lock
 
+# Guard the local pilot launch against missing or corrupted fictional fixtures.
+python scripts/fictional_demo_check.py
+
 # Fresh-install architecture: control plane, per-firm databases, and shared corpus
 # must have distinct paths. Do not set COPILOT_DB; the application rejects it in every environment.
 mkdir -p "data/tenants"
