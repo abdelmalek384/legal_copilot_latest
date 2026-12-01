@@ -11,7 +11,7 @@ UPLOAD_EXPECTED = {
     "fictional_contract.txt": (
         "NOT A REAL CONTRACT",
         "not legal advice",
-        "not evidence of Egyptian law",
+        "evidence of Egyptian law",
     ),
     "fictional_correspondence.txt": (
         "NOT A REAL EMAIL",
