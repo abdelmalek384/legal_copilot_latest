@@ -2499,3 +2499,12 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Added synthetic regressions exercise the public search entrypoint in shared/separate runtime modes, matter-scope rejection, date/source binding, latest evidence revision, denied rights and source-ID mismatch. The append-only test correction inserts a new revision rather than modifying/deleting evidence-use rows.
 - CodeQL/Bandit and dependency audit passed. Frontend UX contract remains failing (227 tests, 31 failures, 12 errors in both full and non-database jobs); browser acceptance remains failing (21 tests, 2 failures, 6 errors).
 - #1903 task-level draft implementation estimate rises to **80%**; no overall project-readiness change. The whole-project estimate remains the latest repository-recorded **76.8%** (not independently revalidated). Pilot remains NOT READY.
+
+
+## Legal for Today — 2026-12-01 project checkpoint (PR #2051)
+
+- Main read-back: `c2c9b495f63315b354aba6a126db019808051007`. PR #2051 was 22 commits behind main; GitHub reports mergeable, but no branch synchronization or merge was performed.
+- #1903 retrieval remains **80% draft implementation**. Exact-head focused CI at `c7fa9e97101c298f15d03f01f9d7c340a1387eda` passed 61 tests (35 research-inspector, 13 answer-tier, 13 candidate retrieval; Python 3.12.16). CodeQL and dependency audit passed.
+- Full frontend UX contract failed (227 tests, 31 failures, 12 errors) in the full and non-database jobs; browser acceptance failed (21 tests, 2 failures, 6 errors). No frontend/browser fix is claimed.
+- Added two ask-path isolation regressions at commit `2791057353d8de85341e251a60ac454fb1ab8b31`; CI queued/pending. No local execution (DNS/network blocker).
+- Whole-project readiness remains 76.8% (repository-recorded, not revalidated). Pilot remains NOT READY; no Law 14/2025 activation and no verified-corpus relaxation.
