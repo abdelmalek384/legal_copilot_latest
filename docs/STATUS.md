@@ -1,3 +1,13 @@
+## Manual engineering checkpoint — local upload fixtures and test-job ordering — 2026-12-01
+
+- Added `scripts/prepare_fictional_upload_fixtures.py`: it validates the three checked-in synthetic source documents, creates upload-ready DOCX copies with prominent fictional/no-legal-force/not-legal-advice warnings, writes under the Git-ignored `runtime-data/fictional-upload-fixtures` directory by default, and refuses to overwrite existing outputs.
+- Added `tests/test_fictional_upload_fixture_builder.py` for output structure, disclaimer preservation and no-overwrite behavior; registered it as a focused step in `.github/workflows/tests.yml`.
+- Updated README and the fictional pilot checklist with the one-command path to create DOCX files that can actually be uploaded. This removes the prior friction where the checked-in demo samples were plain-text references that the Documents page could not accept.
+- Fixed a workflow-ordering defect: the main GitHub test job previously installed the Python 3.12 hash-locked dependencies only after many test commands. The install now runs immediately after Python setup, before the job's first test; the later duplicate installation was removed. This is a source review correction; the workflow was not executed.
+- Direct-main commits: `1266de8` (fixture generator), `cd51bde` (builder regressions), `e5dcb0a` (README), `93fbe24` (pilot checklist), `689faa3` (dependency step ordering and test registration).
+- GitHub read-back confirmed script/test registration, README/checklist instructions, and dependency installation before the main job's first test. No tests or Actions were run.
+- Estimated fictional-pilot engineering progress: **56%** (54% at the previous checkpoint; +2 percentage points). This measures implementation progress only; it does not claim generated files have been created on the user's Mac or that local upload/browser acceptance has passed.
+
 ## Manual engineering checkpoint — document-upload feedback — 2026-12-01
 
 - Improved the document upload queue so each successful file reports its indexed chunk count and flags OCR-derived text as unverified, partial indexing when OCR was unavailable, and original-file non-retention.
