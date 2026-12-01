@@ -315,7 +315,7 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         self.assertEqual(result["trust_tier_label"], "source-matched, not lawyer-verified")
         self.assertEqual(result["sources"][0]["trust_tier"], "source_matched")
         self.assertFalse(result["sources"][0]["verified"])
-        self.assertFalse(result["sources"][0]["in_force")
+        self.assertFalse(result["sources"][0]["in_force"])
 
 
 if __name__ == "__main__":
