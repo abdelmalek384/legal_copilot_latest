@@ -1249,7 +1249,7 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
         )
         self.assertTrue(hits, "generated PDF text must be indexed in the matter-scoped search")
         self.assertTrue(any("DEMO-PDF-001" in hit["text"] for hit in hits))
-        self.assertTrue(any("PDF_PAGE:1" in hit.get("ref", "") or hit.get("page") == 1 for hit in hits))
+        self.assertTrue(any("page 1" in hit.get("ref", "").lower() or hit.get("page") == "1" for hit in hits))
 
         downloaded = self.client.get(
             f"/cases/{case_id}/docs/{result['document_id']}/original"
