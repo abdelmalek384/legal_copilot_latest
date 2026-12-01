@@ -50,14 +50,13 @@ The repository includes case-management workflows, profile-separated storage, Ar
 
 Use this workflow only with the local development database paths shown above. It creates a separate tenant marked `is_demo=1`, with ten fictional Arabic case records, draft-only sample deadlines and fees, and one explicitly non-collectible demo invoice. It does not import client records or legal-source content.
 
-After setting `COPILOT_CONTROL_DB`, `COPILOT_TENANT_DB_ROOT`, and `COPILOT_CORPUS_DB` as shown in Quick start, create a demo owner. The password is entered at a hidden prompt; do not put it on the command line:
+After installing the hash-locked dependencies in the Python 3.12 environment, create the demo firm from the repository root with the guarded helper:
 
 ```bash
-python manage.py demo-firm create \
-  --firm-name "مكتب تجريبي — Legal Copilot" \
-  --owner-name "مدير المكتب التجريبي" \
-  --owner-email demo-owner@example.test
+python scripts/create_local_demo_firm.py
 ```
+
+The helper supplies the launchers' local control-plane, tenant-root, and corpus defaults when variables are not set; it preserves explicit overrides but refuses production mode, legacy `COPILOT_DB`, overlapping database paths, unsafe fixture state, and owner emails outside the reserved `.test` domain. The default owner is `demo-owner@example.test`. Use `--owner-name`, `--firm-name`, or `--owner-email another-owner@example.test` to customize it. The existing management CLI asks for the password through a hidden prompt; never pass a password on the command line. Run this helper before starting the app, then launch normally with `./start_mac.command` or `start_windows.bat`.
 
 Start the local server with `./start_mac.command` (Mac) or the Windows launcher, then sign in using the demo-owner email and the password entered at creation. Use only fictional names and documents during the rehearsal. The demo tenant is excluded from ordinary pilot metrics. Three synthetic source-text samples are provided in [tests/fixtures/demo_firm](tests/fixtures/demo_firm): a contract, correspondence, and a simulated judgment. They are `.txt` reference files, so prepare upload-ready DOCX copies with `python scripts/prepare_fictional_upload_fixtures.py`. The script writes to the Git-ignored `runtime-data/fictional-upload-fixtures` directory, adds explicit fictional-data warnings, and refuses to overwrite existing files. Upload those DOCX copies in the Documents workspace. Each source remains fictional and must never be cited as law or a real court record.
 
