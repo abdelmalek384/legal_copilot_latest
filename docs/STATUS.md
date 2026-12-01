@@ -2508,3 +2508,10 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Full frontend UX contract failed (227 tests, 31 failures, 12 errors) in the full and non-database jobs; browser acceptance failed (21 tests, 2 failures, 6 errors). No frontend/browser fix is claimed.
 - Added two ask-path isolation regressions at commit `2791057353d8de85341e251a60ac454fb1ab8b31`; CI queued/pending. No local execution (DNS/network blocker).
 - Whole-project readiness remains 76.8% (repository-recorded, not revalidated). Pilot remains NOT READY; no Law 14/2025 activation and no verified-corpus relaxation.
+
+
+## Legal for Today — 2026-12-01 current PR head
+
+- PR #2051 head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`: focused CI passed 111 tests (48 document-intelligence, 35 research-inspector, 13 answer-tier, 15 retrieval) under Python 3.12.16. Production override and wrong-firm ask-path regressions passed.
+- Full frontend UX contract failed (227 tests, 31 failures, 12 errors). Browser acceptance at current head is pending; previous exact head failed 21 tests, 2 failures and 6 errors. Bandit and dependency audit passed; CodeQL pending.
+- #1903 progress revised to **82% draft implementation**, not acceptance. PR branch remains 22 commits behind main; local clone/test execution blocked by DNS. Whole-project readiness remains 76.8% (repository-recorded, not revalidated). Pilot NOT READY.
