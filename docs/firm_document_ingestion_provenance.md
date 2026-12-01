@@ -12,7 +12,7 @@ Each successful matter document upload or text-document creation receives a stab
 - The recorded `content_type` comes from the upload request metadata and must not be treated as proof of the file format or its safety. Parsing is selected by the sanitized filename extension and must still pass the PDF/DOCX parser and resource limits.
 - Identical files uploaded twice intentionally create separate document records. No cross-matter or cross-firm deduplication is performed.
 - Existing document rows are migrated with nullable provenance fields where historic uploader/hash/type/size cannot be reconstructed. Do not infer historic metadata.
-- Matter access remains guarded by the existing case authorization check. Case deletion removes the matter's document rows and derived chunks through the existing deletion workflow; the existing case-deletion audit stores aggregate counts and case/event snapshots, not uploaded binaries.
+- Matter access remains guarded by the existing case authorization check. In the profile-separated runtime, case deletion is blocked while any original-file audit records exist, preserving retention, hold, and storage lifecycle evidence. When no original-file records remain, the deletion workflow removes the matter's document rows and derived chunks; the case-deletion audit stores aggregate counts and case/event snapshots, not uploaded binary bytes.
 
 ## Limits and follow-up
 
