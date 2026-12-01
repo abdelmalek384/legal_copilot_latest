@@ -3,6 +3,7 @@ import sqlite3
 import unittest
 
 import app
+from fastapi.testclient import TestClient
 
 from tests.invoice_test_support import InvoiceTestSupport
 
