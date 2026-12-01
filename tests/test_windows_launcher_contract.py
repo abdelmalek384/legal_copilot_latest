@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from tools.bootstrap_first_firm import build_init_command, has_active_owner
+from tools.bootstrap_first_firm import ACTIVE_OWNER_SQL, build_init_command, has_active_owner
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +53,15 @@ class WindowsLauncherContractTests(unittest.TestCase):
         windows = (ROOT / "start_windows.bat").read_text(encoding="utf-8")
         self.assertIn("python tools/bootstrap_first_firm.py", mac)
         self.assertIn(r"python tools\bootstrap_first_firm.py", windows)
+
+    def test_bootstrap_only_treats_an_active_firm_admin_as_an_existing_owner(self):
+        for predicate in (
+            "u.status='active'",
+            "fm.status='active'",
+            "fm.firm_role='admin'",
+            "f.status='active'",
+        ):
+            self.assertIn(predicate, ACTIVE_OWNER_SQL)
 
     def test_bootstrap_initializes_its_own_process_runtime_before_query(self):
         class Control:
