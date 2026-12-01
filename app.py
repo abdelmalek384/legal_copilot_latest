@@ -8525,7 +8525,7 @@ def _csv_formula_guard(text: str) -> str:
     leading tab, CR or LF characters are all treated as formula-hiding prefixes.
     """
     visible = text.lstrip().lstrip("\ufeff").lstrip()
-    if text[:1] in ("\\t", "\\r", "\\n") or visible.startswith(("=", "+", "-", "@")):
+    if text[:1] in ("\t", "\r", "\n") or visible.startswith(("=", "+", "-", "@")):
         return "'" + text
     return text
 
