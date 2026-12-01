@@ -1,26 +1,16 @@
 # AI Project State — Legal for Today
 
 **Repository:** [legal_copilot_latest](https://github.com/abdelmalek384/legal_copilot_latest)  
-**Checkpoint:** 2026-11-28; continuity docs merged as commit `2a16454c52e660156d9fe7c6634678c442706db6`.
-
-## Direction
+**Checkpoint:** 2026-12-01; PR #2051 is the current draft implementation branch. Main read-back: `c2c9b495f63315b354aba6a126db019808051007`.\n\n## Direction
 Controlled law-firm pilot. Fail-closed source trust, tenant isolation, security, and lawyer review are release-critical. Pilot is NOT READY.
 
-## Current P0
-- **Issue #1903:** implement exact-version source-match evidence retrieval only for the explicitly gated non-production test firm.
-- Existing `migrations/legal_corpus/0005_source_match_evidence.sql` and `0006_source_match_evidence_use_rights_guard.sql`, plus `tools/source_match_evidence.py`, already store and read validated evidence. Missing integration is the corpus provenance adapter and candidate-search scope.
-- Draft PR #1902 classifier is a prerequisite, not an end-to-end integration. Review its exact-head CI and prior blockers before dependency use.
-- Preserve `verified=0`, pending review, false authenticity/status/amendment verification flags, no lawyer-approval event, and complete rights evidence. Do not activate Law 14/2025 without explicitly cleared reuse rights.
-
-## Session accomplishments
+## Current P0\n- **Issue #1903:** draft isolated source-matched candidate retrieval in PR #2051; exact-version/source evidence adapter and separate retrieval scope are implemented in the branch, not accepted or merged.\n- PR #1902 source-status prerequisite is merged (`aa4081bb36c2455858950274ff718627231c87b4`).\n- Candidate rows stay `verified=0`, `in_force=0`, pending review, and false authenticity/status/amendment flags; source rights and complete six-use evidence are mandatory.\n- No Law 14/2025 source is activated. `verified_corpus` remains separate and unchanged.\n\n## Session accomplishments
 - Restored `docs/AI_PROJECT_STATE.md`, `docs/AI_TASK_BOARD.md`, and `docs/verification/TEST_LEDGER.md`; PR #2048 merged, commit `2a16454`.
 - Read back issue #1903, adapter, schema migrations, trust-tier helper, storage test, and status/trace references.
 - Identified integration boundary: `citation_provenance()` returns registry-linked provenance but currently omits the full machine evidence package; test-mode search scope yields no candidates.
 - No repository tests executed. No legal permissions, status, or real-source data altered.
 
-## Next implementation action
-Verify exact-head CI for PR #2051 and fix any test failures; then review the integration boundary, isolation regressions, and source-status/answer hand-off. Current workspace cannot clone GitHub (DNS resolution failed), so full repository test execution is blocked. Do not claim unexecuted tests passed.
-
+## Next implementation action\nConfirm CI for the latest ask-path fail-closed regression tests, reconcile PR #2051 with current main (the branch is 22 commits behind), and complete frontend/browser acceptance and review. Local clone/test execution is blocked by DNS/network resolution; GitHub Actions remains the available execution evidence. Do not claim unexecuted tests passed.\n
 
 ## Session update — 2026-11-29 (draft PR #2051)
 - Implemented the separate source-matched candidate query and retrieval helper on branch `issue-1903-source-matched-candidate-retrieval`, PR #2051.
@@ -43,3 +33,11 @@ Verify exact-head CI for PR #2051 and fix any test failures; then review the int
 - CodeQL/Bandit jobs and dependency audit passed. Browser acceptance remains failing: 21 tests, 2 failures and 6 errors. The frontend UX contract fails in both test and non-database jobs: 227 tests, 31 failures and 12 errors.
 - #1903 draft implementation estimate is revised to **80%** following focused exact-head test evidence; full UX/browser acceptance, independent review and staging/legal acceptance remain outstanding. Whole-project readiness remains **76.8%** (latest repository-recorded estimate; not independently revalidated), with no overall increase.
 - PR #2051 remains draft and unmerged; no main code changes or Law 14/2025 activation.
+
+
+## Session update — 2026-12-01
+- Main read-back: `c2c9b495f63315b354aba6a126db019808051007`. PR #2051 branch `c7fa9e97101c298f15d03f01f9d7c340a1387eda` was 22 commits behind main and 34 commits ahead at comparison time; GitHub reports mergeable, but no synchronization/merge was performed.
+- Exact-head CI at `c7fa9e97101c298f15d03f01f9d7c340a1387eda`: focused source-trust job passed 35 research-inspector + 13 answer-tier + 13 candidate-retrieval tests (61 total, Python 3.12.16). CodeQL and dependency audit succeeded.
+- Full test workflow failed the frontend UX contract (227 tests, 31 failures, 12 errors); non-database job also failed that contract. Browser acceptance failed (21 tests, 2 failures, 6 errors). The browser errors include outdated research controls/navigation selectors and focus behavior; no fix is claimed.
+- Added two ask-path fail-closed regression tests in commit `2791057353d8de85341e251a60ac454fb1ab8b31`: production override and non-allowlisted firm must return no sources and never invoke the model. CI runs are queued/pending for this commit; no result yet.
+- #1903 remains **80% draft implementation**, not acceptance. Whole-project readiness remains the repository-recorded 76.8% (not revalidated); pilot remains NOT READY.
