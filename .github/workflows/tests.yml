@@ -178,6 +178,8 @@ jobs:
         run: PYTHONPATH=. python tests/test_manage_deadline_verification.py
       - name: Test fictional fixture integrity guard
         run: PYTHONPATH=. python tests/test_fictional_demo_check.py
+      - name: Test local demo-firm setup helper safeguards
+        run: PYTHONPATH=. python tests/test_create_local_demo_firm.py
       - name: Test fictional demo firm seed and removal
         run: PYTHONPATH=. python tests/test_demo_firm_cli.py
       - name: Test firm-admin ZIP data export isolation and audit
