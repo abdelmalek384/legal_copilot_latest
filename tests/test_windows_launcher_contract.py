@@ -202,15 +202,10 @@ class WindowsLauncherContractTests(unittest.TestCase):
         self.assertTrue(runtime.closed)
 
     def test_bootstrap_main_does_not_prompt_or_run_cli_when_existing_admin_tenant_is_unhealthy(self):
-        errors = []
-
-        def write_error(message, *, file):
-            errors.append((message, file))
-
         with patch("tools.bootstrap_first_firm.has_active_owner", side_effect=BootstrapStateError(
             "An active firm administrator exists, but no provisioned tenant database could be opened safely."
         )):
-            with patch("tools.bootstrap_first_firm.input") as prompt:
+            with patch("builtins.input") as prompt:
                 with patch("tools.bootstrap_first_firm.subprocess.run") as run_cli:
                     with patch("builtins.print") as printer:
                         result = __import__("tools.bootstrap_first_firm", fromlist=["main"]).main()
