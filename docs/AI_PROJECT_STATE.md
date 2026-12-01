@@ -11,11 +11,15 @@
 - PR #1902 (source-status classifier prerequisite) is merged at `aa4081bb36c2455858950274ff718627231c87b4`.
 
 ## PR #2051 evidence and blockers
-- Focused job passed at head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`: 48 document-intelligence + 35 research-inspector + 13 answer-tier + 15 candidate-retrieval tests (111 total; Python 3.12.16). CodeQL analysis is still in progress; Bandit and dependency audit passed.
-- Frontend UX contract failed at this head (227 tests, 31 failures, 12 errors). Browser acceptance at the current head is in progress; the preceding exact head `c7fa9e9` failed (21 tests, 2 failures, 6 errors).
+- Focused job passed at head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`: 48 document-intelligence + 35 research-inspector + 13 answer-tier + 15 candidate-retrieval tests (111 total; Python 3.12.16). CodeQL Python and JavaScript/TypeScript analyses, Bandit, and dependency audit passed.
+- Frontend UX contract failed at this head (227 tests, 31 failures, 12 errors). Browser acceptance rerun at code-equivalent head `16dc4ef` failed (21 tests, 2 failures, 6 errors).
 - Added two ask-path regressions for production override and wrong-firm refusal; both passed in the 15-test retrieval module.
 - PR branch is 22 commits behind main and 34 ahead; GitHub reports mergeable. No synchronization or merge has been performed.
 - Local checkout/test execution is blocked by DNS/network resolution. GitHub Actions is the current execution evidence.
 
 ## Next action
 Synchronize/review the branch against main using a safe executable environment and resolve frontend/browser acceptance. No release-readiness increase is assigned. Whole-project estimate remains repository-recorded at 76.8% (not revalidated); #1903 is **82% draft implementation**, not acceptance.
+
+
+## Branch-sync attempt — 2026-12-01
+- A manual branch reset/reapply attempt was not completed. GitHub API read-back still shows the PR branch diverged from current main (22 commits behind; 45 ahead). No code rebase or merge was completed; the original PR work remains preserved on the backup branch.
