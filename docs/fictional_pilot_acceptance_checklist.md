@@ -18,7 +18,7 @@ Use this checklist on the exact local checkout. Keep all records fictional; do n
 - [ ] Download an uploaded original and confirm it matches the uploaded file.
 - [ ] Search matter documents and use Document Intelligence signals; confirm signals are labelled as candidates, not established facts.
 - [ ] Exercise invoice preview/issue and export using only fictional values.
-- [ ] Create a second fictional firm/user if practical and verify the user cannot access the first firm's matters or documents.
+- [ ] For two-firm isolation, create Firm B before server startup by repeating `python scripts/create_local_demo_firm.py --firm-name "Demo Firm B — Fictional Pilot" --owner-name "Demo Owner B" --owner-email demo-owner-b@example.test`; then verify Firm B cannot access Firm A's matters or documents and vice versa.
 
 ## Record defects
 For each issue, record: workflow, exact steps, expected result, actual result, severity, OS/browser, and commit SHA. Avoid client data, secrets, session tokens, and real legal deadlines.
