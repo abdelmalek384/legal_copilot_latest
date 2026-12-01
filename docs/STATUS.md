@@ -1,3 +1,11 @@
+## Manual engineering checkpoint — OCR resource lifecycle — 2026-12-01
+
+- Fixed a concrete repeated-upload resource leak in the scanned-PDF OCR path: the PyMuPDF document is now closed in a `finally` path after successful OCR, page-limit/raster-limit rejection, or OCR failure; Pillow image objects are closed immediately after Tesseract returns or raises. The OCR semaphore release remains in its own `finally` block.
+- Updated `tests/test_pdf_ocr_fallback.py` fixtures to track PDF document and image closure on the success path and PDF document closure on the OCR page-limit rejection path. These are authored regressions, **not executed**.
+- Direct-main commits: `0911b8e` (resource cleanup), `6bf88c3` (PDF document cleanup regression), `1dd3d93` (rejection-path cleanup assertion), `bd9f004` (Pillow image cleanup regression).
+- GitHub read-back confirms cleanup paths and regression assertions are present. No tests or GitHub Actions were run.
+- Estimated fictional-pilot engineering progress: **53%** (52% at the previous checkpoint; +1 percentage point). This is a source implementation estimate, not runtime/OCR accuracy acceptance. Scanned-PDF processing still requires actual local Tesseract/language-pack acceptance.
+
 ## Manual engineering checkpoint — 2026-12-01
 
 - Applied the supplied CSV/route-audit/validator patch directly to `main`.
