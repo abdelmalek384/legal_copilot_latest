@@ -41,3 +41,16 @@ Record exact commit SHA, supported runtime, command, exit status, test output/co
 | 2026-11-30 | PR #2051 head `4485adc60696d0e226eb6cee36a1b81ad198bc78`; run `46393171876` | Browser acceptance suite with pinned Chromium and synthetic disposable data | 21 tests; 2 failures, 6 errors. | Browser acceptance failure |
 
 | 2026-11-30 | PR #2051 head `4485adc60696d0e226eb6cee36a1b81ad198bc78`; runs `46393171867`, `46393171904` | CodeQL/Bandit and dependency audit | CodeQL (JS/TS and Python analysis) and Bandit jobs PASS; dependency audit PASS. | CI PASS |
+
+
+## 2026-12-01 exact-head verification update
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-11-30 | PR #2051 head `c7fa9e97101c298f15d03f01f9d7c340a1387eda`; Tests run `46393563768`, focused job `141761755867` | GitHub Actions Python 3.12.16: `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | 35 + 13 + 13 tests, all OK; focused job exit success. | CI PASS (focused) |
+| 2026-11-30 | PR #2051 head `c7fa9e97101c298f15d03f01f9d7c340a1387eda`; runs `46393563768`, `46393563657` | `python tests/test_frontend_ux_contract.py` in full/non-database jobs | 227 tests, 31 failures, 12 errors; both jobs failed. | CI failure |
+| 2026-11-30 | PR #2051 head `c7fa9e97101c298f15d03f01f9d7c340a1387eda`; run `46393563711` | Pinned Chromium browser acceptance, synthetic disposable data | 21 tests, 2 failures, 6 errors. | Browser acceptance failure |
+| 2026-11-30 | PR #2051 head `c7fa9e97101c298f15d03f01f9d7c340a1387eda`; runs `46393563699`, `46393563789` | CodeQL and dependency audit | CodeQL PASS; dependency audit PASS. | CI PASS |
+| 2026-12-01 | PR #2051 commit `2791057353d8de85341e251a60ac454fb1ab8b31` | Added production-override and non-allowlisted-firm `ask()` regressions asserting empty sources and no LLM call; workflow runs `46608280848`, `46608280819`, `46608280772`, `46608280775`, `46608280774` | Runs queued/pending at read-back; tests not executed locally. | CI pending |
+
+Local checkout/test execution remains blocked by DNS/network resolution. The focused CI pass above does not clear the full UX/browser acceptance failures or pilot/legal gates.
