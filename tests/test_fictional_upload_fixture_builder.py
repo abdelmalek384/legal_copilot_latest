@@ -4,9 +4,12 @@ import unittest
 from pathlib import Path
 
 from docx import Document
+from pypdf import PdfReader
 
 from scripts.prepare_fictional_upload_fixtures import (
     FICTIONAL_BANNER,
+    PDF_SAMPLE_NAME,
+    PDF_SAMPLE_TEXT,
     SAMPLES,
     prepare_fixtures,
 )
@@ -17,7 +20,8 @@ class FictionalUploadFixtureBuilderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "uploads"
             generated = prepare_fixtures(output)
-            self.assertEqual([path.name for path in generated], [item[1] for item in SAMPLES])
+            expected_names = [item[1] for item in SAMPLES] + [PDF_SAMPLE_NAME]
+            self.assertEqual([path.name for path in generated], expected_names)
             for path in generated:
                 document = Document(path)
                 body = "\n".join(paragraph.text for paragraph in document.paragraphs)
@@ -28,6 +32,19 @@ class FictionalUploadFixtureBuilderTests(unittest.TestCase):
                 self.assertIn("never cite as law", footer.lower())
                 self.assertTrue(path.is_file())
                 self.assertGreater(path.stat().st_size, 1000)
+
+    def test_generated_pdf_is_one_page_extractable_and_clearly_fictional(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "uploads"
+            generated = prepare_fixtures(output)
+            pdf_path = output / PDF_SAMPLE_NAME
+            self.assertIn(pdf_path, generated)
+            reader = PdfReader(str(pdf_path), strict=True)
+            self.assertEqual(len(reader.pages), 1)
+            extracted = reader.pages[0].extract_text() or ""
+            for marker in PDF_SAMPLE_TEXT:
+                self.assertIn(marker, extracted)
+            self.assertGreater(pdf_path.stat().st_size, 300)
 
     def test_existing_fixture_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as temporary:
