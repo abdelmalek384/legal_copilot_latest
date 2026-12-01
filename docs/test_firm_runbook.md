@@ -6,14 +6,11 @@
 
 1. Use a clean local/staging environment with the three separate database paths configured (`COPILOT_CONTROL_DB`, `COPILOT_TENANT_DB_ROOT`, `COPILOT_CORPUS_DB`). Never point this exercise at production databases.
 2. Keep both model-processing attestations unset/false by default: `LLM_DATA_PROCESSING_APPROVED` and `LLM_FIRM_DATA_PROCESSING_APPROVED`. Do not configure an external model until its provider, model, region, retention and matter-data terms have been reviewed and separately approved.
-3. Create the fictional demo firm from the repository root:
+3. Create the fictional demo firm from the repository root with the guarded convenience helper:
    ```bash
-   python manage.py demo-firm create \
-  --firm-name "Demo Firm — Fictional Pilot" \
-  --owner-name "Demo Owner" \
-  --owner-email demo-owner@example.test
+   python scripts/create_local_demo_firm.py
    ```
-   Enter a unique test-only email and a strong test password at the interactive prompt. The command marks the firm as demo and seeds fictional cases, deadlines, fees and one clearly labelled demonstration invoice.
+   The helper supplies the same local three-database defaults as the Mac/Windows launchers when profile variables are absent, preserves explicit local overrides, refuses production mode and legacy `COPILOT_DB`, checks fixture integrity and path separation before initialization, and requires a reserved `.test` owner email. The default identity is `Demo Owner` / `demo-owner@example.test`; supply `--owner-name`, `--firm-name`, or a unique `--owner-email another-owner@example.test` when needed. The existing CLI requests the password through a hidden interactive prompt; do not pass passwords on the command line. It marks the firm as demo and seeds fictional cases, deadlines, fees and one clearly labelled demonstration invoice.
 4. Sign in as the demo owner, complete the first-run wizard in Arabic and English, and confirm the test-mode/demo identity is visible before entering any records.
 
 ## 1A. Clean-clone first-login rehearsal
@@ -41,7 +38,7 @@ unset ADMIN_TOKEN BACKUP_KEY MFA_ENCRYPTION_KEY
 unset LLM_URL LLM_KEY LLM_DATA_PROCESSING_APPROVED LLM_FIRM_DATA_PROCESSING_APPROVED
 ```
 
-Run `python tools/deployment_preflight.py` and review the sanitized development-mode output; do not use the production strict gate as a substitute for local configuration. Create the fictional demo firm using the command in section 1, then start the app with `python -m uvicorn app:app --host 127.0.0.1 --port 8000`. Sign in with the test-only owner and verify the demo banner, Arabic/English first-run wizard, setup-health state, and first dashboard load. Record the commit SHA and sanitized output. This is a documented acceptance procedure, not evidence that the rehearsal has already been executed.
+Run `python tools/deployment_preflight.py` and review the sanitized development-mode output; do not use the production strict gate as a substitute for local configuration. Create the fictional demo firm with `python scripts/create_local_demo_firm.py` as described in section 1, then start the app with `python -m uvicorn app:app --host 127.0.0.1 --port 8000`. Sign in with the test-only owner and verify the demo banner, Arabic/English first-run wizard, setup-health state, and first dashboard load. Record the commit SHA and sanitized output. This is a documented acceptance procedure, not evidence that the rehearsal has already been executed.
 
 ## 2. Permitted data
 
