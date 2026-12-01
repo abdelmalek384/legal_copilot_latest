@@ -12,18 +12,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+import re
 from typing import Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FIRM_NAME = "Demo Firm — Fictional Pilot"
 DEFAULT_OWNER_NAME = "Demo Owner"
 DEFAULT_OWNER_EMAIL = "demo-owner@example.test"
-PROFILE_DEFAULTS = {
-    "COPILOT_CONTROL_DB": ROOT / "data" / "control_plane.sqlite3",
-    "COPILOT_TENANT_DB_ROOT": ROOT / "data" / "tenants",
-    "COPILOT_CORPUS_DB": ROOT / "data" / "legal_corpus.sqlite3",
-}
-
 # The script may be invoked by path, in which case sys.path[0] is scripts/.
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -69,8 +64,15 @@ def validate_database_paths(env: Mapping[str, str]) -> tuple[Path, Path, Path]:
     control, tenant_root, corpus = paths
     if control == corpus or control == tenant_root or corpus == tenant_root:
         raise ValueError("Control, tenant-root, and corpus paths must be distinct.")
-    if control.is_relative_to(tenant_root) or corpus.is_relative_to(tenant_root):
-        raise ValueError("Control and corpus database files must not be inside the tenant database root.")
+    if (
+        control.is_relative_to(tenant_root)
+        or tenant_root.is_relative_to(control)
+        or corpus.is_relative_to(tenant_root)
+        or tenant_root.is_relative_to(corpus)
+        or control.is_relative_to(corpus)
+        or corpus.is_relative_to(control)
+    ):
+        raise ValueError("Control, tenant-root, and corpus paths must not overlap or contain one another.")
     return control, tenant_root, corpus
 
 
@@ -81,8 +83,12 @@ def validate_demo_identity(firm_name: str, owner_name: str, owner_email: str) ->
     email = owner_email.strip()
     if not firm or not owner:
         raise ValueError("Firm name and owner name are required.")
-    if email.count("@") != 1 or not email.rsplit("@", 1)[1].casefold().endswith(".test"):
-        raise ValueError("Demo owner email must use the reserved .test domain (for example, demo-owner@example.test).")
+    if not re.fullmatch(
+        r"[^@\\s]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+test",
+        email,
+        flags=re.IGNORECASE,
+    ):
+        raise ValueError("Demo owner email must use a valid reserved .test address (for example, demo-owner@example.test).")
     return firm, owner, email
 
 
