@@ -51,6 +51,14 @@ Record exact commit SHA, supported runtime, command, exit status, test output/co
 | 2026-11-30 | PR #2051 head `c7fa9e97101c298f15d03f01f9d7c340a1387eda`; runs `46393563768`, `46393563657` | `python tests/test_frontend_ux_contract.py` in full/non-database jobs | 227 tests, 31 failures, 12 errors; both jobs failed. | CI failure |
 | 2026-11-30 | PR #2051 head `c7fa9e97101c298f15d03f01f9d7c340a1387eda`; run `46393563711` | Pinned Chromium browser acceptance, synthetic disposable data | 21 tests, 2 failures, 6 errors. | Browser acceptance failure |
 | 2026-11-30 | PR #2051 head `c7fa9e97101c298f15d03f01f9d7c340a1387eda`; runs `46393563699`, `46393563789` | CodeQL and dependency audit | CodeQL PASS; dependency audit PASS. | CI PASS |
-| 2026-12-01 | PR #2051 commit `2791057353d8de85341e251a60ac454fb1ab8b31` | Added production-override and non-allowlisted-firm `ask()` regressions asserting empty sources and no LLM call; workflow runs `46608280848`, `46608280819`, `46608280772`, `46608280775`, `46608280774` | Runs queued/pending at read-back; tests not executed locally. | CI pending |
+| 2026-12-01 | PR #2051 head `16dc4ef86ffadd576d890fbb94f36eb56ff19802` (includes commit `2791057353d8de85341e251a60ac454fb1ab8b31`) | GitHub Actions Python 3.12.16: 48 document intelligence, 35 research-inspector, 13 answer-tier, 15 retrieval tests | 111 total passed; new production override and wrong-firm `ask()` regressions passed. | CI PASS (focused) |
 
 Local checkout/test execution remains blocked by DNS/network resolution. The focused CI pass above does not clear the full UX/browser acceptance failures or pilot/legal gates.
+
+
+## 2026-12-01 current-head checkpoint
+
+- Exact PR #2051 head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`; run `46608482985`, focused job `142507272664`: 48 document-intelligence, 35 research-inspector, 13 answer-tier, and 15 retrieval tests (111 total) passed under Python 3.12.16. The two new ask-path isolation tests passed.
+- UX contract failed in full and non-database jobs: 227 tests, 31 failures, 12 errors. Current browser acceptance is still in progress; the prior head `c7fa9e9` browser run failed 21 tests (2 failures, 6 errors).
+- Bandit and dependency audit passed. CodeQL analysis is still in progress.
+- PR #2051 remains 22 commits behind main; local test execution blocked by DNS/network. #1903 estimate is 82% draft implementation; no overall readiness increase.
