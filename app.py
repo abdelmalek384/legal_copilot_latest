@@ -3890,6 +3890,7 @@ def ocr_pdf_text(data, lang=None, max_pages=30, existing_pages=None):
         raise HTTPException(422, "scanned PDF needs optional OCR dependencies (PyMuPDF, Pillow, pytesseract, and Tesseract language data)") from exc
     lang = lang or os.environ.get("OCR_LANG", "ara+eng")
     existing_pages = existing_pages or {}
+    doc = None
     try:
         doc = pymupdf.open(stream=data, filetype="pdf")
         pages_to_ocr = [
@@ -3935,7 +3936,12 @@ def ocr_pdf_text(data, lang=None, max_pages=30, existing_pages=None):
                             or pix.width * pix.height > max_pixels):
                         raise HTTPException(413, "PDF renderer exceeded the configured OCR raster limit")
                     image = Image.open(io.BytesIO(pix.tobytes("png")))
-                    page_text = pytesseract.image_to_string(image, lang=lang, timeout=30).strip()
+                    try:
+                        page_text = pytesseract.image_to_string(image, lang=lang, timeout=30).strip()
+                    finally:
+                        close_image = getattr(image, "close", None)
+                        if callable(close_image):
+                            close_image()
                 finally:
                     _OCR_SEMAPHORE.release()
             block = f"[[PDF_PAGE:{page_no}]]\n\n{page_text}"
@@ -3949,6 +3955,12 @@ def ocr_pdf_text(data, lang=None, max_pages=30, existing_pages=None):
         raise
     except Exception as exc:
         raise HTTPException(422, "OCR failed; check Tesseract installation and OCR_LANG language data") from exc
+    finally:
+        if doc is not None:
+            try:
+                doc.close()
+            except Exception:
+                logger.warning("Could not close temporary PDF document after OCR", exc_info=True)
 
 
 def extract(name, data):
