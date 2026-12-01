@@ -2,7 +2,8 @@
 set -e
 cd "$(dirname "$0")"
 
-case "${COPILOT_ENV:-development}" in
+COPILOT_ENV_CHECK="$(printf '%s' "${COPILOT_ENV:-development}" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+case "$COPILOT_ENV_CHECK" in
   production|prod)
     echo "This local launcher is for development/fictional-data preview only; it refuses production mode."
     read -r -p "Press Enter to close..."
