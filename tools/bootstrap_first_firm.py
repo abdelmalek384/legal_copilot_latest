@@ -25,7 +25,7 @@ ACTIVE_OWNER_SQL = (
     "SELECT COUNT(*) FROM users u "
     "JOIN firm_memberships fm ON fm.user_id=u.id "
     "JOIN firms f ON f.id=fm.firm_id "
-    "WHERE u.status='active' AND fm.status='active' AND f.status='active'"
+    "WHERE u.status='active' AND fm.status='active' AND fm.firm_role='admin' AND f.status='active'"
 )
 
 
