@@ -12,9 +12,9 @@ Use this checklist on the exact local checkout. Keep all records fictional; do n
 ## Core workflows
 - [ ] Create and edit a matter; verify saved fields persist after refresh.
 - [ ] Add a fictional event, deadline and fee; verify edits and status changes.
-- [ ] Generate upload-ready synthetic documents with `python scripts/prepare_fictional_upload_fixtures.py`; select the resulting DOCX files from `runtime-data/fictional-upload-fixtures` and inspect extracted text and extraction status against the source fixtures.
-- [ ] Upload a small fictional PDF separately when one is available; inspect page markers and compare extracted text against the original.
-- [ ] Upload a scanned fictional PDF only if local Arabic/English OCR dependencies are installed; compare the OCR text to the image and treat it as unverified.
+- [ ] Generate upload-ready synthetic documents with `python scripts/prepare_fictional_upload_fixtures.py`; select the three DOCX files and `fictional_pdf_sample.pdf` from `runtime-data/fictional-upload-fixtures`.
+- [ ] Upload each DOCX and the generated text PDF in the selected matter. Compare extracted text and status against the source fixtures; for the PDF, confirm the `[[PDF_PAGE:1]]` page provenance is retained.
+- [ ] Treat the generated PDF as a text-extraction check, not an OCR check. For OCR acceptance, prepare a separate scanned fictional PDF only when local Arabic/English Tesseract dependencies and language data are installed; compare OCR output to the image and treat it as unverified.
 - [ ] Download an uploaded original and confirm it matches the uploaded file.
 - [ ] Search matter documents and use Document Intelligence signals; confirm signals are labelled as candidates, not established facts.
 - [ ] Exercise invoice preview/issue and export using only fictional values.
