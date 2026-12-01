@@ -2674,8 +2674,37 @@ async function documentsPage(){
     const csrf=csrfToken(),headers=csrf?{'X-CSRF-Token':decodeURIComponent(csrf)}:{};
     const response=await fetch('/cases/'+encodeURIComponent(matterId)+'/upload',{method:'POST',credentials:'same-origin',headers,body:formData});
     const result=await response.json().catch(()=>({}));
-    if(!response.ok){let message=String(result.detail||result.message||('Upload failed ('+response.status+').'));if(response.status===401){sessionStorage.removeItem('me');ME={};login();throw new Error('auth')}if(response.status===423)message=uiText('المكتب في وضع القراءة فقط؛ تواصل مع مسؤول المكتب.','This firm is read-only; contact your firm administrator.');else if(response.status===413)message=uiText('تجاوز الملف حد الرفع أو النص المستخرج أو عدد الصفحات.','File exceeds upload, extracted-text, or page-count limits.');else if(response.status===415)message=uiText('الصيغة غير مدعومة. ارفع PDF أو DOCX فقط.','Unsupported format. Upload PDF or DOCX only.');else if(response.status===422)message=uiText('تعذر استخراج نص قابل للقراءة؛ قد يحتاج الملف الممسوح إلى OCR.','No readable text could be extracted; a scanned file may require OCR.');else if(response.status===503)message=uiText('خدمة التخزين الخاص غير متاحة؛ لم يكتمل الرفع.','Private storage is unavailable; upload did not complete.');throw new Error(message)}
-    item.state='done';item.message=uiText('تم الرفع واستخراج النص.','Uploaded and text extracted.');succeeded++;
+    if(!response.ok){
+     let message=String(result.detail||result.message||('Upload failed ('+response.status+').'));
+     if(response.status===401){sessionStorage.removeItem('me');ME={};login();throw new Error('auth')}
+     if(response.status===423)message=uiText('المكتب في وضع القراءة فقط؛ تواصل مع مسؤول المكتب.','This firm is read-only; contact your firm administrator.');
+     else if(response.status===413)message=uiText('تجاوز الملف حد الرفع أو النص المستخرج أو عدد الصفحات.','File exceeds the upload, extracted-text, or page-count limit.');
+     else if(response.status===415)message=uiText('الصيغة غير مدعومة. ارفع PDF أو DOCX فقط.','Unsupported format. Upload PDF or DOCX only.');
+     else if(response.status===422)message=uiText('تعذر استخراج النص. تحقق من سلامة PDF/DOCX وإعداد OCR للملفات الممسوحة.','Text extraction failed. Check the PDF/DOCX file and OCR setup for scanned pages.');
+     else if(response.status===503){
+      if(/OCR capacity/i.test(String(result.detail||'')))message=uiText('خدمة OCR مشغولة حالياً؛ أعد محاولة رفع هذا الملف بعد قليل.','OCR capacity is temporarily busy; retry this file shortly.');
+      else if(/original-file storage/i.test(String(result.detail||'')))message=uiText('تخزين الملف الأصلي غير متاح؛ لم يكتمل الرفع.','Original-file storage is unavailable; the upload did not complete.');
+      else message=uiText('خدمة الرفع غير متاحة مؤقتاً؛ لم يكتمل الرفع.','Upload service is temporarily unavailable; the upload did not complete.');
+     }
+     throw new Error(message);
+    }
+    const chunkCount=Number.isSafeInteger(Number(result.chunks))?Number(result.chunks):0;
+    const textStatus=String(result.text_status||'');
+    item.state='done';
+    item.message=uiText('تم رفع الملف وفهرسة ','Uploaded and indexed ')+chunkCount+uiText(' مقطع نصي.',' text chunks.');
+    if(result.ocr_used||textStatus==='ocr_unverified'){
+     item.message+=' · '+uiText('نص OCR غير متحقق؛ راجع الأصل.','OCR text is unverified; review the original.');
+     uploadNotice('warning',uiText('تم استخدام OCR. قارن النص المستخرج بكل صفحة في الملف الأصلي قبل الاعتماد عليه.','OCR was used. Compare extracted text page by page with the original before relying on it.'));
+    }
+    if(result.ocr_warning||textStatus==='partial_text_ocr_unavailable'){
+     item.message+=' · '+uiText('بعض الصفحات لم تُفهرس.','Some pages were not indexed.');
+     uploadNotice('warning',uiText('تم فهرسة الصفحات القابلة للقراءة فقط؛ بعض الصفحات لم تُفهرس لعدم توفر OCR.','Only readable pages were indexed; some pages were skipped because OCR was unavailable.'));
+    }
+    if(result.original_file_retained===false){
+     item.message+=' · '+uiText('لم تُحفظ نسخة أصلية خاصة.','Private original not retained.');
+     uploadNotice('warning',uiText('تم فهرسة النص، لكن الملف الأصلي لم يُحفظ في التخزين الخاص. احتفظ بالأصل في نظام المكتب.','Text was indexed, but the original was not retained in private storage. Keep the original in the firm document system.'));
+    }
+    succeeded++;
    }catch(error){item.state='error';item.message=String(error.message||uiText('فشل الرفع.','Upload failed.'))}
    renderUploadQueue(queue);
   }
