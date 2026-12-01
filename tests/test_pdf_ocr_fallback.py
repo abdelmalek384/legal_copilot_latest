@@ -23,6 +23,14 @@ class FakePixmap:
         return b"png-bytes"
 
 
+class FakeImage:
+    def __init__(self):
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+
+
 class FakePdfDoc:
     def __init__(self, count):
         self.pages = [FakePdfPage(i) for i in range(count)]
@@ -53,7 +61,8 @@ class PdfOcrFallbackTests(unittest.TestCase):
         document = FakePdfDoc(2)
         fake_pymupdf = types.SimpleNamespace(open=lambda **kwargs: document)
         fake_pytesseract = types.SimpleNamespace(image_to_string=MagicMock(return_value="OCR recovered page two text."))
-        fake_image = types.SimpleNamespace(open=lambda value: object())
+        image = FakeImage()
+        fake_image = types.SimpleNamespace(open=lambda value: image)
         fake_pil = types.ModuleType("PIL")
         fake_pil.Image = fake_image
         with patch.dict(sys.modules, {
@@ -68,6 +77,7 @@ class PdfOcrFallbackTests(unittest.TestCase):
         self.assertIn("[[PDF_PAGE:1]]\n\nReadable page one text is longer than twenty chars.", result)
         self.assertIn("[[PDF_PAGE:2]]\n\nOCR recovered page two text.", result)
         fake_pytesseract.image_to_string.assert_called_once()
+        self.assertTrue(image.closed)
         self.assertTrue(document.closed)
 
     def test_oversized_page_is_rejected_before_pdf_rasterization(self):
