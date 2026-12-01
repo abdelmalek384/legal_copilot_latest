@@ -12,14 +12,13 @@ import re
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
-from tools.validate_source_permission_register import read_regular_file
-
-ROOT = Path(__file__).resolve().parents[1]
 import sys
 
+ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.validate_source_permission_register import read_regular_file
 from tools.output_path_safety import ensure_output_paths_safe
 class DuplicateJSONKeyError(ValueError):
     """Raised when a legal-instrument register repeats a JSON object key."""
@@ -399,13 +398,13 @@ def validate(relationships_doc: dict, inventory_doc: dict) -> dict:
     }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--relationships", type=Path, default=DEFAULT_RELATIONSHIPS)
     parser.add_argument("--inventory", type=Path, default=DEFAULT_INVENTORY)
     parser.add_argument("--out", type=Path, help="Optional JSON report path")
     parser.add_argument("--strict", action="store_true", help="Exit non-zero if structural errors are found")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         ensure_output_paths_safe([args.out], [args.relationships, args.inventory])
         relationships_doc = json.loads(read_regular_file(args.relationships), object_pairs_hook=_reject_duplicate_json_keys)
