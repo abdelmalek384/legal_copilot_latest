@@ -84,7 +84,7 @@ def validate_demo_identity(firm_name: str, owner_name: str, owner_email: str) ->
     if not firm or not owner:
         raise ValueError("Firm name and owner name are required.")
     if not re.fullmatch(
-        r"[^@\\s]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+test",
+        r"[^@\s]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+test",
         email,
         flags=re.IGNORECASE,
     ):
