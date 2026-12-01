@@ -39,7 +39,7 @@ class LocalDemoFirmHelperTests(unittest.TestCase):
                 "COPILOT_TENANT_DB_ROOT": str(root / "tenants"),
                 "COPILOT_CORPUS_DB": str(root / "tenants" / "corpus.sqlite3"),
             }
-            with self.assertRaisesRegex(ValueError, "inside the tenant"):
+            with self.assertRaisesRegex(ValueError, "must not overlap"):
                 validate_database_paths(env)
 
     def test_requires_reserved_test_email_domain(self):
