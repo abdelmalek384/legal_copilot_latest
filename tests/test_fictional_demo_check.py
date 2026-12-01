@@ -39,6 +39,36 @@ class FictionalDemoCheckTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MISSING or unsafe fixture"):
                 validate_fixtures(root)
 
+    def test_symlinked_upload_fixture_file_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._copy_fixtures(root)
+            fixture = root / "tests" / "fixtures" / "demo_firm" / "fictional_correspondence.txt"
+            target = fixture.with_name("fictional_correspondence.real.txt")
+            fixture.rename(target)
+            try:
+                fixture.symlink_to(target)
+            except OSError as exc:
+                target.rename(fixture)
+                self.skipTest(f"file symlinks are unavailable: {exc}")
+            with self.assertRaisesRegex(ValueError, "MISSING or unsafe fixture"):
+                validate_fixtures(root)
+
+    def test_symlinked_upload_fixture_directory_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._copy_fixtures(root)
+            fixture_dir = root / "tests" / "fixtures" / "demo_firm"
+            target = fixture_dir.with_name("demo_firm_real")
+            fixture_dir.rename(target)
+            try:
+                fixture_dir.symlink_to(target, target_is_directory=True)
+            except OSError as exc:
+                target.rename(fixture_dir)
+                self.skipTest(f"directory symlinks are unavailable: {exc}")
+            with self.assertRaisesRegex(ValueError, "must not be symlinks"):
+                validate_fixtures(root)
+
     def test_upload_source_without_its_non_authority_disclaimer_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
