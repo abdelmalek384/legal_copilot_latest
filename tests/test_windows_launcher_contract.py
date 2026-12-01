@@ -40,6 +40,15 @@ class WindowsLauncherContractTests(unittest.TestCase):
         self.assertNotIn("--host 0.0.0.0", script)
         self.assertNotIn("--reload", script)
 
+    def test_mac_launcher_rejects_legacy_database_mode_before_dependency_install(self):
+        script = (ROOT / "start_mac.command").read_text(encoding="utf-8")
+        self.assertIn('if [ -n "${COPILOT_DB:-}" ]; then', script)
+        self.assertIn("This launcher refuses the legacy shared-database mode", script)
+        self.assertLess(
+            script.index("COPILOT_DB is set"),
+            script.index("python -m pip install --require-hashes -r requirements-py312.lock"),
+        )
+
     def test_mac_launcher_requires_supported_python_without_deleting_existing_venv(self):
         mac = (ROOT / "start_mac.command").read_text(encoding="utf-8")
         self.assertIn("sys.version_info[:2] == (3, 12)", mac)
