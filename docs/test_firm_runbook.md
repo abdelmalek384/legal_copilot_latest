@@ -52,6 +52,7 @@ Run `python tools/deployment_preflight.py` and review the sanitized development-
 - Login, MFA policy, logout, session expiry and recovery flow.
 - First-run wizard, firm profile, language switching and setup-health screen.
 - Case creation/editing, team roles, notes, deadlines, sessions and document upload/OCR limits.
+- Generate the three DOCX samples and `fictional_pdf_sample.pdf` with `python scripts/prepare_fictional_upload_fixtures.py`; upload all four and compare extracted text/page provenance. The generated PDF is a text-extraction sample only. Keep scanned-PDF OCR as a separate optional check requiring installed Arabic/English Tesseract data.
 - Invoice issue, payment evidence/review, subscription read-only recovery, exports and audit records.
 - Confirm every assistant answer shows a trust-tier badge, then save and update lawyer ratings, list firm ratings as an administrator, and export the CSV. Distinguish **source-matched** from **verified**; source matching is not lawyer verification.
 - Cross-firm denial using a second synthetic firm and unique sentinel values. Do not rely on UI hiding; test direct IDs and API routes as well.
