@@ -2,7 +2,12 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from tools.bootstrap_first_firm import ACTIVE_OWNER_SQL, build_init_command, has_active_owner
+from tools.bootstrap_first_firm import (
+    ACTIVE_OWNER_SQL,
+    BootstrapStateError,
+    build_init_command,
+    has_active_owner,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,20 +81,31 @@ class WindowsLauncherContractTests(unittest.TestCase):
             "fm.status='active'",
             "fm.firm_role='admin'",
             "f.status='active'",
+            "LEFT JOIN tenant_database_catalog t ON t.firm_id=f.id",
+            "t.status AS catalog_status",
+            "t.database_file AS database_file",
         ):
             self.assertIn(predicate, ACTIVE_OWNER_SQL)
 
-    def test_bootstrap_initializes_its_own_process_runtime_before_query(self):
+    def test_bootstrap_initializes_runtime_and_opens_provisioned_admin_tenant(self):
         class Control:
-            def execute(self, _sql):
+            def execute(self, sql):
+                self.sql = sql
                 return self
 
-            def fetchone(self):
-                return (1,)
+            def fetchall(self):
+                return [{
+                    "user_id": 17,
+                    "firm_id": 8,
+                    "catalog_status": "provisioned",
+                    "database_file": "tenant-8-0123456789abcdef0123456789abcdef.sqlite3",
+                }]
 
         class Runtime:
             def __init__(self):
                 self.initialized = False
+                self.closed = False
+                self.opened_context = None
 
             def initialize(self):
                 self.initialized = True
@@ -99,10 +115,110 @@ class WindowsLauncherContractTests(unittest.TestCase):
                     raise AssertionError("runtime was not initialized in this process")
                 return Control()
 
+            def resolve_context(self, user_id, firm_id):
+                self.asserted_identity = (user_id, firm_id)
+                return "verified-context"
+
+            def firm_connection(self, context):
+                self.opened_context = context
+                return object()
+
+            def close_current_thread(self):
+                self.closed = True
+
         runtime = Runtime()
         with patch("tools.bootstrap_first_firm.DatabaseRuntime.from_env", return_value=runtime):
             self.assertTrue(has_active_owner())
         self.assertTrue(runtime.initialized)
+        self.assertEqual(runtime.asserted_identity, (17, 8))
+        self.assertEqual(runtime.opened_context, "verified-context")
+        self.assertTrue(runtime.closed)
+
+    def test_bootstrap_refuses_to_create_a_second_firm_for_an_unhealthy_existing_admin(self):
+        class Control:
+            def execute(self, _sql):
+                return self
+
+            def fetchall(self):
+                return [{
+                    "user_id": 17,
+                    "firm_id": 8,
+                    "catalog_status": "failed",
+                    "database_file": None,
+                }]
+
+        class Runtime:
+            def __init__(self):
+                self.closed = False
+                self.resolved = False
+
+            def initialize(self):
+                pass
+
+            def control_connection(self):
+                return Control()
+
+            def resolve_context(self, *_args):
+                self.resolved = True
+                raise AssertionError("unhealthy catalog must not be resolved")
+
+            def firm_connection(self, _context):
+                raise AssertionError("unhealthy catalog must not be opened")
+
+            def close_current_thread(self):
+                self.closed = True
+
+        runtime = Runtime()
+        with patch("tools.bootstrap_first_firm.DatabaseRuntime.from_env", return_value=runtime):
+            with self.assertRaisesRegex(BootstrapStateError, "Do not create another firm"):
+                has_active_owner()
+        self.assertFalse(runtime.resolved)
+        self.assertTrue(runtime.closed)
+
+    def test_bootstrap_reports_no_owner_only_when_no_active_admin_rows_exist(self):
+        class Control:
+            def execute(self, _sql):
+                return self
+
+            def fetchall(self):
+                return []
+
+        class Runtime:
+            def __init__(self):
+                self.closed = False
+
+            def initialize(self):
+                pass
+
+            def control_connection(self):
+                return Control()
+
+            def close_current_thread(self):
+                self.closed = True
+
+        runtime = Runtime()
+        with patch("tools.bootstrap_first_firm.DatabaseRuntime.from_env", return_value=runtime):
+            self.assertFalse(has_active_owner())
+        self.assertTrue(runtime.closed)
+
+    def test_bootstrap_main_does_not_prompt_or_run_cli_when_existing_admin_tenant_is_unhealthy(self):
+        errors = []
+
+        def write_error(message, *, file):
+            errors.append((message, file))
+
+        with patch("tools.bootstrap_first_firm.has_active_owner", side_effect=BootstrapStateError(
+            "An active firm administrator exists, but no provisioned tenant database could be opened safely."
+        )):
+            with patch("tools.bootstrap_first_firm.input") as prompt:
+                with patch("tools.bootstrap_first_firm.subprocess.run") as run_cli:
+                    with patch("builtins.print") as printer:
+                        result = __import__("tools.bootstrap_first_firm", fromlist=["main"]).main()
+        self.assertEqual(result, 2)
+        prompt.assert_not_called()
+        run_cli.assert_not_called()
+        printer.assert_called_once()
+
 
     def test_bootstrap_command_passes_user_values_without_shell_interpolation(self):
         command = build_init_command(
