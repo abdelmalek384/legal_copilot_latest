@@ -259,6 +259,42 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         self.assertIn("chunks.verified=1", app._CORPUS_SEARCH_SQL)
         self.assertIn("v.review_status='verified'", app._CORPUS_SEARCH_SQL)
 
+    def test_ask_production_override_still_fails_before_model_call(self):
+        env = {
+            "COPILOT_ENV": "production",
+            "LEGAL_FIRM_TEST_SOURCE_MATCHED": "1",
+            "LEGAL_FIRM_TEST_SOURCE_MATCHED_FIRM_ID": "42",
+            "LEGAL_FIRM_TEST_SOURCE_MATCHED_POLICY_APPROVED": "1",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            app, "_separate_runtime_enabled", return_value=False
+        ), patch.object(app, "LLM") as llm:
+            result = app.ask(
+                self.db, "fictional employer written notice",
+                firm_id=42, as_of=TODAY, scope="firm_test_source_matched",
+            )
+        self.assertFalse(result["found"])
+        self.assertEqual(result["sources"], [])
+        llm.assert_not_called()
+
+    def test_ask_non_allowlisted_firm_fails_before_model_call(self):
+        env = {
+            "COPILOT_ENV": "development",
+            "LEGAL_FIRM_TEST_SOURCE_MATCHED": "1",
+            "LEGAL_FIRM_TEST_SOURCE_MATCHED_FIRM_ID": "42",
+            "LEGAL_FIRM_TEST_SOURCE_MATCHED_POLICY_APPROVED": "1",
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            app, "_separate_runtime_enabled", return_value=False
+        ), patch.object(app, "LLM") as llm:
+            result = app.ask(
+                self.db, "fictional employer written notice",
+                firm_id=43, as_of=TODAY, scope="firm_test_source_matched",
+            )
+        self.assertFalse(result["found"])
+        self.assertEqual(result["sources"], [])
+        llm.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
