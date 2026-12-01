@@ -3,6 +3,7 @@
 - Corrected `tools/bootstrap_first_firm.py`: the launcher previously considered any active membership sufficient to skip first-owner setup. It now requires an active user, active membership, active firm, and `firm_role='admin'`, matching the role assigned by `DatabaseRuntime.create_initial_firm_owner()`. An active lawyer/junior membership can no longer suppress creation of the first firm administrator.
 - Added a regression assertion to `tests/test_windows_launcher_contract.py` for all four SQL predicates. That module was already registered in the main Tests workflow.
 - Direct-main commits: implementation `e013c60`; regression `4b36ede`.
+- Corrected the README to state that both local launchers execute the fixture guard (`77c01c8`).
 - GitHub source read-back only. No tests or Actions were executed; runtime first-run behavior remains unverified.
 - Estimated fictional-pilot engineering progress: **59%** (58% at the preceding checkpoint; +1 percentage point). This closes a startup-logic defect but does not prove Mac/Windows first-run acceptance.
 
