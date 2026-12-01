@@ -1232,7 +1232,7 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
             uploaded = self._mutate(
                 "post",
                 f"/cases/{case_id}/upload",
-                files={"file": (PDF_SAMPLE_NAME, original, "application/pdf")},
+                files={"file": (PDF_SAMPLE_NAME, original, "text/html")},
             )
         self.assertEqual(uploaded.status_code, 200, uploaded.text)
         result = uploaded.json()
@@ -1250,6 +1250,17 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
         self.assertTrue(hits, "generated PDF text must be indexed in the matter-scoped search")
         self.assertTrue(any("DEMO-PDF-001" in hit["text"] for hit in hits))
         self.assertTrue(any("page 1" in hit.get("ref", "").lower() or hit.get("page") == "1" for hit in hits))
+
+        document_metadata = firm_db.execute(
+            "SELECT content_type FROM docs WHERE id=? AND firm_id=?",
+            (result["document_id"], self.firm_a),
+        ).fetchone()
+        original_metadata = firm_db.execute(
+            "SELECT content_type FROM original_file_objects WHERE document_id=? AND firm_id=?",
+            (result["document_id"], self.firm_a),
+        ).fetchone()
+        self.assertEqual(document_metadata["content_type"], "application/pdf")
+        self.assertEqual(original_metadata["content_type"], "application/pdf")
 
         downloaded = self.client.get(
             f"/cases/{case_id}/docs/{result['document_id']}/original"
