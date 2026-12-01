@@ -3,8 +3,10 @@
 Use this checklist on the exact local checkout. Keep all records fictional; do not upload client files or rely on the app for legal advice.
 
 ## Start and sign in
-- [ ] Install Python 3.12 and start using the platform launcher (Mac: `./start_mac.command`; Windows: `start_windows.bat`).
-- [ ] Confirm the printed local URL is loopback-only (`127.0.0.1`) and sign in as the initial firm owner.
+- [ ] Install Python 3.12, create/reuse the local virtual environment, and install `requirements-py312.lock` with `python -m pip install --require-hashes -r requirements-py312.lock`.
+- [ ] Before starting the server, run `python scripts/create_local_demo_firm.py` from the repository root. Confirm the default `demo-owner@example.test` identity or supply a unique `.test` address; enter the password only at the hidden prompt.
+- [ ] Start using the platform launcher (Mac: `./start_mac.command`; Windows: `start_windows.bat`). The launcher should find the already-created demo owner and avoid first-owner bootstrap.
+- [ ] Confirm the printed local URL is loopback-only (`127.0.0.1`) and sign in as the demo owner.
 - [ ] Record the app commit SHA and OS/Python version for the test session.
 
 ## Core workflows
