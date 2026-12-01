@@ -1,7 +1,13 @@
 """Regression coverage for the guarded local demo-firm convenience command."""
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import scripts.create_local_demo_firm as demo_helper
 
 from scripts.create_local_demo_firm import (
     DEFAULT_OWNER_EMAIL,
@@ -66,6 +72,51 @@ class LocalDemoFirmHelperTests(unittest.TestCase):
             with self.subTest(email=email):
                 with self.assertRaisesRegex(ValueError, "valid reserved .test"):
                     validate_demo_identity("Demo Firm", "Demo Owner", email)
+
+
+    def test_main_checks_fixtures_before_invoking_management_cli(self):
+        events = []
+
+        def run_cli(command, *, cwd, env, check):
+            events.append("cli")
+            self.assertEqual(cwd, demo_helper.ROOT)
+            self.assertEqual(env["COPILOT_CONTROL_DB"], str(demo_helper.ROOT / "data" / "control_plane.sqlite3"))
+            self.assertEqual(command[-1], "demo-owner@example.test")
+            self.assertFalse(check)
+            return SimpleNamespace(returncode=0)
+
+        output = io.StringIO()
+        with patch.dict(demo_helper.os.environ, {"COPILOT_ENV": "development"}, clear=True):
+            with patch.object(demo_helper, "validate_fixtures", side_effect=lambda: events.append("guard")):
+                with patch.object(demo_helper.subprocess, "run", side_effect=run_cli):
+                    with contextlib.redirect_stdout(output):
+                        result = demo_helper.main([])
+        self.assertEqual(result, 0)
+        self.assertEqual(events, ["guard", "cli"])
+
+    def test_invalid_identity_never_reaches_fixture_guard_or_management_cli(self):
+        output = io.StringIO()
+        errors = io.StringIO()
+        with patch.dict(demo_helper.os.environ, {"COPILOT_ENV": "development"}, clear=True):
+            with patch.object(demo_helper, "validate_fixtures") as guard:
+                with patch.object(demo_helper.subprocess, "run") as run_cli:
+                    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                        result = demo_helper.main(["--owner-email", "owner@example.com"])
+        self.assertEqual(result, 2)
+        guard.assert_not_called()
+        run_cli.assert_not_called()
+        self.assertIn("reserved .test", errors.getvalue())
+
+    def test_fixture_guard_failure_never_initializes_demo_via_cli(self):
+        errors = io.StringIO()
+        with patch.dict(demo_helper.os.environ, {"COPILOT_ENV": "development"}, clear=True):
+            with patch.object(demo_helper, "validate_fixtures", side_effect=ValueError("fixture integrity error")):
+                with patch.object(demo_helper.subprocess, "run") as run_cli:
+                    with contextlib.redirect_stderr(errors):
+                        result = demo_helper.main([])
+        self.assertEqual(result, 2)
+        run_cli.assert_not_called()
+        self.assertIn("fixture integrity error", errors.getvalue())
 
     def test_builds_shell_free_command_without_password_argument(self):
         command = build_demo_command(
