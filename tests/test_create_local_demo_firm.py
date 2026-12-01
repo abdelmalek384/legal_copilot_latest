@@ -23,6 +23,21 @@ class LocalDemoFirmHelperTests(unittest.TestCase):
             self.assertEqual(Path(env["COPILOT_CORPUS_DB"]), root / "data" / "legal_corpus.sqlite3")
             self.assertEqual(DEFAULT_OWNER_EMAIL, "demo-owner@example.test")
 
+    def test_relative_profile_paths_resolve_from_repository_root(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            env = build_environment(
+                {
+                    "COPILOT_CONTROL_DB": "data/control_plane.sqlite3",
+                    "COPILOT_TENANT_DB_ROOT": "data/tenants",
+                    "COPILOT_CORPUS_DB": "data/legal_corpus.sqlite3",
+                },
+                root=root,
+            )
+            self.assertEqual(Path(env["COPILOT_CONTROL_DB"]), root / "data" / "control_plane.sqlite3")
+            self.assertEqual(Path(env["COPILOT_TENANT_DB_ROOT"]), root / "data" / "tenants")
+            self.assertEqual(Path(env["COPILOT_CORPUS_DB"]), root / "data" / "legal_corpus.sqlite3")
+
     def test_refuses_legacy_shared_database_mode(self):
         with self.assertRaisesRegex(ValueError, "COPILOT_DB"):
             build_environment({"COPILOT_DB": "/tmp/legacy.sqlite3"})
