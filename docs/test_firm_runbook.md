@@ -77,7 +77,7 @@ Run this matrix only against an isolated local/staging deployment with two demo 
 
 ### Seed and sentinels
 
-- Create two demo firms and at least one owner and one non-owner member per firm, where supported by the current role model.
+- Before starting the app, create Firm A with `python scripts/create_local_demo_firm.py` and Firm B with `python scripts/create_local_demo_firm.py --firm-name "Demo Firm B — Fictional Pilot" --owner-name "Demo Owner B" --owner-email demo-owner-b@example.test`. Use distinct reserved `.test` owner addresses. Add at least one non-owner member per firm through the supported team workflow, where available.
 - Create a unique case, document, note, deadline, invoice, and client/matter record in Firm A and Firm B. Use unmistakable synthetic sentinel strings (for example, `SYNTH-A-<random>` and `SYNTH-B-<random>`); do not use real names or data.
 - Capture each firm's own record IDs using its authorized account. Do not alter cookies, tokens, or credentials between accounts except through the application's normal test login flow.
 
