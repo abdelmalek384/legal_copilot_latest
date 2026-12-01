@@ -11,6 +11,7 @@
    python scripts/create_local_demo_firm.py
    ```
    The helper supplies the same local three-database defaults as the Mac/Windows launchers when profile variables are absent, preserves explicit local overrides, refuses production mode and legacy `COPILOT_DB`, checks fixture integrity and path separation before initialization, and requires a reserved `.test` owner email. The default identity is `Demo Owner` / `demo-owner@example.test`; supply `--owner-name`, `--firm-name`, or a unique `--owner-email another-owner@example.test` when needed. The existing CLI requests the password through a hidden interactive prompt; do not pass passwords on the command line. It marks the firm as demo and seeds fictional cases, deadlines, fees and one clearly labelled demonstration invoice.
+If the launcher reports that an existing active administrator has no usable provisioned tenant database, do not create another firm or delete files. Run the read-only `python scripts/tenant_database_preflight.py <control-plane-db> <tenant-root>` against the configured local paths, inspect the report, and resolve the existing catalog/database state through the documented recovery procedure before retrying.
 4. Sign in as the demo owner, complete the first-run wizard in Arabic and English, and confirm the test-mode/demo identity is visible before entering any records.
 
 ## 1A. Clean-clone first-login rehearsal
