@@ -9,6 +9,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WindowsLauncherContractTests(unittest.TestCase):
+    def test_mac_launcher_normalizes_production_mode_case_and_whitespace(self):
+        script = (ROOT / "start_mac.command").read_text(encoding="utf-8")
+        self.assertIn("tr '[:upper:]' '[:lower:]'", script)
+        self.assertIn("sed 's/^[[:space:]]*//; s/[[:space:]]*$//'", script)
+        self.assertIn('case "$COPILOT_ENV_CHECK" in', script)
+        self.assertIn("production|prod)", script)
+
     def test_launcher_requires_supported_python_and_rejects_legacy_database_mode(self):
         script = (ROOT / "start_windows.bat").read_text(encoding="utf-8")
         self.assertIn("py -3.12", script)
