@@ -62,3 +62,12 @@ Local checkout/test execution remains blocked by DNS/network resolution. The foc
 - UX contract failed in full and non-database jobs: 227 tests, 31 failures, 12 errors. Current browser acceptance is still in progress; the prior head `c7fa9e9` browser run failed 21 tests (2 failures, 6 errors).
 - Bandit and dependency audit passed. CodeQL analysis is still in progress.
 - PR #2051 remains 22 commits behind main; local test execution blocked by DNS/network. #1903 estimate is 82% draft implementation; no overall readiness increase.
+
+
+| 2026-12-01 | PR #2051 code-equivalent head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`; browser rerun job `142508524150` | Pinned Chromium acceptance against synthetic disposable data | 21 tests; 2 failures, 6 errors. | Browser acceptance failure |
+
+| 2026-12-01 | PR #2051 code-equivalent head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`; CodeQL jobs `142508548416`, `142508633673` and Bandit job `142508549354` | GitHub Actions security analyses | Python CodeQL PASS, JavaScript/TypeScript CodeQL PASS, Bandit PASS. | CI PASS |
+
+| 2026-12-01 | PR #2051 code-equivalent head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`; dependency audit run `46608482975`, job `142507273064` | GitHub Actions dependency audit | PASS. | CI PASS |
+
+Branch synchronization was attempted through GitHub ref API but not completed; compare read-back remains 22 commits behind and 45 ahead. No rebase or merge is claimed.
