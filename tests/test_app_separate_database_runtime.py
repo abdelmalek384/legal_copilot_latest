@@ -1208,6 +1208,56 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
             "rejected uploads must not leave staged or finalized object bytes",
         )
 
+    def test_generated_fictional_pdf_upload_is_searchable_and_original_is_integrity_checked(self):
+        import tempfile
+
+        from scripts.prepare_fictional_upload_fixtures import PDF_SAMPLE_NAME, prepare_fixtures
+
+        login = self.client.post(
+            "/login", json={"email": "OWNER@example.test", "password": self.password}
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+        created = self._mutate(
+            "post", "/cases", json={"title": "Generated PDF Upload Acceptance"}
+        )
+        self.assertEqual(created.status_code, 200, created.text)
+        case_id = created.json()["id"]
+
+        with tempfile.TemporaryDirectory(prefix="fictional-pdf-upload-") as temporary:
+            generated = prepare_fixtures(Path(temporary) / "fixtures")
+            pdf_path = next(path for path in generated if path.name == PDF_SAMPLE_NAME)
+            original = pdf_path.read_bytes()
+
+        with patch.object(app, "_mfa_required_for_user", return_value=False):
+            uploaded = self._mutate(
+                "post",
+                f"/cases/{case_id}/upload",
+                files={"file": (PDF_SAMPLE_NAME, original, "application/pdf")},
+            )
+        self.assertEqual(uploaded.status_code, 200, uploaded.text)
+        result = uploaded.json()
+        self.assertEqual(result["text_status"], "text_extracted")
+        self.assertFalse(result["ocr_used"])
+        self.assertTrue(result["original_file_retained"])
+        self.assertGreater(result["chunks"], 0)
+
+        context = self.runtime.resolve_context(self.user_id, self.firm_a)
+        firm_db = self.runtime.firm_connection(context)
+        hits = app.search(
+            firm_db, "DEMO-PDF-001 fictional PDF text extraction",
+            case_id=case_id, firm_id=self.firm_a, scope="firm_documents",
+        )
+        self.assertTrue(hits, "generated PDF text must be indexed in the matter-scoped search")
+        self.assertTrue(any("DEMO-PDF-001" in hit["text"] for hit in hits))
+        self.assertTrue(any("PDF_PAGE:1" in hit.get("ref", "") or hit.get("page") == 1 for hit in hits))
+
+        downloaded = self.client.get(
+            f"/cases/{case_id}/docs/{result['document_id']}/original"
+        )
+        self.assertEqual(downloaded.status_code, 200, downloaded.text)
+        self.assertEqual(downloaded.content, original)
+        self.assertEqual(downloaded.headers.get("cache-control"), "no-store")
+
     def test_uploaded_matter_prompt_injection_reaches_model_only_as_untrusted_json(self):
         import io
         from docx import Document
