@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build upload-ready DOCX copies of the checked-in fictional demo text fixtures.
+"""Build upload-ready DOCX and PDF copies of the checked-in fictional demo text fixtures.
 
 The generated files are local rehearsal material only. They are written under
 runtime-data (ignored by Git) and existing outputs are never overwritten.
