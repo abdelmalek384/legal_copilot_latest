@@ -4,13 +4,15 @@ Demo firms are synthetic evaluation tenants, not customer workspaces. The provis
 
 ## Create
 
-Run in the profile-separated local or approved test environment:
+Install the hash-locked dependencies in the supported Python 3.12 environment, then run the guarded local helper from the repository root before starting the app:
 
 ```bash
-python manage.py demo-firm create --owner-name "Demo Owner" --owner-email demo-owner@example.test
+python scripts/create_local_demo_firm.py
 ```
 
-The command prompts for the demo owner's password. It prints the generated firm ID; retain that ID for removal. Sample records are explicitly fictional.
+The helper supplies the launchers' separate local database defaults when environment paths are absent, refuses non-development mode and legacy shared-database configuration, verifies the fictional source fixtures and rejects overlapping database paths. The default owner email is `demo-owner@example.test`; use another unique address under the reserved `.test` domain with `--owner-email` when needed. The existing management CLI requests the password through a hidden prompt and prints the generated firm ID; retain that ID for removal. Sample records are explicitly fictional.
+
+For an already-configured isolated test environment, the lower-level `python manage.py demo-firm create` command remains available. It does not provide the helper's environment, fixture, path, or reserved-email preflight; never use it with production data.
 
 ## Remove
 
