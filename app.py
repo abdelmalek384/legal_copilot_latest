@@ -8950,7 +8950,13 @@ def upload(cid: int, file: UploadFile, u: dict = Depends(user)):
             raise HTTPException(422, "no readable text found; for scanned PDFs enable OCR with Arabic/English Tesseract language data")
         extraction_status = "ocr_unverified" if ocr_used else ("partial_text_ocr_unavailable" if ocr_warning else "text_extracted")
         digest = hashlib.sha256(data).hexdigest()
-        content_type = file.content_type or ("application/pdf" if name.lower().endswith(".pdf") else "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        # Never persist the uploader-controlled multipart Content-Type. The selected
+        # parser has already accepted the bytes; store the canonical type for that format.
+        content_type = (
+            "application/pdf"
+            if name.lower().endswith(".pdf")
+            else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
         if staged is None:
             chunks, document_id = save_doc(
                 c, u, cid, name, text, content_hash=digest, content_type=content_type,
