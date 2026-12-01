@@ -46,6 +46,13 @@ class WindowsLauncherContractTests(unittest.TestCase):
             self.assertIn(variable, script)
         self.assertIn("DatabaseRuntime.from_env().initialize()", script)
 
+    def test_mac_launcher_validates_port_as_decimal_without_bash_octal_arithmetic(self):
+        script = (ROOT / "start_mac.command").read_text(encoding="utf-8")
+        self.assertIn('export COPILOT_PORT="${COPILOT_PORT:-8000}"', script)
+        self.assertIn("int(p,10)", script)
+        self.assertNotIn("(( COPILOT_PORT <", script)
+        self.assertNotIn("(( COPILOT_PORT >", script)
+
     def test_server_binds_to_loopback_only(self):
         script = (ROOT / "start_windows.bat").read_text(encoding="utf-8")
         self.assertIn("--host 127.0.0.1", script)
