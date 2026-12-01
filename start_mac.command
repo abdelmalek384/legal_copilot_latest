@@ -11,6 +11,13 @@ case "${COPILOT_ENV:-development}" in
 esac
 export COPILOT_ENV="${COPILOT_ENV:-development}"
 
+if [ -n "${COPILOT_DB:-}" ]; then
+  echo "COPILOT_DB is set. This launcher refuses the legacy shared-database mode."
+  echo "Remove COPILOT_DB from your environment, then try again."
+  read -r -p "Press Enter to close..."
+  exit 1
+fi
+
 echo "Legal Copilot — إعداد وتشغيل محلي على هذا الجهاز"
 # The dependency lock and supported release runtime target Python 3.12 exactly.
 # Reuse an existing 3.12 venv; never replace or delete an existing environment.
