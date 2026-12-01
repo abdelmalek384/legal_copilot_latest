@@ -1,4 +1,4 @@
-"""Regression coverage for the local fictional DOCX upload-fixture builder."""
+"""Regression coverage for the local fictional DOCX and PDF upload-fixture builder."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,6 +47,17 @@ class FictionalUploadFixtureBuilderTests(unittest.TestCase):
             for marker in PDF_SAMPLE_TEXT:
                 self.assertIn(marker, extracted)
             self.assertGreater(pdf_path.stat().st_size, 300)
+
+    def test_existing_pdf_fixture_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "uploads"
+            output.mkdir()
+            existing = output / PDF_SAMPLE_NAME
+            existing.write_bytes(b"operator-owned PDF fixture")
+            with self.assertRaises(FileExistsError):
+                prepare_fixtures(output)
+            self.assertEqual(existing.read_bytes(), b"operator-owned PDF fixture")
+            self.assertEqual(list(output.iterdir()), [existing])
 
     def test_existing_fixture_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as temporary:
