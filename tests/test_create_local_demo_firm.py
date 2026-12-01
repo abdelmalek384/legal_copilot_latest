@@ -46,6 +46,12 @@ class LocalDemoFirmHelperTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"reserved .test"):
             validate_demo_identity("Demo Firm", "Demo Owner", "owner@example.com")
 
+    def test_rejects_malformed_reserved_test_addresses(self):
+        for email in ("@example.test", "owner@.test", "owner@bad domain.test"):
+            with self.subTest(email=email):
+                with self.assertRaisesRegex(ValueError, "valid reserved .test"):
+                    validate_demo_identity("Demo Firm", "Demo Owner", email)
+
     def test_builds_shell_free_command_without_password_argument(self):
         command = build_demo_command(
             "python",
