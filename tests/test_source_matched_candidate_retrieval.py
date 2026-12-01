@@ -295,6 +295,28 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         self.assertEqual(result["sources"], [])
         llm.assert_not_called()
 
+    def test_ask_positive_candidate_returns_explicit_unreviewed_label(self):
+        answer = "The fictional employer must give written notice [1]."
+        with patch.dict(os.environ, self.env, clear=True), patch.object(
+            app, "_separate_runtime_enabled", return_value=False
+        ), patch.object(
+            app, "_central_source_permission_evidence", return_value=self.register
+        ), patch.object(
+            app, "LLM", return_value=answer
+        ), patch.object(
+            app, "has_unsupported_claims", return_value=False
+        ):
+            result = app.ask(
+                self.db, "fictional employer written notice",
+                firm_id=42, as_of=TODAY, scope="firm_test_source_matched",
+            )
+        self.assertTrue(result["found"])
+        self.assertEqual(result["trust_tier"], "source_matched")
+        self.assertEqual(result["trust_tier_label"], "source-matched, not lawyer-verified")
+        self.assertEqual(result["sources"][0]["trust_tier"], "source_matched")
+        self.assertFalse(result["sources"][0]["verified"])
+        self.assertFalse(result["sources"][0]["in_force")
+
 
 if __name__ == "__main__":
     unittest.main()
