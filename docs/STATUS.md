@@ -2522,3 +2522,8 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - CodeQL Python and JS/TS, Bandit, and dependency audit passed. Focused source-trust job passed 111 tests (48 document-intelligence, 35 research-inspector, 13 answer-tier, 15 retrieval).
 - Branch synchronization attempt was not completed; compare read-back remains 22 commits behind and 45 ahead. No merge or successful rebase claimed.
 - #1903 remains 82% draft implementation. Whole-project estimate remains 76.8% (repository-recorded, not revalidated). Pilot NOT READY.
+
+
+## 2026-12-01 pending positive ask integration test
+- Added a positive synthetic `ask()` integration regression at commit `f7a9fa4735df462102fca2f5ac30970094b101ca`; it checks the explicit source-matched trust label and unverified/non-operative flags. Latest-head workflow association is not visible, so this test is pending and not counted.
+- No percentage increase for this addition until test execution evidence is available.
