@@ -29,3 +29,6 @@ Checkpoint: 2026-12-01. Estimates are implementation progress, not release readi
 ## 2026-12-01 branch-sync checkpoint
 - GitHub API branch rebase/reset attempt was not completed; compare still reports 22 commits behind and 45 ahead. The original work is preserved. No merge.
 - Current code-equivalent browser acceptance failed (21 tests, 2 failures, 6 errors); full UX contract failed (227 tests, 31 failures, 12 errors). Focused CI remains 111/111 passed.
+
+
+- Added positive synthetic `ask()` trust-tier integration regression (16th retrieval test); exact latest-head execution pending. Progress remains 82% until verification.
