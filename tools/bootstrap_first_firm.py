@@ -22,11 +22,20 @@ from database_runtime import DatabaseRuntime
 
 
 ACTIVE_OWNER_SQL = (
-    "SELECT COUNT(*) FROM users u "
+    "SELECT DISTINCT u.id AS user_id,fm.firm_id,"
+    "t.status AS catalog_status,t.database_file AS database_file "
+    "FROM users u "
     "JOIN firm_memberships fm ON fm.user_id=u.id "
     "JOIN firms f ON f.id=fm.firm_id "
-    "WHERE u.status='active' AND fm.status='active' AND fm.firm_role='admin' AND f.status='active'"
+    "LEFT JOIN tenant_database_catalog t ON t.firm_id=f.id "
+    "WHERE u.status='active' AND fm.status='active' "
+    "AND fm.firm_role='admin' AND f.status='active' "
+    "ORDER BY fm.firm_id,u.id"
 )
+
+
+class BootstrapStateError(RuntimeError):
+    """An existing owner is present but its tenant database cannot be used."""
 
 
 def build_init_command(python_executable: str, firm_name: str, owner_name: str, owner_email: str) -> list[str]:
@@ -49,9 +58,37 @@ def has_active_owner() -> bool:
     # This helper runs in a new process after the launcher initialized the
     # databases; initialize this process-local runtime before opening a profile.
     runtime.initialize()
-    control = runtime.control_connection()
-    row = control.execute(ACTIVE_OWNER_SQL).fetchone()
-    return bool(row and int(row[0]) > 0)
+    try:
+        control = runtime.control_connection()
+        owners = control.execute(ACTIVE_OWNER_SQL).fetchall()
+        if not owners:
+            return False
+
+        # A membership row alone must not suppress first-run setup when the
+        # firm's catalog mapping is incomplete or its database file is missing.
+        # Conversely, never create a second first firm when an existing admin
+        # is present but its tenant is unhealthy: stop and require repair.
+        for owner in owners:
+            if owner["catalog_status"] != "provisioned" or not owner["database_file"]:
+                continue
+            try:
+                context = runtime.resolve_context(
+                    int(owner["user_id"]), int(owner["firm_id"])
+                )
+                runtime.firm_connection(context)
+                return True
+            except Exception:
+                # Try another active admin/firm, but do not expose DB paths or
+                # underlying exception details in the launcher output.
+                continue
+
+        raise BootstrapStateError(
+            "An active firm administrator exists, but no provisioned tenant database "
+            "could be opened safely. Do not create another firm. Run the read-only "
+            "tenant database preflight and repair the existing catalog/database first."
+        )
+    finally:
+        runtime.close_current_thread()
 
 
 def main() -> int:
@@ -59,6 +96,12 @@ def main() -> int:
         if has_active_owner():
             print("يوجد بالفعل مدير نشط لمكتب؛ لا يلزم إجراء تهيئة. / An active firm owner already exists; no bootstrap action is needed.")
             return 0
+    except BootstrapStateError as exc:
+        print(
+            f"تعذر متابعة التهيئة بأمان. / Bootstrap stopped safely: {exc}",
+            file=sys.stderr,
+        )
+        return 2
     except Exception as exc:
         print(f"تعذر فحص قاعدة التحكم بأمان ({type(exc).__name__}). / Could not safely inspect the control plane ({type(exc).__name__}).", file=sys.stderr)
         return 2
