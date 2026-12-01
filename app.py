@@ -8518,12 +8518,22 @@ def list_invoices(
     return {"invoices": result, "as_of_date": _cairo_today().isoformat()}
 
 
+def _csv_formula_guard(text: str) -> str:
+    """Prefix an apostrophe when a cell could be read as a spreadsheet formula.
+
+    Leading Unicode whitespace (including no-break and em spaces), a BOM, and
+    leading tab, CR or LF characters are all treated as formula-hiding prefixes.
+    """
+    visible = text.lstrip().lstrip("\ufeff").lstrip()
+    if text[:1] in ("\\t", "\\r", "\\n") or visible.startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
+
 def _invoice_csv_text(value):
     """Neutralize spreadsheet formula prefixes in untrusted text cells."""
     text_value = "" if value is None else str(value)
-    if text_value.lstrip(" \\t\\r\\n\\ufeff").startswith(("=", "+", "-", "@")):
-        return "'" + text_value
-    return text_value
+    return _csv_formula_guard(text_value)
 
 
 def _piasters_csv(value: int) -> str:
@@ -9894,9 +9904,7 @@ def case_deletion_audit(limit: int = 50, offset: int = 0, u: dict = Depends(user
 def _csv_safe_cell(value):
     """Neutralize spreadsheet formulas in exported untrusted text fields."""
     text = "" if value is None else str(value)
-    if text.lstrip(" \t\r\n\ufeff").startswith(("=", "+", "-", "@")):
-        return "'" + text
-    return text
+    return _csv_formula_guard(text)
 
 
 def _firm_export_csv_bytes(cursor) -> bytes:
