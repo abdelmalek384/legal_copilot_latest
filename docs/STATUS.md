@@ -1,3 +1,14 @@
+## Manual engineering checkpoint — 2026-12-01
+
+- Applied the supplied CSV/route-audit/validator patch directly to `main`.
+- CSV export hardening: invoice CSV and firm export helpers now share one formula-prefix guard covering leading Unicode whitespace, BOM, tab, CR/LF and spreadsheet formula starters. Added invoice-helper regressions for actual tab, CR/LF and BOM characters; existing answer-rating coverage exercises the shared export helper.
+- Route inventory: explicitly allowlisted the four fixed public static assets (app icon, design-token CSS, Arabic font and font licence) by exact handler, documented them in the tenant-isolation inventory, and added them to public-route coverage. Mapped `GET /clients/search` to the existing client-search tests; manual source readback confirms coverage for membership scope, blank/oversized queries, phone/email and Arabic normalization.
+- Test-harness fixes: imported FastAPI `TestClient` in the invoice payment route tests; corrected the amendment-validator regression to use the test module's `os.open`.
+- Validator CLI: place the repository root on `sys.path` before importing `tools.*`, and allow `main(argv)` so callers can pass arguments directly.
+- Direct-main implementation commits: `5c478fe`, `3bd4fa4`, `645ae58`, `2942630`, `29693ee`, `0048479`, `ce33149`, `79bdf47`, `dc83d23`, `fbdb8ee`.
+- GitHub readback confirmed all modified files and the corrected control-character fixtures. **No tests or GitHub Actions were run**; this checkpoint records source and test-harness changes only, not a test pass or release approval.
+- Current estimated fictional-pilot engineering progress: **52%** (up from 50% at the preceding checkpoint; +2 percentage points). Runtime upload/browser/two-firm acceptance remains outstanding; legal-source and production release gates remain separate.
+
 ## Arabic long-clause negation retrieval guard — 2026-11-28
 
 - Extended the bounded negator-to-target window from 8 to 12 intervening tokens for formal Arabic queries. Clause/discourse boundary segmentation remains in place, and original query tokens are retained.
