@@ -26,10 +26,13 @@ class FakePixmap:
 class FakePdfDoc:
     def __init__(self, count):
         self.pages = [FakePdfPage(i) for i in range(count)]
+        self.closed = False
     def __len__(self):
         return len(self.pages)
     def __iter__(self):
         return iter(self.pages)
+    def close(self):
+        self.closed = True
 
 
 class PdfOcrFallbackTests(unittest.TestCase):
@@ -47,7 +50,8 @@ class PdfOcrFallbackTests(unittest.TestCase):
         })
 
     def test_ocr_only_missing_pages_and_keep_existing_text(self):
-        fake_pymupdf = types.SimpleNamespace(open=lambda **kwargs: FakePdfDoc(2))
+        document = FakePdfDoc(2)
+        fake_pymupdf = types.SimpleNamespace(open=lambda **kwargs: document)
         fake_pytesseract = types.SimpleNamespace(image_to_string=MagicMock(return_value="OCR recovered page two text."))
         fake_image = types.SimpleNamespace(open=lambda value: object())
         fake_pil = types.ModuleType("PIL")
@@ -64,6 +68,7 @@ class PdfOcrFallbackTests(unittest.TestCase):
         self.assertIn("[[PDF_PAGE:1]]\n\nReadable page one text is longer than twenty chars.", result)
         self.assertIn("[[PDF_PAGE:2]]\n\nOCR recovered page two text.", result)
         fake_pytesseract.image_to_string.assert_called_once()
+        self.assertTrue(document.closed)
 
     def test_oversized_page_is_rejected_before_pdf_rasterization(self):
         fake_pymupdf = types.SimpleNamespace(open=lambda **kwargs: FakePdfDoc(1))
@@ -265,11 +270,17 @@ class PdfOcrFallbackTests(unittest.TestCase):
                 self.rect = types.SimpleNamespace(width=100_000.0, height=792.0)
 
         class WidePdfDoc:
+            def __init__(self):
+                self.closed = False
+
             def __len__(self):
                 return 1
 
             def __iter__(self):
                 return iter([WidePdfPage(0)])
+
+            def close(self):
+                self.closed = True
 
         fake_pymupdf = types.SimpleNamespace(open=lambda **kwargs: WidePdfDoc())
         fake_pytesseract = types.SimpleNamespace(image_to_string=MagicMock(return_value="must not run"))
