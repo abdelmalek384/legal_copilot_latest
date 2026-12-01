@@ -85,7 +85,9 @@ def has_active_owner() -> bool:
         raise BootstrapStateError(
             "An active firm administrator exists, but no provisioned tenant database "
             "could be opened safely. Do not create another firm. Run the read-only "
-            "tenant database preflight and repair the existing catalog/database first."
+            "preflight with `python scripts/tenant_database_preflight.py "
+            "<control-plane-db> <tenant-root>` and have the existing catalog/database "
+            "repaired before retrying."
         )
     finally:
         runtime.close_current_thread()
