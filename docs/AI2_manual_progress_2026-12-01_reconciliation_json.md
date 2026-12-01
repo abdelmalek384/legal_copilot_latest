@@ -29,7 +29,7 @@ The local original-file reconciliation CLI previously returned exit code 2 with 
 
 - Source, regression, runbook, blocker and progress documentation were read back from the branch.
 - Five tests are authored; **none was executed**.
-- No isolated harness was run in this task.
+- A copied-source isolated harness with stubbed repository imports exercised the five failure-contract scenarios; **5/5 passed**. This is not execution of the repository module or test file.
 - The Python 3.12 checkout/runtime remains unavailable. No clone retry, GitHub Actions, live database/catalog/storage access, browser/mobile test, production operation, or backup/restore drill was performed.
 - CLI argument syntax errors that fail parsing before `main` validation remain standard argparse stderr failures; the structured contract covers handled preflight and runtime failures after argument parsing.
 
