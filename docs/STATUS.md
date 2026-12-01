@@ -1,3 +1,13 @@
+## Manual engineering checkpoint — complete fictional fixture guard — 2026-12-01
+
+- Extended the launch-time fictional fixture guard beyond the two generic rehearsal files to also validate all three source documents used by the upload-ready DOCX generator: fictional contract, correspondence and simulated judgment.
+- Each upload source now has document-specific required disclaimers checked; the guard rejects missing files, final-component symlinks and symlinked fixture directories. It runs before local database initialization in both launchers, so missing/unsafe upload samples are detected during first-run preparation rather than later at the upload step.
+- Refactored the checker into `validate_fixtures(root)` plus a small CLI entry point so the guard can be covered without touching a user's database.
+- Added three focused regressions: all five source fixtures validate, a missing upload sample is rejected, and a simulated judgment missing its non-authority disclaimer is rejected. Registered the test in the main workflow.
+- Direct-main commits: `ec2e231` (guard implementation), `085029e` (regression coverage), `e2c32f0` (workflow registration).
+- GitHub read-back confirms all source names and document-specific disclaimer checks, symlink rejection, regression cases and workflow registration. No tests or Actions were executed.
+- Estimated fictional-pilot engineering progress: **57%** (56% at the preceding checkpoint; +1 percentage point). This is implementation progress only and does not claim first-run or upload acceptance on the target Mac.
+
 ## Manual engineering checkpoint — local upload fixtures and test-job ordering — 2026-12-01
 
 - Added `scripts/prepare_fictional_upload_fixtures.py`: it validates the three checked-in synthetic source documents, creates upload-ready DOCX copies with prominent fictional/no-legal-force/not-legal-advice warnings, writes under the Git-ignored `runtime-data/fictional-upload-fixtures` directory by default, and refuses to overwrite existing outputs.
