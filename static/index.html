@@ -2694,15 +2694,12 @@ async function documentsPage(){
     item.message=uiText('تم رفع الملف وفهرسة ','Uploaded and indexed ')+chunkCount+uiText(' مقطع نصي.',' text chunks.');
     if(result.ocr_used||textStatus==='ocr_unverified'){
      item.message+=' · '+uiText('نص OCR غير متحقق؛ راجع الأصل.','OCR text is unverified; review the original.');
-     uploadNotice('warning',uiText('تم استخدام OCR. قارن النص المستخرج بكل صفحة في الملف الأصلي قبل الاعتماد عليه.','OCR was used. Compare extracted text page by page with the original before relying on it.'));
     }
     if(result.ocr_warning||textStatus==='partial_text_ocr_unavailable'){
      item.message+=' · '+uiText('بعض الصفحات لم تُفهرس.','Some pages were not indexed.');
-     uploadNotice('warning',uiText('تم فهرسة الصفحات القابلة للقراءة فقط؛ بعض الصفحات لم تُفهرس لعدم توفر OCR.','Only readable pages were indexed; some pages were skipped because OCR was unavailable.'));
     }
     if(result.original_file_retained===false){
      item.message+=' · '+uiText('لم تُحفظ نسخة أصلية خاصة.','Private original not retained.');
-     uploadNotice('warning',uiText('تم فهرسة النص، لكن الملف الأصلي لم يُحفظ في التخزين الخاص. احتفظ بالأصل في نظام المكتب.','Text was indexed, but the original was not retained in private storage. Keep the original in the firm document system.'));
     }
     succeeded++;
    }catch(error){item.state='error';item.message=String(error.message||uiText('فشل الرفع.','Upload failed.'))}
