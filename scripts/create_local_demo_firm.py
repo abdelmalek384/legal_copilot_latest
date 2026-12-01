@@ -44,11 +44,15 @@ def build_environment(source: Mapping[str, str], *, root: Path = ROOT) -> dict[s
     for key, default in defaults.items():
         if not env.get(key, "").strip():
             env[key] = str(default)
-    validate_database_paths(env)
+    resolved_paths = validate_database_paths(env, base_dir=root)
+    for key, path in zip(("COPILOT_CONTROL_DB", "COPILOT_TENANT_DB_ROOT", "COPILOT_CORPUS_DB"), resolved_paths):
+        env[key] = str(path)
     return env
 
 
-def validate_database_paths(env: Mapping[str, str]) -> tuple[Path, Path, Path]:
+def validate_database_paths(
+    env: Mapping[str, str], *, base_dir: Path = ROOT
+) -> tuple[Path, Path, Path]:
     """Reject overlapping profile locations before any database is initialized."""
     keys = ("COPILOT_CONTROL_DB", "COPILOT_TENANT_DB_ROOT", "COPILOT_CORPUS_DB")
     paths: list[Path] = []
@@ -57,6 +61,8 @@ def validate_database_paths(env: Mapping[str, str]) -> tuple[Path, Path, Path]:
         if not value:
             raise ValueError(f"{key} must be configured.")
         raw = Path(value).expanduser()
+        if not raw.is_absolute():
+            raw = base_dir / raw
         if raw.is_symlink():
             raise ValueError(f"{key} must not point to a symlink.")
         paths.append(raw.resolve(strict=False))
