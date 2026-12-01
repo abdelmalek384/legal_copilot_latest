@@ -503,7 +503,7 @@ class AmendmentRelationshipValidatorTests(unittest.TestCase):
             outside.write_text('{"relationships":[]}', encoding="utf-8")
             inventory = root / "inventory.json"
             inventory.write_text('{"documents":[]}', encoding="utf-8")
-            real_open = MODULE.os.open
+            real_open = os.open
             swapped = False
 
             def replace_before_open(path, flags, *args, **kwargs):
