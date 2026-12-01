@@ -87,6 +87,9 @@ class InvoiceCsvExportTests(InvoiceTestSupport, unittest.TestCase):
 
         self.assertEqual(app_safe("=HYPERLINK(\"https://bad.example\")"),
                          "'=HYPERLINK(\"https://bad.example\")")
+        for value in ("\\t=1+1", "\\r\\n+1+1", "\\ufeff@SUM(1,1)"):
+            with self.subTest(value=repr(value)):
+                self.assertEqual(app_safe(value), "'" + value)
         self.assertEqual(app_safe("  @SUM(1,1)"), "'  @SUM(1,1)")
         self.assertEqual(app_safe("\u00a0=HYPERLINK(\"https://bad.example\")"),
                          "'\u00a0=HYPERLINK(\"https://bad.example\")")
