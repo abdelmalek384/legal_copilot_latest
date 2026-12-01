@@ -131,9 +131,16 @@ def _build_pdf(target: Path) -> None:
         ).encode("ascii")
     )
     # Exclusive creation prevents overwriting a user-selected local fixture.
-    with target.open("xb") as handle:
-        handle.write(payload)
-        handle.flush()
+    created = False
+    try:
+        with target.open("xb") as handle:
+            created = True
+            handle.write(payload)
+            handle.flush()
+    except Exception:
+        if created:
+            target.unlink(missing_ok=True)
+        raise
 
 
 def prepare_fixtures(output_dir: Path = DEFAULT_OUTPUT_DIR) -> list[Path]:
