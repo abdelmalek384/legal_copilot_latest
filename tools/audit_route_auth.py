@@ -35,6 +35,11 @@ PUBLIC_ROUTES = {
     ("GET", "/app-icon.svg", "pwa_app_icon", "routers/platform.py"),
     ("GET", "/app-icon.svg", "app_icon", "app.py"),
     ("GET", "/apple-touch-icon.png", "pwa_apple_touch_icon", "routers/platform.py"),
+    # Static design assets are public; they contain no tenant or account data.
+    ("GET", "/static/app-icon.svg", "app_icon", "app.py"),
+    ("GET", "/static/design-tokens.css", "design_tokens_css", "app.py"),
+    ("GET", "/static/fonts/NotoNaskhArabic-VF.ttf", "arabic_workspace_font", "app.py"),
+    ("GET", "/static/fonts/OFL.txt", "arabic_workspace_font_license", "app.py"),
     ("GET", "/invite/accept", "invitation_accept_page", "routers/identity.py"),
     ("GET", "/account/recovery", "password_recovery_page", "routers/identity.py"),
     ("POST", "/login", "login", "app.py"),
