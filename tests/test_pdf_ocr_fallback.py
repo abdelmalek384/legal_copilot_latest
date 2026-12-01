@@ -162,7 +162,8 @@ class PdfOcrFallbackTests(unittest.TestCase):
         fake_pytesseract.image_to_string.assert_not_called()
 
     def test_all_scanned_pdf_still_obeys_ocr_page_limit(self):
-        fake_pymupdf = types.SimpleNamespace(open=lambda **kwargs: FakePdfDoc(31))
+        document = FakePdfDoc(31)
+        fake_pymupdf = types.SimpleNamespace(open=lambda **kwargs: document)
         fake_pytesseract = types.SimpleNamespace(image_to_string=MagicMock(return_value="ocr text"))
         fake_image = types.SimpleNamespace(open=lambda value: object())
         fake_pil = types.ModuleType("PIL")
@@ -175,6 +176,7 @@ class PdfOcrFallbackTests(unittest.TestCase):
             with self.assertRaises(app.HTTPException) as caught:
                 app.ocr_pdf_text(b"pdf", existing_pages={i: "" for i in range(1, 32)})
         self.assertEqual(caught.exception.status_code, 413)
+        self.assertTrue(document.closed)
 
 
     def test_ocr_saturation_fails_closed_without_starting_another_ocr_job(self):
