@@ -1,3 +1,11 @@
+## Manual engineering checkpoint — first-run admin detection — 2026-12-01
+
+- Corrected `tools/bootstrap_first_firm.py`: the launcher previously considered any active membership sufficient to skip first-owner setup. It now requires an active user, active membership, active firm, and `firm_role='admin'`, matching the role assigned by `DatabaseRuntime.create_initial_firm_owner()`. An active lawyer/junior membership can no longer suppress creation of the first firm administrator.
+- Added a regression assertion to `tests/test_windows_launcher_contract.py` for all four SQL predicates. That module was already registered in the main Tests workflow.
+- Direct-main commits: implementation `e013c60`; regression `4b36ede`.
+- GitHub source read-back only. No tests or Actions were executed; runtime first-run behavior remains unverified.
+- Estimated fictional-pilot engineering progress: **59%** (58% at the preceding checkpoint; +1 percentage point). This closes a startup-logic defect but does not prove Mac/Windows first-run acceptance.
+
 ## Manual engineering checkpoint — one-command local fictional demo setup — 2026-12-01
 
 - Added `scripts/create_local_demo_firm.py` so a local pilot operator can create a clearly marked demo tenant without manually re-exporting the three database paths. Missing values default to the same `data/control_plane.sqlite3`, `data/tenants`, and `data/legal_corpus.sqlite3` locations used by both platform launchers; explicit local overrides are preserved.
