@@ -71,3 +71,6 @@ Local checkout/test execution remains blocked by DNS/network resolution. The foc
 | 2026-12-01 | PR #2051 code-equivalent head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`; dependency audit run `46608482975`, job `142507273064` | GitHub Actions dependency audit | PASS. | CI PASS |
 
 Branch synchronization was attempted through GitHub ref API but not completed; compare read-back remains 22 commits behind and 45 ahead. No rebase or merge is claimed.
+
+
+| 2026-12-01 | PR #2051 commit `f7a9fa4735df462102fca2f5ac30970094b101ca` | Added a positive synthetic `ask()` integration regression asserting the explicit `source_matched` trust-tier label and `verified=0`/`in_force=0` output; workflow run not yet visible. | Not yet executed at this commit. | CI pending |
