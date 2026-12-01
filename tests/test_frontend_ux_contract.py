@@ -79,6 +79,15 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("uploadResults.id='document-upload-results'", documents)
         self.assertIn("role:'list','aria-live':'polite'", documents)
 
+    def test_document_upload_queue_explains_ocr_partial_and_original_storage_outcomes(self):
+        documents = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function",HTML.index("async function documentsPage(){")+1)]
+        self.assertIn("textStatus==='ocr_unverified'", documents)
+        self.assertIn("textStatus==='partial_text_ocr_unavailable'", documents)
+        self.assertIn("result.original_file_retained===false", documents)
+        self.assertIn("OCR capacity is temporarily busy", documents)
+        self.assertIn("Original-file storage is unavailable", documents)
+        self.assertIn("Upload service is temporarily unavailable", documents)
+
     def test_client_profile_email_field_uses_native_email_input_semantics(self):
         profile_form = HTML[HTML.index("async function clientProfileForm("):HTML.index("\nasync function clients(initialQuery='')")]
         self.assertIn("type:key==='email'?'email':undefined", profile_form)
