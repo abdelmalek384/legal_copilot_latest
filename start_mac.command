@@ -56,8 +56,8 @@ python -c "from database_runtime import DatabaseRuntime; DatabaseRuntime.from_en
 python tools/bootstrap_first_firm.py
 # Allow a non-default local port when another checkout already owns 8000.
 # Keep the bind address loopback-only; never expose this dev server externally.
-COPILOT_PORT="${COPILOT_PORT:-8000}"
-if [[ ! "${COPILOT_PORT}" =~ ^[0-9]+$ ]] || (( COPILOT_PORT < 1 || COPILOT_PORT > 65535 )); then
+export COPILOT_PORT="${COPILOT_PORT:-8000}"
+if ! python -c "import os,sys; p=os.environ.get('COPILOT_PORT',''); sys.exit(0 if p.isascii() and p.isdigit() and 1 <= int(p,10) <= 65535 else 1)"; then
   echo "COPILOT_PORT must be a number between 1 and 65535."
   exit 1
 fi
