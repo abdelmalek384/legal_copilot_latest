@@ -1,0 +1,25 @@
+# Fictional-data pilot checklist
+
+Use this checklist on the exact local checkout. Keep all records fictional; do not upload client files or rely on the app for legal advice.
+
+## Start and sign in
+- [ ] Install Python 3.12 and start using the platform launcher (Mac: `./start_mac.command`; Windows: `start_windows.bat`).
+- [ ] Confirm the printed local URL is loopback-only (`127.0.0.1`) and sign in as the initial firm owner.
+- [ ] Record the app commit SHA and OS/Python version for the test session.
+
+## Core workflows
+- [ ] Create and edit a matter; verify saved fields persist after refresh.
+- [ ] Add a fictional event, deadline and fee; verify edits and status changes.
+- [ ] Upload a small, fictional PDF and DOCX; inspect extracted text, page markers and extraction status against the originals.
+- [ ] Upload a scanned fictional PDF only if local Arabic/English OCR dependencies are installed; compare the OCR text to the image and treat it as unverified.
+- [ ] Download an uploaded original and confirm it matches the uploaded file.
+- [ ] Search matter documents and use Document Intelligence signals; confirm signals are labelled as candidates, not established facts.
+- [ ] Exercise invoice preview/issue and export using only fictional values.
+- [ ] Create a second fictional firm/user if practical and verify the user cannot access the first firm's matters or documents.
+
+## Record defects
+For each issue, record: workflow, exact steps, expected result, actual result, severity, OS/browser, and commit SHA. Avoid client data, secrets, session tokens, and real legal deadlines.
+
+## Stop conditions
+- Stop immediately if another firm’s data is visible, a file download is not authorized, or a real-data upload is accidentally attempted. Preserve the minimal non-sensitive defect details and do not continue using affected data.
+- This checklist is manual acceptance guidance, not a test pass, penetration test, privacy review, or legal validation.
