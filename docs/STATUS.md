@@ -1,3 +1,12 @@
+## Manual engineering checkpoint — document-upload feedback — 2026-12-01
+
+- Improved the document upload queue so each successful file reports its indexed chunk count and flags OCR-derived text as unverified, partial indexing when OCR was unavailable, and original-file non-retention.
+- Corrected HTTP 503 messaging: OCR-capacity exhaustion, original-file-storage unavailability, and generic upload-service failures now receive distinct explanations instead of every 503 being mislabeled as a storage outage.
+- Added a focused frontend UX contract regression for these success/error states.
+- Direct-main commits: `0c13e87` (upload feedback), `5a38169` (UX contract), `928b1a9` (retain warnings in per-file accessible status queue).
+- GitHub read-back confirms bilingual statuses, per-file outcome handling, distinct 503 branches and regression assertions. No tests or GitHub Actions were run.
+- Estimated fictional-pilot engineering progress: **54%** (53% at the previous checkpoint; +1 percentage point). Source/UI implementation only; runtime upload acceptance remains outstanding.
+
 ## Manual engineering checkpoint — OCR resource lifecycle — 2026-12-01
 
 - Fixed a concrete repeated-upload resource leak in the scanned-PDF OCR path: the PyMuPDF document is now closed in a `finally` path after successful OCR, page-limit/raster-limit rejection, or OCR failure; Pillow image objects are closed immediately after Tesseract returns or raises. The OCR semaphore release remains in its own `finally` block.
