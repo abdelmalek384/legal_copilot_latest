@@ -101,7 +101,7 @@ Before launching on macOS, run the fixture-only integrity guard from the reposit
 python scripts/fictional_demo_check.py
 ```
 
-Both Mac and Windows launchers run this guard automatically before initializing the local databases. The guard checks only fixture files; it does not contact the application, inspect a database, run tests, or establish upload/search behavior. For actual upload samples, run `python scripts/prepare_fictional_upload_fixtures.py` to create three DOCX files containing the fictional contract, correspondence and simulated judgment with prominent non-authority warnings. Upload those files in the selected demo matter, search a distinctive phrase, inspect the matching excerpt and its document/page provenance, and verify that no result is presented as verified law. Keep this pilot entirely fictional.
+Both Mac and Windows launchers run this guard automatically before initializing the local databases. The guard checks only fixture files; it does not contact the application, inspect a database, run tests, or establish upload/search behavior. For actual upload samples, run `python scripts/prepare_fictional_upload_fixtures.py` to create three DOCX files containing the fictional contract, correspondence and simulated judgment, plus a one-page text PDF. Upload the DOCX files and `fictional_pdf_sample.pdf` in the selected demo matter, search distinctive phrases, inspect the matching excerpts and PDF page provenance, and verify that no result is presented as verified law. The generated PDF is not a scanned OCR sample; OCR requires a separate scanned file and installed Arabic/English Tesseract language data. Keep this pilot entirely fictional.
 
 ## Matter document intelligence
 
