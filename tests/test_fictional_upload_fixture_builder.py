@@ -23,6 +23,8 @@ class FictionalUploadFixtureBuilderTests(unittest.TestCase):
             expected_names = [item[1] for item in SAMPLES] + [PDF_SAMPLE_NAME]
             self.assertEqual([path.name for path in generated], expected_names)
             for path in generated:
+                if path.suffix.lower() != ".docx":
+                    continue
                 document = Document(path)
                 body = "\n".join(paragraph.text for paragraph in document.paragraphs)
                 header = "\n".join(paragraph.text for paragraph in document.sections[0].header.paragraphs)
