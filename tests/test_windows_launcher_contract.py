@@ -175,6 +175,46 @@ class WindowsLauncherContractTests(unittest.TestCase):
         self.assertFalse(runtime.resolved)
         self.assertTrue(runtime.closed)
 
+    def test_bootstrap_refuses_to_skip_when_provisioned_tenant_database_cannot_open(self):
+        class Control:
+            def execute(self, _sql):
+                return self
+
+            def fetchall(self):
+                return [{
+                    "user_id": 17,
+                    "firm_id": 8,
+                    "catalog_status": "provisioned",
+                    "database_file": "tenant-8-0123456789abcdef0123456789abcdef.sqlite3",
+                }]
+
+        class Runtime:
+            def __init__(self):
+                self.closed = False
+
+            def initialize(self):
+                pass
+
+            def control_connection(self):
+                return Control()
+
+            def resolve_context(self, user_id, firm_id):
+                self.asserted_identity = (user_id, firm_id)
+                return "context-for-missing-tenant"
+
+            def firm_connection(self, _context):
+                raise OSError("simulated missing or unreadable tenant database")
+
+            def close_current_thread(self):
+                self.closed = True
+
+        runtime = Runtime()
+        with patch("tools.bootstrap_first_firm.DatabaseRuntime.from_env", return_value=runtime):
+            with self.assertRaisesRegex(BootstrapStateError, "could not be opened safely"):
+                has_active_owner()
+        self.assertEqual(runtime.asserted_identity, (17, 8))
+        self.assertTrue(runtime.closed)
+
     def test_bootstrap_reports_no_owner_only_when_no_active_admin_rows_exist(self):
         class Control:
             def execute(self, _sql):
