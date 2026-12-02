@@ -210,6 +210,10 @@ class ResearchInspectorTests(unittest.TestCase):
         source["provenance"]["version_id"] = 78
         self.assertEqual(source_status(source, "2026-10-24"), STATUS_REVIEW)
 
+        source = self._source_matched_candidate()
+        source["provenance"]["source_match_evidence"]["version_id"] = 78
+        self.assertEqual(source_status(source, "2026-10-24"), STATUS_REVIEW)
+
         # bool compares equal to integer 1 in Python; malformed IDs must not
         # pass exact source/version binding through that coercion.
         for outer_id, provenance_id in (
