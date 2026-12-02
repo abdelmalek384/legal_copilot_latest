@@ -11,7 +11,7 @@ Hardened both existing read-only firm-offboarding preflight CLIs without changin
 - All inventory/status counters remain `null` when the preflight cannot prove them. An empty partial findings list is not presented as a clean inventory.
 - Error JSON contains only a bounded error code and exception class, not provider exception text, local paths, credentials, or request details. JSON goes to stdout; a bounded diagnostic goes to stderr.
 - Completed reports are explicitly marked `clear_for_policy_review` or `blocked`, with complete findings. Manual policy review remains required even for a technically clear report; `production_purge_authorized` remains false and no mutation is performed.
-- Added eight regression tests to the already registered `tests/test_firm_offboarding_preflight.py` module for local configuration/runtime failures, S3 backend/configuration/SDK/runtime failures, and completed-report semantics.
+- Added ten regression tests to the already registered `tests/test_firm_offboarding_preflight.py` module for local configuration/runtime failures, S3 backend/configuration/SDK/runtime failures, and completed-report semantics.
 
 ## Files changed
 
@@ -58,4 +58,4 @@ This is a contract-hardening correction to the same read-only preflight change; 
 
 Completed offboarding reports now retain only typed, bounded finding fields: safe finding codes, positive firm IDs, canonical opaque object IDs, nonnegative counts, enumerated S3 versioning status, and bounded exception class names. Arbitrary detail strings and noncanonical object IDs are omitted so unexpected filesystem names or path-like metadata are not echoed into operator JSON. The report returns at most 200 findings and exposes total/returned counts plus an explicit truncation flag; truncated findings are not marked complete and the report remains blocked.
 
-Added two regression methods covering synthetic path/identifier redaction and a 201-finding truncation case. Exact repository tests remain unexecuted.
+Added two regression methods covering synthetic path/identifier redaction and a 201-finding truncation case. The copied-helper harness passed 8/8 synthetic cases covering report invariants, redaction, typed metadata retention, and the 200-finding cap. Exact repository tests remain unexecuted.
