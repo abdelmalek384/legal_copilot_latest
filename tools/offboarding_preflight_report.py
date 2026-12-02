@@ -36,7 +36,7 @@ def _safe_offboarding_finding(item: object) -> dict:
         finding["count"] = count
 
     versioning_status = item.get("versioning_status")
-    if versioning_status in _ALLOWED_VERSIONING_STATUS:
+    if isinstance(versioning_status, str) and versioning_status in _ALLOWED_VERSIONING_STATUS:
         finding["versioning_status"] = versioning_status
 
     error_type = item.get("error_type")
@@ -116,6 +116,7 @@ def complete_offboarding_report(report: dict) -> dict:
     payload = dict(report)
     raw_findings = payload.get("findings")
     findings_valid = isinstance(raw_findings, list)
+    findings_synthesized = False
     if findings_valid:
         total_findings = len(raw_findings)
         findings = [
@@ -123,6 +124,7 @@ def complete_offboarding_report(report: dict) -> dict:
             for item in raw_findings[:_MAX_OFFBOARDING_FINDINGS]
         ]
     else:
+        findings_synthesized = True
         total_findings = 1
         findings = [{"code": "offboarding_preflight_report_invalid"}]
 
@@ -133,6 +135,7 @@ def complete_offboarding_report(report: dict) -> dict:
         and total_findings == 0
     )
     if not is_clear and not findings:
+        findings_synthesized = True
         findings = [{"code": "offboarding_preflight_blocked_without_finding"}]
         total_findings = 1
 
@@ -147,7 +150,7 @@ def complete_offboarding_report(report: dict) -> dict:
             "mutations_performed": 0,
             "status": "clear_for_policy_review" if is_clear else "blocked",
             "report_complete": True,
-            "findings_complete": findings_valid and not truncated,
+            "findings_complete": findings_valid and not truncated and not findings_synthesized,
             # Even a clear technical preflight is not legal or operational approval.
             "manual_review_required": True,
         }
