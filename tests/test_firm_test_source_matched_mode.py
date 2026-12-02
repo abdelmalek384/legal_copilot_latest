@@ -202,6 +202,7 @@ class FirmTestSourceMatchedModeTests(unittest.TestCase):
         evidence = synthetic_source_match_evidence()
         source = {
             "source_id": "SYNTHETIC-SOURCE-1",
+            "document_version_id": 101,
             "source_status": "source_matched_unreviewed",
             "source_match_evidence": evidence,
         }
@@ -221,6 +222,7 @@ class FirmTestSourceMatchedModeTests(unittest.TestCase):
     def test_source_match_evidence_rejects_unknown_and_duplicate_approved_uses(self):
         evidence = synthetic_source_match_evidence()
         source = {"source_id": "SYNTHETIC-SOURCE-1",
+                  "document_version_id": 101,
                   "source_status": "source_matched_unreviewed",
                   "source_match_evidence": evidence}
         def classify():
