@@ -190,7 +190,13 @@ class FirmTestSourceMatchedModeTests(unittest.TestCase):
         self.assertEqual(classify()["trust_tier"], "source_matched")
         source.pop("document_version_id")
         self.assertEqual(classify()["trust_tier"], "unreviewed")
+        source["document_version_id"] = 1
+        source["version_id"] = True
+        evidence["version_id"] = 1
+        self.assertEqual(classify()["trust_tier"], "unreviewed")
+        source.pop("version_id")
         source["document_version_id"] = 101
+        evidence["version_id"] = 101
         for field, value in (
             ("source_id", "OTHER-SOURCE"),
             ("version_id", 102),
