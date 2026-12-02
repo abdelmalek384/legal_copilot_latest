@@ -816,7 +816,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
         self.page.locator(".research-scope-tab[data-scope='firm_documents']").click()
         composer.fill("سؤال تجريبي عن إخطار صاحب العمل")
-        self.page.locator(".research-composer button.primary").click()
+        self.page.get_by_role("button", name="إرسال", exact=True).click()
         self.assertIn("اختر ملف قضية", self.page.locator("body").inner_text())
 
         matter.select_option(str(case_id))
@@ -841,7 +841,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.page.get_by_role("button", name="بحث", exact=True).click()
         self.page.get_by_text(sentinel, exact=False).wait_for(timeout=8000)
         composer.fill(sentinel)
-        self.page.locator(".research-composer button.primary").click()
+        self.page.get_by_role("button", name="إرسال", exact=True).click()
         self.page.get_by_text("مستند مكتب غير متحقق", exact=False).wait_for(timeout=20000)
         answer_tabs = self.page.locator(".research-answer-tabs")
         self.assertTrue(answer_tabs.is_visible())
@@ -940,14 +940,14 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.page.locator(".research-list-head").get_by_role("button", name="محادثة جديدة").click()
         self.page.locator(".research-thread .research-empty").wait_for(timeout=10000)
         composer.fill(sentinel)
-        self.page.locator(".research-composer button.primary").click()
+        self.page.get_by_role("button", name="إرسال", exact=True).click()
         self.page.get_by_text("لم يُعثر على نص قانوني متحقق ذي صلة", exact=False).wait_for(timeout=20000)
         latest_assistant = self.page.locator(".research-thread .research-message.assistant").last.inner_text()
         self.assertNotIn(sentinel, latest_assistant)
 
         self.page.locator(".research-scope-tab[data-scope='verified_corpus']").click()
         composer.fill("synthetic verified fixture deadline example")
-        self.page.locator(".research-composer button.primary").click()
+        self.page.get_by_role("button", name="إرسال", exact=True).click()
         self.page.get_by_text("CORPUS_ONLY_VERIFIED_SENTINEL_2C77").wait_for(timeout=12000)
         candidate_body = self.page.locator(".research-thread").inner_text()
         # The fixture uses example.test and has no central permission-register
@@ -968,7 +968,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
         self.page.locator(".research-scope-tab[data-scope='metadata_only']").click()
         composer.fill("SYNTHETIC METADATA ONLY INSTRUMENT 2026")
-        self.page.locator(".research-composer button.primary").click()
+        self.page.get_by_role("button", name="إرسال", exact=True).click()
         self.page.get_by_text("SYNTHETIC METADATA ONLY INSTRUMENT 2026").wait_for(timeout=10000)
         discovery = self.page.locator(".research-thread").inner_text()
         self.assertIn("لم يُسترجع أي نص قانوني", discovery)
@@ -985,7 +985,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         metadata_tab = scope_tabs.locator("button[data-scope='metadata_only']")
         matter = self.page.locator(".research-composer-controls label select")
         composer = self.page.locator(".research-composer textarea")
-        send = self.page.locator(".research-composer button.primary")
+        send = self.page.get_by_role("button", name="إرسال", exact=True)
 
         # The visible scope control is a keyboard-operable button group; the
         # native select is intentionally hidden and must not be a tab stop.
@@ -1097,6 +1097,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
             dialog.get_by_role("button", name="حفظ القضية").click()
             self.page.get_by_text(case_title, exact=True).wait_for(timeout=10000)
 
+            self.page.locator(".matter-section-nav button").filter(has_text="العمل").click()
             self.page.locator(".matter-subnav button").filter(has_text="المواعيد القانونية").click()
             deadline_title = self.page.get_by_placeholder("نوع الموعد (استئناف، طعن، تقديم مستند...)")
             deadline_title.fill(f"موعد تجريبي {width}")
