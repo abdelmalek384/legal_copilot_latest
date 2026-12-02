@@ -46,11 +46,14 @@ def source_hit():
         "in_force": False,
         "applies_as_of": False,
         "case_id": None,
+        "document_version_id": 101,
         "source_id": "SYNTHETIC-SOURCE-1",
         "source_status": "source_matched_unreviewed",
         "source_match_evidence": synthetic_source_match_evidence(),
         "provenance": {
             "status": "registry_linked",
+            "source_id": "SYNTHETIC-SOURCE-1",
+            "version_id": 101,
             "official_title": "Synthetic test-only instrument",
             "document_type": "legislation",
             "law_number": "999",
@@ -166,6 +169,7 @@ class FirmTestSourceMatchedModeTests(unittest.TestCase):
         evidence = synthetic_source_match_evidence()
         source = {
             "source_id": "SYNTHETIC-SOURCE-1",
+            "document_version_id": 101,
             "source_status": "source_matched_unreviewed",
             "source_match_evidence": evidence,
         }
@@ -176,8 +180,12 @@ class FirmTestSourceMatchedModeTests(unittest.TestCase):
                 source_matched_feature_enabled=True,
             )
         self.assertEqual(classify()["trust_tier"], "source_matched")
+        source.pop("document_version_id")
+        self.assertEqual(classify()["trust_tier"], "unreviewed")
+        source["document_version_id"] = 101
         for field, value in (
             ("source_id", "OTHER-SOURCE"),
+            ("version_id", 102),
             ("version_id", 0),
             ("version_id", True),
             ("evidence_id", "201"),
