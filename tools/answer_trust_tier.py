@@ -87,6 +87,12 @@ def source_match_evidence_ready(source: Mapping) -> bool:
     # absent, boolean, coerced, or conflicting identifier.
     hit_version_id = source.get("document_version_id")
     provenance_version_id = source.get("version_id")
+    for candidate_version_id in (hit_version_id, provenance_version_id):
+        if (candidate_version_id is not None
+                and (isinstance(candidate_version_id, bool)
+                     or not isinstance(candidate_version_id, int)
+                     or candidate_version_id <= 0)):
+            return False
     if hit_version_id is not None and provenance_version_id is not None:
         if hit_version_id != provenance_version_id:
             return False
