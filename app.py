@@ -1207,7 +1207,7 @@ _SOURCE_MATCHED_SEARCH_SQL = (
     "JOIN legal_source_match_evidence e ON e.version_id=v.version_id AND e.source_id=d.source_id "
     "AND e.evidence_revision=(SELECT MAX(latest.evidence_revision) "
     "FROM legal_source_match_evidence latest WHERE latest.version_id=v.version_id) "
-    "WHERE chunks_fts MATCH ? AND chunks.case_id IS NULL "
+    "WHERE chunks_fts MATCH ? "
     "AND chunks.verified=0 AND chunks.in_force=0 "
     "AND v.review_status IN ('pending_source_review','pending_lawyer_review') "
     "AND v.legal_status IN ('unknown','under_review') "
@@ -1252,8 +1252,20 @@ def _search_source_matched_candidates(c, q, firm_id, as_of, k):
         return []
     fts_query = " OR ".join('"%s"' % token.replace('"', '""') for token in expanded_qt)
     try:
-        rows = c.execute(_SOURCE_MATCHED_SEARCH_SQL, (fts_query, as_of, as_of)).fetchall()
-    except sqlite3.Error:
+        # The isolated legal_corpus profile has no case_id column: corpus chunks
+        # are already physically separate from matter documents. Older combined
+        # databases may retain that column, so add an explicit NULL filter there.
+        chunk_columns = c.execute("PRAGMA table_info(chunks)").fetchall()
+        has_case_id = any(column[1] == "case_id" for column in chunk_columns)
+        search_sql = _SOURCE_MATCHED_SEARCH_SQL
+        if has_case_id:
+            search_sql = search_sql.replace(
+                "WHERE chunks_fts MATCH ?",
+                "WHERE chunks_fts MATCH ? AND chunks.case_id IS NULL",
+                1,
+            )
+        rows = c.execute(search_sql, (fts_query, as_of, as_of)).fetchall()
+    except (sqlite3.Error, IndexError, TypeError):
         # Legacy/unmigrated corpus databases or unavailable FTS/schema fail closed.
         return []
     qg, expanded_qg = grams(q), grams(" ".join(expanded_qt))
