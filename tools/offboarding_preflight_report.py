@@ -3,7 +3,51 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+
+
+_MAX_OFFBOARDING_FINDINGS = 200
+_SAFE_FINDING_CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_SAFE_OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
+_SAFE_EXCEPTION_TYPE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+_ALLOWED_VERSIONING_STATUS = {"Enabled", "Suspended", "Disabled"}
+
+
+def _safe_offboarding_finding(item: object) -> dict:
+    """Keep only bounded, typed identifiers; never echo paths or arbitrary detail text."""
+    if not isinstance(item, dict):
+        return {"code": "offboarding_finding_invalid"}
+
+    raw_code = item.get("code")
+    code = raw_code if isinstance(raw_code, str) and _SAFE_FINDING_CODE.fullmatch(raw_code) else "offboarding_finding_invalid"
+    finding = {"code": code}
+
+    firm_id = item.get("firm_id")
+    if isinstance(firm_id, int) and not isinstance(firm_id, bool) and firm_id > 0:
+        finding["firm_id"] = firm_id
+
+    object_id = item.get("object_id")
+    if isinstance(object_id, str) and _SAFE_OBJECT_ID.fullmatch(object_id):
+        finding["object_id"] = object_id
+
+    count = item.get("count")
+    if isinstance(count, int) and not isinstance(count, bool) and count >= 0:
+        finding["count"] = count
+
+    versioning_status = item.get("versioning_status")
+    if versioning_status in _ALLOWED_VERSIONING_STATUS:
+        finding["versioning_status"] = versioning_status
+
+    error_type = item.get("error_type")
+    if isinstance(error_type, str) and _SAFE_EXCEPTION_TYPE.fullmatch(error_type):
+        finding["error_type"] = error_type
+    elif code == "object_reconciliation_failed":
+        detail = item.get("detail")
+        if isinstance(detail, str) and _SAFE_EXCEPTION_TYPE.fullmatch(detail):
+            finding["error_type"] = detail
+
+    return finding
 
 
 class OffboardingArgumentParser(argparse.ArgumentParser):
@@ -68,29 +112,42 @@ def incomplete_offboarding_report(
 
 
 def complete_offboarding_report(report: dict) -> dict:
-    """Normalize a completed report without ever authorizing or performing purge."""
+    """Normalize a bounded report without ever authorizing or performing purge."""
     payload = dict(report)
-    findings = payload.get("findings")
-    if not isinstance(findings, list):
+    raw_findings = payload.get("findings")
+    findings_valid = isinstance(raw_findings, list)
+    if findings_valid:
+        total_findings = len(raw_findings)
+        findings = [
+            _safe_offboarding_finding(item)
+            for item in raw_findings[:_MAX_OFFBOARDING_FINDINGS]
+        ]
+    else:
+        total_findings = 1
         findings = [{"code": "offboarding_preflight_report_invalid"}]
-        payload["findings"] = findings
 
-    # A report is clear only when the producer supplied the exact boolean True
-    # and there are no blocking findings. Truthy strings/integers and contradictory
-    # findings must never be promoted to a clear result.
-    is_clear = payload.get("purge_preflight_clear") is True and not findings
+    truncated = findings_valid and total_findings > _MAX_OFFBOARDING_FINDINGS
+    is_clear = (
+        findings_valid
+        and payload.get("purge_preflight_clear") is True
+        and total_findings == 0
+    )
     if not is_clear and not findings:
         findings = [{"code": "offboarding_preflight_blocked_without_finding"}]
-        payload["findings"] = findings
+        total_findings = 1
 
     payload.update(
         {
+            "findings": findings,
+            "findings_total_count": total_findings,
+            "findings_returned_count": len(findings),
+            "findings_truncated": truncated,
             "purge_preflight_clear": is_clear,
             "production_purge_authorized": False,
             "mutations_performed": 0,
             "status": "clear_for_policy_review" if is_clear else "blocked",
             "report_complete": True,
-            "findings_complete": True,
+            "findings_complete": findings_valid and not truncated,
             # Even a clear technical preflight is not legal or operational approval.
             "manual_review_required": True,
         }
