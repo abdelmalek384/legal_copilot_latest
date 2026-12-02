@@ -11,7 +11,7 @@ Hardened both existing read-only firm-offboarding preflight CLIs without changin
 - All inventory/status counters remain `null` when the preflight cannot prove them. An empty partial findings list is not presented as a clean inventory.
 - Error JSON contains only a bounded error code and exception class, not provider exception text, local paths, credentials, or request details. JSON goes to stdout; a bounded diagnostic goes to stderr.
 - Completed reports are explicitly marked `clear_for_policy_review` or `blocked`, with complete findings. Manual policy review remains required even for a technically clear report; `production_purge_authorized` remains false and no mutation is performed.
-- Added seven regression tests to the already registered `tests/test_firm_offboarding_preflight.py` module for local configuration/runtime failures, S3 backend/configuration/SDK/runtime failures, and completed-report semantics.
+- Added eight regression tests to the already registered `tests/test_firm_offboarding_preflight.py` module for local configuration/runtime failures, S3 backend/configuration/SDK/runtime failures, and completed-report semantics.
 
 ## Files changed
 
