@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 import html as html_lib
 from zoneinfo import ZoneInfo
 from functools import lru_cache, wraps
-from tools.research_inspector import (STATUS_REVIEW, STATUS_VERIFIED, central_permission_register_ready, source_permission_evidence_ready, source_status, citation_text, research_memo, has_current_review_evidence)
+from tools.research_inspector import (STATUS_REVIEW, STATUS_VERIFIED, STATUS_SOURCE_MATCHED, central_permission_register_ready, source_permission_evidence_ready, source_status, citation_text, research_memo, has_current_review_evidence)
 from tools.arabic_legal_matching import expand_lexicon_hints
 from tools.arabic_drafting_skeletons import build_arabic_skeleton
 from tools.claim_support import claim_support_enabled, has_unsupported_claims, has_negated_obligation_conflicts
@@ -1198,6 +1198,119 @@ _CORPUS_EXACT_ARTICLE_SQL = (
 )
 
 
+_SOURCE_MATCHED_SEARCH_SQL = (
+    "SELECT chunks.*, bm25(chunks_fts) AS r, s.source_class AS source_type, d.source_id AS matched_source_id "
+    "FROM chunks_fts JOIN chunks ON chunks.id=chunks_fts.rowid "
+    "JOIN legal_document_versions v ON v.version_id=chunks.document_version_id "
+    "JOIN legal_documents d ON d.document_id=v.document_id "
+    "JOIN legal_sources s ON s.source_id=d.source_id "
+    "JOIN legal_source_match_evidence e ON e.version_id=v.version_id AND e.source_id=d.source_id "
+    "AND e.evidence_revision=(SELECT MAX(latest.evidence_revision) "
+    "FROM legal_source_match_evidence latest WHERE latest.version_id=v.version_id) "
+    "WHERE chunks_fts MATCH ? AND chunks.case_id IS NULL "
+    "AND chunks.verified=0 AND chunks.in_force=0 "
+    "AND v.review_status IN ('pending_source_review','pending_lawyer_review') "
+    "AND v.legal_status IN ('unknown','under_review') "
+    "AND v.authenticity_verified=0 AND v.status_verified=0 AND v.amendment_history_verified=0 "
+    "AND s.collection_permission='allowed' AND s.commercial_reuse_permission='allowed' "
+    "AND TRIM(COALESCE(s.permission_evidence,''))<>'' "
+    "AND TRIM(COALESCE(v.permission_evidence,''))<>'' "
+    "AND v.publication_date IS NOT NULL AND v.effective_date IS NOT NULL "
+    "AND v.publication_date<=? AND v.effective_date<=? AND v.effective_date>=v.publication_date "
+    "AND e.publication_date=v.publication_date AND e.effective_date=v.effective_date "
+    "AND e.validator_passed=1 AND e.article_inventory_complete=1 "
+    "AND e.differences_resolved_against_primary=1 "
+    "AND e.publication_and_effective_dates_verified=1 AND e.reuse_rights_allowed=1 "
+    "AND TRIM(COALESCE(e.reuse_rights_evidence,''))<>'' "
+    "AND e.independent_copy_source_id<>d.source_id "
+    "AND lower(e.original_capture_sha256)=lower(COALESCE(v.original_sha256,'')) "
+    "AND lower(e.independent_copy_sha256)<>lower(e.original_capture_sha256) "
+    "AND (SELECT COUNT(DISTINCT approved_use) FROM legal_source_match_evidence_uses u "
+    "WHERE u.evidence_id=e.evidence_id AND approved_use IN "
+    "('collection','storage','text_extraction','indexing','commercial_product_use','excerpt_display'))=6 "
+    "AND NOT EXISTS (SELECT 1 FROM legal_review_events review "
+    "WHERE review.version_id=v.version_id AND "
+    "(review.review_type='lawyer_approval' OR review.outcome='fail')) "
+    "ORDER BY r, chunks.id ASC LIMIT 40"
+)
+
+
+def _source_matched_scope_allowed(firm_id):
+    """Double-gate retrieval itself; answer rendering has an independent preflight."""
+    return (
+        firm_test_source_matched_enabled(firm_id)
+        and firm_test_source_matched_policy_approved()
+    )
+
+
+def _search_source_matched_candidates(c, q, firm_id, as_of, k):
+    """Retrieve only exact-version, permission-cleared candidate passages in test scope."""
+    if not _source_matched_scope_allowed(firm_id):
+        return []
+    expanded_qt = expanded_tokens(q)
+    if not expanded_qt:
+        return []
+    fts_query = " OR ".join('"%s"' % token.replace('"', '""') for token in expanded_qt)
+    try:
+        rows = c.execute(_SOURCE_MATCHED_SEARCH_SQL, (fts_query, as_of, as_of)).fetchall()
+    except sqlite3.Error:
+        # Legacy/unmigrated corpus databases or unavailable FTS/schema fail closed.
+        return []
+    qg, expanded_qg = grams(q), grams(" ".join(expanded_qt))
+    ranked = []
+    for raw_row in rows:
+        try:
+            row = dict(raw_row)
+            version_id = row.get("document_version_id")
+            if (isinstance(version_id, bool) or not isinstance(version_id, int)
+                    or version_id <= 0 or row.get("case_id") is not None):
+                continue
+            provenance = citation_provenance(c, version_id)
+        except (sqlite3.Error, TypeError, ValueError):
+            continue
+        if (not isinstance(provenance, dict) or provenance.get("status") != "registry_linked"
+                or provenance.get("version_id") != version_id
+                or provenance.get("source_id") != row.get("matched_source_id")):
+            continue
+        source_id = provenance.get("source_id")
+        packet = provenance.get("source_match_evidence")
+        if (not isinstance(source_id, str) or not source_id.strip()
+                or not isinstance(packet, dict)
+                or packet.get("source_id") != source_id
+                or packet.get("version_id") != version_id):
+            continue
+        text_value = row.get("text") or ""
+        item = {
+            "id": row["id"], "ref": row.get("ref"), "text": text_value,
+            "matched_terms": matched_surface_terms(text_value, expanded_qt),
+            "in_force": False, "verified": False, "as_of": row.get("as_of"),
+            "source": row.get("source"), "source_type": row.get("source_type"),
+            "cos": 0.0, "literal_match": 0.0, "expanded_match": 0.0,
+            "score": 0.0, "requested_as_of": as_of,
+            "document_version_id": version_id, "article": row.get("article"),
+            "page": row.get("page"), "case_id": None, "document_id": None,
+            "chunk_id": row.get("id"), "scope": "firm_test_source_matched",
+            "applies_as_of": False, "provenance": provenance,
+            "source_id": source_id, "source_match_evidence": packet,
+        }
+        try:
+            item["source_status"] = source_status(item, as_of)
+        except (TypeError, ValueError, KeyError):
+            continue
+        if item["source_status"] != STATUS_SOURCE_MATCHED:
+            continue
+        original_match = rel(qg, grams(text_value))
+        expanded_match = rel(expanded_qg, grams(text_value))
+        cosine = max(original_match, 0.85 * expanded_match)
+        item.update({
+            "cos": round(cosine, 3), "literal_match": round(original_match, 3),
+            "expanded_match": round(expanded_match, 3), "score": round(cosine, 3),
+        })
+        item["citation"] = citation_text(item, as_of)
+        ranked.append(item)
+    return sorted(ranked, key=lambda item: (-item["score"], -item["literal_match"], item["id"]))[:k]
+
+
 def _row_matches_statute_reference(c, row, reference):
     """Fail closed unless a corpus row's registry title matches the explicit law reference."""
     version_id = row["document_version_id"]
@@ -1227,6 +1340,10 @@ def _search_separate(c, q, case_id, k, firm_id, as_of, scope):
         return []
     fts_query = " OR ".join('"%s"' % token.replace('"', '""') for token in expanded_qt)
     corpus = corpus_conn()
+    if scope == "firm_test_source_matched":
+        if case_id is not None:
+            return []
+        return _search_source_matched_candidates(corpus, q, firm_id, as_of, k)
     qg = grams(q)
     expanded_qg = grams(" ".join(expanded_qt))
     article_match = re.search(r"(?:ماده|الماده|article|art)\s*\.?\s*(\d+)", normalize_reference_digits(norm(q)))
@@ -1326,13 +1443,8 @@ def _search_separate(c, q, case_id, k, firm_id, as_of, scope):
 def search(c, q, case_id=None, k=5, firm_id=1, as_of=None, scope="all_permitted"):
     if scope not in {"all_permitted", "verified_corpus", "firm_documents", "firm_test_source_matched"}:
         raise ValueError("scope must be verified_corpus, firm_documents, all_permitted, or firm_test_source_matched")
-    if scope == "firm_test_source_matched":
-        if case_id is not None:
-            raise ValueError("firm_test_source_matched cannot search matter documents")
-        # No Law 14/2025 candidate is currently eligible for this path. Keep the
-        # scope separate from verified_corpus and fail closed until a permission-
-        # cleared candidate index is deliberately supplied.
-        return []
+    if scope == "firm_test_source_matched" and case_id is not None:
+        raise ValueError("firm_test_source_matched cannot search matter documents")
     if scope == "firm_documents" and case_id is None:
         raise ValueError("Select a matter before searching firm documents")
     # Linked legal versions require verified provenance, status, dates, and reuse permission.
@@ -1346,6 +1458,8 @@ def search(c, q, case_id=None, k=5, firm_id=1, as_of=None, scope="all_permitted"
         raise ValueError("as_of must be an ISO date YYYY-MM-DD")
     if _separate_runtime_enabled():
         return _search_separate(c, q, case_id, k, firm_id, as_of, scope)
+    if scope == "firm_test_source_matched":
+        return _search_source_matched_candidates(c, q, firm_id, as_of, k)
     cand, exact = {}, set()
     qt, expanded_qt = tokens(q), expanded_tokens(q)
     statute_reference = extract_statute_reference(q)
