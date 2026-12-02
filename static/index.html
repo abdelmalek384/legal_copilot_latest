@@ -2272,7 +2272,9 @@ function closeModal(overlay){
  overlay.remove();
  const shell=$('shell');
  if(shell&&!document.querySelector('.modal-backdrop'))shell.inert=false;
- if(opener&&opener.isConnected&&typeof opener.focus==='function')opener.focus();
+ if(opener&&opener.isConnected&&typeof opener.focus==='function'){
+  requestAnimationFrame(()=>{if(opener.isConnected&&!document.querySelector('.modal-backdrop'))opener.focus({preventScroll:true})});
+ }
 }
 async function newCase(clientName=''){
  if(typeof clientName!=='string')clientName='';
@@ -2941,7 +2943,7 @@ async function law(){
   const scopeTabs=h('div',{className:'research-scope-tabs',role:'group','aria-label':LANG==='ar'?'نطاق البحث':'Research scope'});
   const scopeTabButtons=[];
   const syncScopeTabs=()=>scopeTabButtons.forEach(tab=>{const selected=tab.dataset.scope===scopeSelect.value;tab.setAttribute('aria-pressed',String(selected));tab.classList.toggle('active',selected)});
-  [['verified_corpus',LANG==='ar'?'القانون المتحقق':'Verified law'],['firm_documents',LANG==='ar'?'مستندات المكتب':'Firm documents'],['metadata_only',LANG==='ar'?'فهرس المصادر':'Source catalog']].forEach(([value,label])=>{const tab=h('button',{type:'button',className:'research-scope-tab',textContent:label,'aria-pressed':String(value===scopeSelect.value),onclick:()=>{scopeSelect.value=value;persistResearchScope();syncScopeTabs();matterLabel.hidden=value!=='firm_documents';openDocumentWorkspace.hidden=value!=='firm_documents';if(value!=='firm_documents'){documentWorkspace.replaceChildren();documentWorkspace.hidden=true;uploadPanel.hidden=true;paperclipButton.setAttribute('aria-expanded','false')}paperclipButton.disabled=value!=='firm_documents'||!matterSelect.value;paperclipButton.title=value!=='firm_documents'?(LANG==='ar'?'اختر مستندات المكتب أولاً':'Choose Firm documents first'):(!matterSelect.value?(LANG==='ar'?'اختر ملف قضية أولاً':'Select a matter first'):(LANG==='ar'?'إرفاق مستندات ملف القضية':'Attach matter documents'));if(value==='firm_documents'&&!matterSelect.value)toast(LANG==='ar'?'اختر ملف قضية للبحث في مستندات المكتب':'Select a matter to search firm documents')}});tab.dataset.scope=value;scopeTabButtons.push(tab);scopeTabs.append(tab)});
+  [['verified_corpus',LANG==='ar'?'القانون المتحقق':'Verified law'],['firm_documents',LANG==='ar'?'مستندات المكتب':'Firm documents'],['metadata_only',LANG==='ar'?'فهرس المصادر':'Source catalog']].forEach(([value,label])=>{const tab=h('button',{type:'button',className:'research-scope-tab',tabIndex:0,textContent:label,'aria-pressed':String(value===scopeSelect.value),onclick:()=>{scopeSelect.value=value;persistResearchScope();syncScopeTabs();matterLabel.hidden=value!=='firm_documents';openDocumentWorkspace.hidden=value!=='firm_documents';if(value!=='firm_documents'){documentWorkspace.replaceChildren();documentWorkspace.hidden=true;uploadPanel.hidden=true;paperclipButton.setAttribute('aria-expanded','false')}paperclipButton.disabled=value!=='firm_documents'||!matterSelect.value;paperclipButton.title=value!=='firm_documents'?(LANG==='ar'?'اختر مستندات المكتب أولاً':'Choose Firm documents first'):(!matterSelect.value?(LANG==='ar'?'اختر ملف قضية أولاً':'Select a matter first'):(LANG==='ar'?'إرفاق مستندات ملف القضية':'Attach matter documents'));if(value==='firm_documents'&&!matterSelect.value)toast(LANG==='ar'?'اختر ملف قضية للبحث في مستندات المكتب':'Select a matter to search firm documents')}});tab.dataset.scope=value;scopeTabButtons.push(tab);scopeTabs.append(tab)});
   scopeSelect.hidden=true;
   let accessibleCases=[];
   try{accessibleCases=await api('/cases');accessibleCases.forEach(c=>matterSelect.append(new Option((c.title||('Matter '+c.id))+' (#'+c.id+')',String(c.id))))}catch(_){}
@@ -4648,7 +4650,7 @@ body:has(.research-layout){background:#f3f5f8;color:#1d2c42;font-family:Inter,"N
  gap:14px!important;
 }
 #main .research-layout:dir(ltr){
- grid-template-columns:minmax(180px,200px) minmax(0,1fr) minmax(240px,260px)!important;
+ grid-template-columns:minmax(180px,200px) minmax(0,1fr) minmax(225px,245px)!important;
 }
 #main .research-layout>.research-list,
 #main .research-layout>.research-evidence-panel{
