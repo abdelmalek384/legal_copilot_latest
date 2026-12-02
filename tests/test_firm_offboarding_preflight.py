@@ -588,5 +588,61 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
             [{"code": "offboarding_preflight_blocked_without_finding"}],
         )
 
+    def test_completed_offboarding_report_bounds_and_sanitizes_findings(self):
+        report = complete_offboarding_report({
+            "firm_id": 17,
+            "findings": [
+                {
+                    "code": "unexpected_root_entry",
+                    "detail": "unexpected entry: /synthetic/private/token=do-not-log",
+                },
+                {
+                    "code": "invalid_object_id",
+                    "object_id": "../../synthetic/private\n",
+                    "detail": "raw invalid identifier",
+                },
+                {"code": "active_memberships_remain", "firm_id": 17, "count": 2},
+                {"code": "object_reconciliation_failed", "detail": "RuntimeError"},
+                {"code": "bad code<script>", "detail": "untrusted"},
+            ],
+            "purge_preflight_clear": False,
+        })
+        serialized = json.dumps(report, sort_keys=True)
+        self.assertNotIn("/synthetic/private", serialized)
+        self.assertNotIn("token=do-not-log", serialized)
+        self.assertNotIn("raw invalid identifier", serialized)
+        self.assertNotIn("untrusted", serialized)
+        self.assertNotIn("../../", serialized)
+        self.assertEqual(report["findings"][0], {"code": "unexpected_root_entry"})
+        self.assertEqual(report["findings"][1], {"code": "invalid_object_id"})
+        self.assertEqual(
+            report["findings"][2],
+            {"code": "active_memberships_remain", "firm_id": 17, "count": 2},
+        )
+        self.assertEqual(
+            report["findings"][3],
+            {"code": "object_reconciliation_failed", "error_type": "RuntimeError"},
+        )
+        self.assertEqual(report["findings"][4], {"code": "offboarding_finding_invalid"})
+
+    def test_completed_offboarding_report_caps_large_findings_lists(self):
+        report = complete_offboarding_report({
+            "firm_id": 17,
+            "findings": [
+                {"code": "active_legal_holds_remain", "count": index}
+                for index in range(201)
+            ],
+            "purge_preflight_clear": False,
+        })
+        self.assertEqual(report["status"], "blocked")
+        self.assertFalse(report["purge_preflight_clear"])
+        self.assertEqual(report["findings_total_count"], 201)
+        self.assertEqual(report["findings_returned_count"], 200)
+        self.assertTrue(report["findings_truncated"])
+        self.assertFalse(report["findings_complete"])
+        self.assertFalse(report["production_purge_authorized"])
+        self.assertEqual(report["mutations_performed"], 0)
+        self.assertEqual(len(report["findings"]), 200)
+
 if __name__ == "__main__":
     unittest.main()
