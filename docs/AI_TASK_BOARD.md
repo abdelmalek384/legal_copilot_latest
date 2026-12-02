@@ -15,7 +15,7 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 ## #1903 branch continuity
 
 - PR #2051 is closed unmerged; its branch was 55 commits ahead and 129 behind current main. It is not the active integration branch.
-- PR #2068 is based on current main and is PR #2068 current head `74747b08cd5f7d6b4126b7e95db67df5d1361853`; exact-head focused CI passed 113 tests. Full frontend UX and browser acceptance remain blockers.
+- PR #2068 is based on current main and is PR #2068 code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`; latest documentation-only head `ef40912a48ff65a668a8ebc37715d89ab6ce2721`. Focused CI passed 113 tests on both; full frontend UX and browser acceptance remain blockers.
 - Current `citation_provenance()` already loads the exact source/version evidence packet. PR #2068 adds candidate retrieval plus strict packet-to-hit identity validation; two CI-discovered defects were fixed and the focused suite now passes.
 - Candidate chunks remain unverified and not in force; no production or `verified_corpus` relaxation; Law 14/2025 remains inactive.
 

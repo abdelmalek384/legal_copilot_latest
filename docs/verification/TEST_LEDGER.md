@@ -53,3 +53,6 @@ Record exact commit SHA, supported runtime, command, exit status, test output/co
 | 2026-12-02 | Local checkout | `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` | Exit 128: DNS could not resolve `github.com`; no local repository tests executed. | Environment blocker |
 
 The 113-test focused CI pass verifies only the source-trust/candidate-retrieval focused job. It does not satisfy full application UX, browser, owner-operated Mac pilot, production, external rights, lawyer-review, or release acceptance.
+
+
+| 2026-12-02 | PR #2068 documentation-only head `ef40912a48ff65a668a8ebc37715d89ab6ce2721` | Run `46845882514`, focused job `143337906775`; CodeQL `46845882480`; dependency audit `46845882500` | Focused job reran 113/113 tests successfully; CodeQL and dependency audit passed. Full Tests and Non-database UX jobs failed; browser job `143337905864` was still in progress at this ledger update. No application code changed after code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`. | Documentation-only exact-PR-head CI |

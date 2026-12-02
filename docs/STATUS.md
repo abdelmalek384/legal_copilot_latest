@@ -2608,3 +2608,9 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - PR #2050 was reviewed: merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; exact-head focused source-trust CI passed 96 tests, CodeQL/dependency audit passed, but full UX/browser suites remained failing.
 - Local clone attempt still fails DNS (exit 128); no local repository tests. Owner-operated fictional-data Mac pilot and independent review remain outstanding.
 - #1903 implementation estimate: **86%** (+4 percentage points). Overall project estimate remains **76.8%** (+0.0 pp). Lawyer verification **0%**; pilot **NOT READY**. No Law 14/2025 activation or verified-corpus/production gate relaxation.
+
+
+## PR #2068 documentation-only exact-head rerun — 2026-12-02
+
+- Documentation-only head `ef40912a48ff65a668a8ebc37715d89ab6ce2721` repeated the focused source-trust job successfully: 113/113 tests, Python 3.12.16, job `143337906775` in run `46845882514`. CodeQL and dependency audit also passed. Application code is unchanged from code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`.
+- Full Tests and Non-database safety still fail at frontend UX contracts. Browser acceptance run `46845882575` was still running at the time of this update; do not claim a result until its job concludes.
