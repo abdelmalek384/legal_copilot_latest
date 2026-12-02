@@ -27,3 +27,9 @@ No production storage was accessed or changed. No purge was performed. GitHub Ac
 - Added regressions for contradictory producer fields and a blocked report with no finding.
 - Copied-helper standard-library harness: 5/5 synthetic invariant cases passed; this is not repository-test execution.
 - Exact repository test execution remains blocked by the unavailable supported Python 3.12 checkout/runtime. No Actions or purge operations were used.
+
+## Follow-up finding-output hardening
+
+- Completed reports now omit arbitrary detail strings and noncanonical object IDs from JSON, retaining only typed and bounded fields.
+- Output is capped at 200 findings with explicit total/returned counts and truncation metadata; truncated findings are not marked complete.
+- Synthetic copied-helper harness covers redaction and truncation; exact repository tests remain unexecuted.
