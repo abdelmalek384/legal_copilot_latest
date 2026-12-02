@@ -31,7 +31,7 @@ Hardened both existing read-only firm-offboarding preflight CLIs without changin
 
 ## Eight-workstream estimates
 
-These are carried forward from the previous AI-2 execution report, not test-pass rates. This narrow operator-reporting change does not justify increasing a broader workstream before repository acceptance.
+These are carried forward from the previous AI-2 execution report, not test-pass rates. This narrow operator-reporting change does not justify increasing a broader workstream before repository acceptance. The repository's main `docs/STATUS.md` also contains a separate seven-workstream AI-2 estimate (72.7%); its categories and denominator differ, so it is not blended into this eight-workstream continuity table.
 
 | Workstream | Previous | Current | Delta |
 |---|---:|---:|---:|
