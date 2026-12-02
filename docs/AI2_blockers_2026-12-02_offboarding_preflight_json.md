@@ -1,0 +1,20 @@
+# AI-2 blocker record — 2 December 2026: offboarding preflight
+
+## Addressed in this branch
+
+- The local and S3 read-only offboarding CLIs previously used argparse errors or stderr-only diagnostics for configuration/runtime failures even when `--json` was requested.
+- Automation could receive no JSON report and could not distinguish an incomplete preflight from a clean report with no findings.
+- Error paths now produce a shared, explicit incomplete-report schema. Inventory counters are unknown (`null`), findings are marked incomplete, manual review is required, and purge authorization remains false.
+- Provider exception messages and path details are not copied into JSON or stderr; only bounded error codes and exception class names are emitted.
+- A successful technical preflight is marked `clear_for_policy_review`, never as deletion authorization.
+
+## Still blocked
+
+- Exact repository execution of `tests/test_firm_offboarding_preflight.py` and the full Python 3.12 regression suite.
+- Browser/mobile and Arabic RTL / English LTR acceptance.
+- Cross-firm tenant-isolation acceptance and independent security review.
+- Live S3 bucket, KMS, IAM, versioning, conditional-delete and no-writer-window verification.
+- Approved retention/export/deletion policy and witnessed synthetic-firm offboarding, restore, rollback and deletion-recovery drills.
+- Production deployment and backup/restore acceptance.
+
+No production storage was accessed or changed. No purge was performed. GitHub Actions are not used because runner billing is blocked.

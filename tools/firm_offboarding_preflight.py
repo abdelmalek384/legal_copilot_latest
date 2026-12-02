@@ -13,9 +13,12 @@ from original_file_reconciliation import TenantDatabase, reconcile_original_file
 from original_file_s3_reconciliation import reconcile_s3_original_file_storage
 from original_file_storage import ObjectStorageError
 from tenant_catalog import (
-    TenantCatalogError,
     initialize_catalog,
     resolve_tenant_database_for_maintenance,
+)
+from tools.offboarding_preflight_report import (
+    complete_offboarding_report,
+    emit_offboarding_error,
 )
 
 
@@ -260,7 +263,14 @@ def main() -> int:
     }
     missing = [key for key, value in required.items() if not value]
     if missing:
-        parser.error("missing required environment variables: " + ", ".join(missing))
+        return emit_offboarding_error(
+            firm_id=args.firm_id,
+            storage_backend="local",
+            error_code="configuration_incomplete",
+            error_type="ConfigurationError",
+            json_output=args.json,
+            command_name="offboarding preflight",
+        )
     try:
         report = inspect_firm_offboarding(
             required["COPILOT_CONTROL_DB"],
@@ -269,9 +279,16 @@ def main() -> int:
             required["COPILOT_OBJECT_STORAGE_ROOT"],
             args.firm_id,
         )
-    except (ValueError, OSError, sqlite3.Error, TenantCatalogError) as exc:
-        print(f"offboarding preflight could not safely complete: {type(exc).__name__}", file=sys.stderr)
-        return 2
+    except Exception as exc:
+        return emit_offboarding_error(
+            firm_id=args.firm_id,
+            storage_backend="local",
+            error_code="preflight_incomplete",
+            error_type=type(exc).__name__,
+            json_output=args.json,
+            command_name="offboarding preflight",
+        )
+    report = complete_offboarding_report(report)
     if args.json:
         print(json.dumps(report, sort_keys=True))
     else:

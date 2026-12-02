@@ -1,0 +1,49 @@
+# AI-2 manual progress — 2 December 2026: offboarding preflight JSON failure contract
+
+## Scope and implementation
+
+Hardened both existing read-only firm-offboarding preflight CLIs without changing the offboarding policy, authorization model, legal content, retrieval architecture, or physical purge behavior.
+
+- Added a shared report contract in `tools/offboarding_preflight_report.py`.
+- Local preflight now emits a structured error report for missing configuration and any handled runtime/preflight exception when `--json` is requested.
+- S3 preflight now emits the same contract for backend mismatch, incomplete bucket/region/KMS configuration, missing AWS SDK, and handled runtime/preflight exceptions.
+- Incomplete reports explicitly set `status=error`, `report_complete=false`, `findings_complete=false`, `manual_review_required=true`, and `purge_preflight_clear=false`.
+- All inventory/status counters remain `null` when the preflight cannot prove them. An empty partial findings list is not presented as a clean inventory.
+- Error JSON contains only a bounded error code and exception class, not provider exception text, local paths, credentials, or request details. JSON goes to stdout; a bounded diagnostic goes to stderr.
+- Completed reports are explicitly marked `clear_for_policy_review` or `blocked`, with complete findings. Manual policy review remains required even for a technically clear report; `production_purge_authorized` remains false and no mutation is performed.
+- Added six regression tests to the already registered `tests/test_firm_offboarding_preflight.py` module for local configuration/runtime failures, S3 backend/configuration/SDK/runtime failures, and completed-report semantics.
+
+## Files changed
+
+- `tools/offboarding_preflight_report.py` (new)
+- `tools/firm_offboarding_preflight.py`
+- `tools/firm_offboarding_s3_preflight.py`
+- `tests/test_firm_offboarding_preflight.py`
+- `docs/AI2_manual_progress_2026-12-02_offboarding_preflight_json.md` (this file)
+- `docs/AI2_blockers_2026-12-02_offboarding_preflight_json.md`
+
+## Validation boundary
+
+- GitHub source read-back is required after commit and will be recorded in the execution report.
+- A focused standard-library harness will exercise the shared report helper and CLI error payload semantics using synthetic values only.
+- The exact repository test module, complete suite, security matrix, browser/mobile tests, live AWS/KMS/IAM checks, physical deletion, backup/restore, and witnessed offboarding drills are not executed by this source-level change.
+- GitHub Actions are not used. The supported Python 3.12 repository checkout/runtime remains unavailable; no clone or dependency-install retry is planned.
+
+## Eight-workstream estimates
+
+These are carried forward from the previous AI-2 execution report, not test-pass rates. This narrow operator-reporting change does not justify increasing a broader workstream before repository acceptance.
+
+| Workstream | Previous | Current | Delta |
+|---|---:|---:|---:|
+| Backend / existing workflows | 90.0% | 90.0% | 0.0 pp |
+| Frontend / usability | 95.0% | 95.0% | 0.0 pp |
+| Mobile / Arabic-English UI | 83.0% | 83.0% | 0.0 pp |
+| Security / tenant isolation | 85.1% | 85.1% | 0.0 pp |
+| Documents / file handling | 99.1% | 99.1% | 0.0 pp |
+| Deployment / backup / recovery | 47.1% | 47.1% | 0.0 pp |
+| Local testing / regression readiness | 12.0% | 12.0% | 0.0 pp |
+| Overall AI-2 | 76.4% | 76.4% | 0.0 pp |
+
+## Readiness
+
+Pilot remains **NOT READY**. This change improves the operator evidence contract only. It does not authorize offboarding or purge and does not satisfy tenant-isolation, bilingual/browser, local regression, live storage, deployment, backup/restore, or independent-review acceptance.

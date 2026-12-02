@@ -1,7 +1,17 @@
 import hashlib
+import io
+import json
+import os
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import tools.firm_offboarding_preflight as local_preflight_cli
+import tools.firm_offboarding_s3_preflight as s3_preflight_cli
+from tools.offboarding_preflight_report import complete_offboarding_report
 
 import app
 from database_runtime import DatabaseRuntime
@@ -346,6 +356,176 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
         self.assertEqual(report["mutations_performed"], 0)
         self.assertFalse(report["production_purge_authorized"])
 
+
+    def _run_preflight_cli(self, module, argv, env):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            patch.object(sys, "argv", argv),
+            patch.dict(os.environ, env, clear=True),
+            patch("sys.stdout", stdout),
+            patch("sys.stderr", stderr),
+        ):
+            exit_code = module.main()
+        return exit_code, stdout.getvalue(), stderr.getvalue()
+
+    def _assert_incomplete_json(self, stdout, *, storage_backend, error_code):
+        payload = json.loads(stdout)
+        self.assertEqual(payload["status"], "error")
+        self.assertFalse(payload["report_complete"])
+        self.assertFalse(payload["findings_complete"])
+        self.assertTrue(payload["manual_review_required"])
+        self.assertEqual(payload["storage_backend"], storage_backend)
+        self.assertEqual(payload["error_code"], error_code)
+        self.assertFalse(payload["purge_preflight_clear"])
+        self.assertFalse(payload["production_purge_authorized"])
+        self.assertEqual(payload["mutations_performed"], 0)
+        self.assertIsNone(payload["active_memberships"])
+        self.assertIsNone(payload["active_invitations"])
+        self.assertIsNone(payload["original_object_count"])
+        self.assertIsNone(payload["active_legal_hold_count"])
+        self.assertEqual(payload["findings"][0]["code"], "offboarding_preflight_incomplete")
+        return payload
+
+    def test_local_offboarding_cli_emits_incomplete_json_for_missing_configuration(self):
+        exit_code, stdout, stderr = self._run_preflight_cli(
+            local_preflight_cli,
+            ["firm_offboarding_preflight.py", "--firm-id", "17", "--json"],
+            {},
+        )
+
+        self.assertEqual(exit_code, 2)
+        payload = self._assert_incomplete_json(
+            stdout, storage_backend="local", error_code="configuration_incomplete"
+        )
+        self.assertEqual(payload["firm_id"], 17)
+        self.assertIn("configuration_incomplete", stderr)
+        self.assertNotIn("COPILOT_CONTROL_DB", stdout + stderr)
+
+    def test_local_offboarding_cli_hides_runtime_exception_details_in_json_mode(self):
+        env = {
+            "COPILOT_CONTROL_DB": "/synthetic/control.sqlite3",
+            "COPILOT_TENANT_DB_ROOT": "/synthetic/tenants",
+            "COPILOT_CORPUS_DB": "/synthetic/corpus.sqlite3",
+            "COPILOT_OBJECT_STORAGE_ROOT": "/synthetic/objects",
+        }
+        with patch.object(
+            local_preflight_cli,
+            "inspect_firm_offboarding",
+            side_effect=OSError("private path /synthetic/secret"),
+        ):
+            exit_code, stdout, stderr = self._run_preflight_cli(
+                local_preflight_cli,
+                ["firm_offboarding_preflight.py", "--firm-id", "17", "--json"],
+                env,
+            )
+
+        payload = self._assert_incomplete_json(
+            stdout, storage_backend="local", error_code="preflight_incomplete"
+        )
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(payload["findings"][0]["error_type"], "OSError")
+        self.assertNotIn("/synthetic/secret", stdout + stderr)
+
+    def test_s3_offboarding_cli_emits_json_for_backend_and_configuration_refusals(self):
+        exit_code, stdout, stderr = self._run_preflight_cli(
+            s3_preflight_cli,
+            ["firm_offboarding_s3_preflight.py", "--firm-id", "17", "--json"],
+            {"COPILOT_OBJECT_STORAGE_BACKEND": "local"},
+        )
+        self.assertEqual(exit_code, 2)
+        self._assert_incomplete_json(
+            stdout, storage_backend="s3", error_code="backend_mismatch"
+        )
+        self.assertIn("backend_mismatch", stderr)
+
+        exit_code, stdout, stderr = self._run_preflight_cli(
+            s3_preflight_cli,
+            ["firm_offboarding_s3_preflight.py", "--firm-id", "17", "--json"],
+            {"COPILOT_OBJECT_STORAGE_BACKEND": "s3"},
+        )
+        self.assertEqual(exit_code, 2)
+        self._assert_incomplete_json(
+            stdout, storage_backend="s3", error_code="configuration_incomplete"
+        )
+        self.assertIn("configuration_incomplete", stderr)
+
+    def test_s3_offboarding_cli_reports_missing_sdk_as_incomplete_json(self):
+        env = {
+            "COPILOT_OBJECT_STORAGE_BACKEND": "s3",
+            "COPILOT_S3_BUCKET": "synthetic-private-bucket",
+            "COPILOT_S3_REGION": "us-east-1",
+            "COPILOT_S3_KMS_KEY_ID": "synthetic-kms-key",
+        }
+        with patch.dict(sys.modules, {"boto3": None}):
+            exit_code, stdout, stderr = self._run_preflight_cli(
+                s3_preflight_cli,
+                ["firm_offboarding_s3_preflight.py", "--firm-id", "17", "--json"],
+                env,
+            )
+
+        payload = self._assert_incomplete_json(
+            stdout, storage_backend="s3", error_code="aws_sdk_unavailable"
+        )
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(payload["findings"][0]["error_type"], "ModuleNotFoundError")
+        self.assertIn("aws_sdk_unavailable", stderr)
+
+    def test_s3_offboarding_cli_hides_runtime_exception_details_in_json_mode(self):
+        env = {
+            "COPILOT_OBJECT_STORAGE_BACKEND": "s3",
+            "COPILOT_S3_BUCKET": "synthetic-private-bucket",
+            "COPILOT_S3_REGION": "us-east-1",
+            "COPILOT_S3_KMS_KEY_ID": "synthetic-kms-key",
+        }
+        fake_boto3 = types.ModuleType("boto3")
+        fake_boto3.client = lambda *args, **kwargs: object()
+        with (
+            patch.dict(sys.modules, {"boto3": fake_boto3}),
+            patch.object(
+                s3_preflight_cli.DatabaseRuntime,
+                "from_env",
+                side_effect=RuntimeError("secret endpoint detail"),
+            ),
+        ):
+            exit_code, stdout, stderr = self._run_preflight_cli(
+                s3_preflight_cli,
+                ["firm_offboarding_s3_preflight.py", "--firm-id", "17", "--json"],
+                env,
+            )
+
+        payload = self._assert_incomplete_json(
+            stdout, storage_backend="s3", error_code="preflight_incomplete"
+        )
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(payload["findings"][0]["error_type"], "RuntimeError")
+        self.assertNotIn("secret endpoint detail", stdout + stderr)
+
+    def test_completed_offboarding_report_is_explicitly_for_policy_review(self):
+        clear = complete_offboarding_report({
+            "firm_id": 17,
+            "findings": [],
+            "purge_preflight_clear": True,
+            "production_purge_authorized": False,
+            "mutations_performed": 0,
+        })
+        self.assertEqual(clear["status"], "clear_for_policy_review")
+        self.assertTrue(clear["report_complete"])
+        self.assertTrue(clear["findings_complete"])
+        self.assertTrue(clear["manual_review_required"])
+        self.assertFalse(clear["production_purge_authorized"])
+
+        blocked = complete_offboarding_report({
+            "firm_id": 17,
+            "findings": [{"code": "active_legal_holds_remain"}],
+            "purge_preflight_clear": False,
+            "production_purge_authorized": False,
+            "mutations_performed": 0,
+        })
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertTrue(blocked["report_complete"])
+        self.assertTrue(blocked["findings_complete"])
+        self.assertTrue(blocked["manual_review_required"])
 
 if __name__ == "__main__":
     unittest.main()
