@@ -99,13 +99,11 @@ def source_match_evidence_ready(source: Mapping) -> bool:
             return False
         nested_source_id = nested_provenance.get("source_id")
         nested_version_id = nested_provenance.get("version_id")
-        if nested_source_id is not None and nested_source_id != source_id:
+        if nested_source_id != source_id:
             return False
-        if nested_version_id is not None and (
-            isinstance(nested_version_id, bool)
-            or not isinstance(nested_version_id, int)
-            or nested_version_id != expected_version_id
-        ):
+        if (isinstance(nested_version_id, bool)
+                or not isinstance(nested_version_id, int)
+                or nested_version_id != expected_version_id):
             return False
     evidence_id = evidence.get("evidence_id")
     evidence_revision = evidence.get("evidence_revision")
