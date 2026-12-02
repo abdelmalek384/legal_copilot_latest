@@ -68,11 +68,26 @@ def incomplete_offboarding_report(
 
 
 def complete_offboarding_report(report: dict) -> dict:
-    """Mark a fully collected report while preserving the policy-review boundary."""
+    """Normalize a completed report without ever authorizing or performing purge."""
     payload = dict(report)
-    is_clear = bool(payload.get("purge_preflight_clear"))
+    findings = payload.get("findings")
+    if not isinstance(findings, list):
+        findings = [{"code": "offboarding_preflight_report_invalid"}]
+        payload["findings"] = findings
+
+    # A report is clear only when the producer supplied the exact boolean True
+    # and there are no blocking findings. Truthy strings/integers and contradictory
+    # findings must never be promoted to a clear result.
+    is_clear = payload.get("purge_preflight_clear") is True and not findings
+    if not is_clear and not findings:
+        findings = [{"code": "offboarding_preflight_blocked_without_finding"}]
+        payload["findings"] = findings
+
     payload.update(
         {
+            "purge_preflight_clear": is_clear,
+            "production_purge_authorized": False,
+            "mutations_performed": 0,
             "status": "clear_for_policy_review" if is_clear else "blocked",
             "report_complete": True,
             "findings_complete": True,
@@ -81,7 +96,6 @@ def complete_offboarding_report(report: dict) -> dict:
         }
     )
     return payload
-
 
 def emit_offboarding_error(
     *,
