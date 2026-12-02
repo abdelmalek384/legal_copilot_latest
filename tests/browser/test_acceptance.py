@@ -983,7 +983,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         scope = scope_tabs.locator("button").nth(0)
         firm_tab = scope_tabs.locator("button[data-scope='firm_documents']")
         metadata_tab = scope_tabs.locator("button[data-scope='metadata_only']")
-        matter = self.page.get_by_label("ملف القضية")
+        matter = self.page.locator(".research-composer-controls label select")
         composer = self.page.locator(".research-composer textarea")
         send = self.page.locator(".research-composer button.primary")
 
