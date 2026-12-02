@@ -2,23 +2,24 @@
 """Read-only S3-aware firm offboarding preflight; never deletes objects."""
 from __future__ import annotations
 
-import argparse
 import json
 import os
-import sys
 
 from database_runtime import DatabaseRuntime
 from s3_original_file_storage import S3PrivateObjectStore
 from tools.firm_offboarding_preflight import inspect_firm_offboarding
 from tools.offboarding_preflight_report import (
+    OffboardingArgumentParser,
     complete_offboarding_report,
     emit_offboarding_error,
 )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Read-only S3 offboarding preflight. This command never purges objects."
+    parser = OffboardingArgumentParser(
+        description="Read-only S3 offboarding preflight. This command never purges objects.",
+        storage_backend="s3",
+        command_name="S3 offboarding preflight",
     )
     parser.add_argument("--firm-id", type=int, required=True)
     parser.add_argument("--json", action="store_true")

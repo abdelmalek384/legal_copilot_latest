@@ -2,11 +2,9 @@
 """Read-only purge/offboarding gate for a disabled tenant database."""
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sqlite3
-import sys
 from pathlib import Path
 
 from original_file_reconciliation import TenantDatabase, reconcile_original_file_storage
@@ -17,6 +15,7 @@ from tenant_catalog import (
     resolve_tenant_database_for_maintenance,
 )
 from tools.offboarding_preflight_report import (
+    OffboardingArgumentParser,
     complete_offboarding_report,
     emit_offboarding_error,
 )
@@ -249,8 +248,10 @@ def inspect_firm_offboarding(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Read-only offboarding/purge preflight; this command never deletes data."
+    parser = OffboardingArgumentParser(
+        description="Read-only offboarding/purge preflight; this command never deletes data.",
+        storage_backend="local",
+        command_name="offboarding preflight",
     )
     parser.add_argument("--firm-id", type=int, required=True)
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")

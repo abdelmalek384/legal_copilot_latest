@@ -11,7 +11,7 @@ Hardened both existing read-only firm-offboarding preflight CLIs without changin
 - All inventory/status counters remain `null` when the preflight cannot prove them. An empty partial findings list is not presented as a clean inventory.
 - Error JSON contains only a bounded error code and exception class, not provider exception text, local paths, credentials, or request details. JSON goes to stdout; a bounded diagnostic goes to stderr.
 - Completed reports are explicitly marked `clear_for_policy_review` or `blocked`, with complete findings. Manual policy review remains required even for a technically clear report; `production_purge_authorized` remains false and no mutation is performed.
-- Added six regression tests to the already registered `tests/test_firm_offboarding_preflight.py` module for local configuration/runtime failures, S3 backend/configuration/SDK/runtime failures, and completed-report semantics.
+- Added seven regression tests to the already registered `tests/test_firm_offboarding_preflight.py` module for local configuration/runtime failures, S3 backend/configuration/SDK/runtime failures, and completed-report semantics.
 
 ## Files changed
 
@@ -24,8 +24,8 @@ Hardened both existing read-only firm-offboarding preflight CLIs without changin
 
 ## Validation boundary
 
-- Read-back of all six changed files from the dedicated branch confirmed the expected helper, both CLI integrations, six regression methods, and both dated documents.
-- A focused standard-library Python harness exercised six error-report scenarios (local configuration/runtime; S3 backend mismatch, configuration, missing SDK, and runtime) plus the completed clear/blocked report contract: **all passed**. The harness used synthetic identifiers and stdout/stderr capture; it exercised the shared report-helper logic, not the repository CLI modules.
+- Read-back of all six changed files from the dedicated branch confirmed the expected helper, both CLI integrations, seven regression methods, and both dated documents.
+- A focused standard-library Python harness exercised seven error-report scenarios (local invalid arguments, configuration and runtime; S3 invalid arguments, backend mismatch, configuration, missing SDK and runtime) plus the completed clear/blocked report contract: **all passed**. The harness used synthetic identifiers and stdout/stderr capture; it exercised the shared report-helper logic, not the repository CLI modules.
 - The exact repository test module, complete suite, security matrix, browser/mobile tests, live AWS/KMS/IAM checks, physical deletion, backup/restore, and witnessed offboarding drills were not executed.
 - GitHub Actions were not used. The supported Python 3.12 repository checkout/runtime remains unavailable; no clone or dependency-install retry was attempted.
 

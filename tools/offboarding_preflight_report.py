@@ -1,13 +1,36 @@
 """Shared, fail-closed JSON contract for read-only firm offboarding preflights."""
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 
 
+class OffboardingArgumentParser(argparse.ArgumentParser):
+    """Emit the same incomplete JSON contract for argument errors when requested."""
+
+    def __init__(self, *args, storage_backend: str, command_name: str, **kwargs):
+        self.storage_backend = storage_backend
+        self.command_name = command_name
+        super().__init__(*args, **kwargs)
+
+    def error(self, message: str) -> None:
+        if "--json" in sys.argv[1:]:
+            emit_offboarding_error(
+                firm_id=None,
+                storage_backend=self.storage_backend,
+                error_code="invalid_arguments",
+                error_type="ArgumentError",
+                json_output=True,
+                command_name=self.command_name,
+            )
+            raise SystemExit(2)
+        super().error(message)
+
+
 def incomplete_offboarding_report(
     *,
-    firm_id: int,
+    firm_id: int | None,
     storage_backend: str,
     error_code: str,
     error_type: str,
@@ -62,7 +85,7 @@ def complete_offboarding_report(report: dict) -> dict:
 
 def emit_offboarding_error(
     *,
-    firm_id: int,
+    firm_id: int | None,
     storage_backend: str,
     error_code: str,
     error_type: str,

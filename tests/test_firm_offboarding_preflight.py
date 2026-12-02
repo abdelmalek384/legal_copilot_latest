@@ -366,7 +366,10 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
             patch("sys.stdout", stdout),
             patch("sys.stderr", stderr),
         ):
-            exit_code = module.main()
+            try:
+                exit_code = module.main()
+            except SystemExit as exc:
+                exit_code = exc.code
         return exit_code, stdout.getvalue(), stderr.getvalue()
 
     def _assert_incomplete_json(self, stdout, *, storage_backend, error_code):
@@ -386,6 +389,31 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
         self.assertIsNone(payload["active_legal_hold_count"])
         self.assertEqual(payload["findings"][0]["code"], "offboarding_preflight_incomplete")
         return payload
+
+    def test_local_and_s3_offboarding_clis_emit_json_for_invalid_arguments(self):
+        exit_code, stdout, stderr = self._run_preflight_cli(
+            local_preflight_cli,
+            ["firm_offboarding_preflight.py", "--firm-id", "not-an-integer", "--json"],
+            {},
+        )
+        self.assertEqual(exit_code, 2)
+        local_payload = self._assert_incomplete_json(
+            stdout, storage_backend="local", error_code="invalid_arguments"
+        )
+        self.assertIsNone(local_payload["firm_id"])
+        self.assertIn("invalid_arguments", stderr)
+
+        exit_code, stdout, stderr = self._run_preflight_cli(
+            s3_preflight_cli,
+            ["firm_offboarding_s3_preflight.py", "--firm-id", "not-an-integer", "--json"],
+            {},
+        )
+        self.assertEqual(exit_code, 2)
+        s3_payload = self._assert_incomplete_json(
+            stdout, storage_backend="s3", error_code="invalid_arguments"
+        )
+        self.assertIsNone(s3_payload["firm_id"])
+        self.assertIn("invalid_arguments", stderr)
 
     def test_local_offboarding_cli_emits_incomplete_json_for_missing_configuration(self):
         exit_code, stdout, stderr = self._run_preflight_cli(

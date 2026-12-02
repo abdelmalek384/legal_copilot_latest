@@ -7,6 +7,7 @@
 - Error paths now produce a shared, explicit incomplete-report schema. Inventory counters are unknown (`null`), findings are marked incomplete, manual review is required, and purge authorization remains false.
 - Provider exception messages and path details are not copied into JSON or stderr; only bounded error codes and exception class names are emitted.
 - A successful technical preflight is marked `clear_for_policy_review`, never as deletion authorization.
+- Invalid CLI arguments also produce the incomplete JSON contract when `--json` is present; non-JSON invocation retains standard argparse usage diagnostics.
 
 ## Still blocked
 
