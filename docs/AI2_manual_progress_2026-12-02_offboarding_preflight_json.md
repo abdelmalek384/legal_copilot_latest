@@ -24,10 +24,10 @@ Hardened both existing read-only firm-offboarding preflight CLIs without changin
 
 ## Validation boundary
 
-- GitHub source read-back is required after commit and will be recorded in the execution report.
-- A focused standard-library harness will exercise the shared report helper and CLI error payload semantics using synthetic values only.
-- The exact repository test module, complete suite, security matrix, browser/mobile tests, live AWS/KMS/IAM checks, physical deletion, backup/restore, and witnessed offboarding drills are not executed by this source-level change.
-- GitHub Actions are not used. The supported Python 3.12 repository checkout/runtime remains unavailable; no clone or dependency-install retry is planned.
+- Read-back of all six changed files from the dedicated branch confirmed the expected helper, both CLI integrations, six regression methods, and both dated documents.
+- A focused standard-library Python harness exercised six error-report scenarios (local configuration/runtime; S3 backend mismatch, configuration, missing SDK, and runtime) plus the completed clear/blocked report contract: **all passed**. The harness used synthetic identifiers and stdout/stderr capture; it exercised the shared report-helper logic, not the repository CLI modules.
+- The exact repository test module, complete suite, security matrix, browser/mobile tests, live AWS/KMS/IAM checks, physical deletion, backup/restore, and witnessed offboarding drills were not executed.
+- GitHub Actions were not used. The supported Python 3.12 repository checkout/runtime remains unavailable; no clone or dependency-install retry was attempted.
 
 ## Eight-workstream estimates
 
