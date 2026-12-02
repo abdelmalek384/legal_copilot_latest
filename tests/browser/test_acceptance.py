@@ -984,7 +984,6 @@ class BrowserAcceptanceTests(unittest.TestCase):
         metadata_tab = scope_tabs.locator("button[data-scope='metadata_only']")
         matter = self.page.get_by_label("ملف القضية")
         composer = self.page.locator(".research-composer textarea")
-        paperclip = self.page.locator(".research-composer button").nth(0)
         send = self.page.locator(".research-composer button.primary")
 
         # The visible scope control is a keyboard-operable button group; the
@@ -1004,8 +1003,6 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
         composer.focus()
         self.page.keyboard.press("Tab")
-        self.assertTrue(paperclip.evaluate("(el) => document.activeElement === el"))
-        self.page.keyboard.press("Tab")
         self.assertTrue(send.evaluate("(el) => document.activeElement === el"))
 
         metadata_tab.focus()
@@ -1013,8 +1010,6 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertEqual(metadata_tab.get_attribute("aria-pressed"), "true")
         composer.focus()
         self.page.keyboard.type("keyboard-only-no-source-query-xyz-2026")
-        self.page.keyboard.press("Tab")
-        self.assertTrue(paperclip.evaluate("(el) => document.activeElement === el"))
         self.page.keyboard.press("Tab")
         self.assertTrue(send.evaluate("(el) => document.activeElement === el"))
         self.page.keyboard.press("Enter")
