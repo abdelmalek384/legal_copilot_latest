@@ -19,3 +19,10 @@
 - Production deployment and backup/restore acceptance.
 
 No production storage was accessed or changed. No purge was performed. GitHub Actions are not used because runner billing is blocked.
+
+## Follow-up invariant correction
+
+- Completed-report normalization now forces production_purge_authorized=false and mutations_performed=0, regardless of producer-supplied values.
+- A report is clear only when purge_preflight_clear is exactly boolean True and findings are empty; contradictory or empty-blocked reports remain blocked.
+- Added regressions for contradictory producer fields and a blocked report with no finding.
+- Exact repository test execution remains blocked by the unavailable supported Python 3.12 checkout/runtime. No Actions or purge operations were used.
