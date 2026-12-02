@@ -2614,3 +2614,10 @@ Percentages are scoped to the described implementation or acceptance phase. They
 
 - Documentation-only head `ef40912a48ff65a668a8ebc37715d89ab6ce2721` repeated the focused source-trust job successfully: 113/113 tests, Python 3.12.16, job `143337906775` in run `46845882514`. CodeQL and dependency audit also passed. Application code is unchanged from code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`.
 - Full Tests and Non-database safety still fail at frontend UX contracts. Browser acceptance run `46845882575` was still running at the time of this update; do not claim a result until its job concludes.
+
+
+## P1 research UI acceptance follow-up — 2026-12-02
+
+- Draft PR #2069 branch head `7a027469ab81ca7e79910acce5c8fd6a8f5ba18d` updates current navigation labels, matter sub-navigation selectors, research composer test setup and visible matter control locator; adds explicit accessible labels to rating/export actions and constrains evidence panel to the reference width.
+- Focused Python 3.12.16 CI passed 96 tests (48 document intelligence, 35 research inspector, 13 answer-tier). Full Tests and Non-database UX contracts still fail (229 tests, 31 failures, 12 errors). Browser run `46846733048` and CodeQL run `46846733106` were still running at checkpoint; dependency audit passed.
+- Frontend estimate remains 72% (0.0 pp); overall estimate remains 76.8% (0.0 pp). PR #2069 is draft/unmerged; no backend source-trust policy changed.

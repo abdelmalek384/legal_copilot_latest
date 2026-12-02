@@ -8,7 +8,7 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 | P0 | #1902 source-status classifier prerequisite | Merged at `aa4081bb36c2455858950274ff718627231c87b4` | Preserve classifier contract; no additional scope relaxation |
 | P0 | Tenant/storage security acceptance | Outstanding | Supported runtime, cross-firm regression execution, recovery and restore evidence |
 | P0 | Legal rights, authenticity, status and lawyer review | Outstanding; lawyer verification 0% | Explicit source-specific reuse rights and independent lawyer review; no inferred permissions |
-| P1 | Frontend/browser/accessibility acceptance | Outstanding; prior browser suite failed | Fix research controls/Arabic UI and focus-retention failures; rerun browser suite |
+| P1 | Frontend/browser/accessibility acceptance | Active draft [PR #2069](https://github.com/abdelmalek384/legal_copilot_latest/pull/2069); focused 96 tests passed, full UX/browser acceptance still pending/failing | Verify current nav/matter selectors, research controls, accessible labels and evidence-panel geometry; rerun full UX/browser suite |
 | P1 | MFA/SMTP/staging acceptance | Outstanding | Real staging acceptance and documented operational controls |
 | P1 | Corpus coverage/provenance report | Outstanding | Reconcile corpus scope, source coverage and version provenance |
 

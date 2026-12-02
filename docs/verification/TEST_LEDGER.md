@@ -56,3 +56,14 @@ The 113-test focused CI pass verifies only the source-trust/candidate-retrieval 
 
 
 | 2026-12-02 | PR #2068 documentation-only head `ef40912a48ff65a668a8ebc37715d89ab6ce2721` | Run `46845882514`, focused job `143337906775`; CodeQL `46845882480`; dependency audit `46845882500` | Focused job reran 113/113 tests successfully; CodeQL and dependency audit passed. Full Tests and Non-database UX jobs failed; browser job `143337905864` was still in progress at this ledger update. No application code changed after code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`. | Documentation-only exact-PR-head CI |
+
+
+## 2026-12-02 — P1 research UI acceptance continuation
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-02 | PR #2069 head `7a027469ab81ca7e79910acce5c8fd6a8f5ba18d`; run `46846732986`, focused job `143340821278` | Python 3.12.16 focused workflow | Document intelligence 48 + research inspector 35 + answer-tier 13 = **96 passed**. | Exact-head focused CI |
+| 2026-12-02 | Same PR #2069 head | Full Tests job `143340820852`; Non-database job `143340825953` | Full UX/accessibility and Arabic/English UX contracts failed; full test output: 229 tests, 31 failures, 12 errors. | CI failure |
+| 2026-12-02 | Same PR #2069 head | Browser run `46846733048`; dependency audit `46846732947`; CodeQL `46846733106` | Browser and CodeQL still running at checkpoint; dependency audit passed. | Pending / security CI |
+
+No frontend completion percentage increase is awarded until browser and full UX acceptance pass.
