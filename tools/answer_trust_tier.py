@@ -82,11 +82,24 @@ def source_match_evidence_ready(source: Mapping) -> bool:
     source_id = source.get("source_id")
     packet_source_id = evidence.get("source_id")
     version_id = evidence.get("version_id")
+    # The immutable packet must bind to the exact hit/provenance version too.
+    # Accept the corpus hit field or the provenance adapter field, never an
+    # absent, boolean, coerced, or conflicting identifier.
+    hit_version_id = source.get("document_version_id")
+    provenance_version_id = source.get("version_id")
+    if hit_version_id is not None and provenance_version_id is not None:
+        if hit_version_id != provenance_version_id:
+            return False
+    expected_version_id = (
+        hit_version_id if hit_version_id is not None else provenance_version_id
+    )
     evidence_id = evidence.get("evidence_id")
     evidence_revision = evidence.get("evidence_revision")
     if (not isinstance(source_id, str) or not source_id.strip() or source_id != source_id.strip()
             or packet_source_id != source_id
-            or isinstance(version_id, bool) or not isinstance(version_id, int) or version_id <= 0
+            or isinstance(expected_version_id, bool) or not isinstance(expected_version_id, int)
+            or expected_version_id <= 0 or isinstance(version_id, bool)
+            or not isinstance(version_id, int) or version_id != expected_version_id
             or isinstance(evidence_id, bool) or not isinstance(evidence_id, int) or evidence_id <= 0
             or isinstance(evidence_revision, bool) or not isinstance(evidence_revision, int)
             or evidence_revision <= 0):
