@@ -53,3 +53,9 @@ Pilot remains **NOT READY**. This change improves the operator evidence contract
 A focused review found that the completed-report normalizer trusted the producer's production_purge_authorized and mutations_performed fields, and could label a contradictory report clear. The helper now unconditionally forces purge authorization false and mutation count zero, accepts a clear result only for exact boolean True with an empty findings list, and adds a blocking finding when a report says blocked but supplies no findings. Two regressions cover contradictory producer fields and the empty-blocked case.
 
 This is a contract-hardening correction to the same read-only preflight change; it does not change offboarding policy or execute purge. A standard-library harness against copied helper logic passed 5/5 synthetic cases: valid clear report; contradictory clear plus findings; blocked report with empty findings; truthy non-boolean clear value; and malformed findings shape. The repository test module remains unexecuted.
+
+## Follow-up report privacy and size bound
+
+Completed offboarding reports now retain only typed, bounded finding fields: safe finding codes, positive firm IDs, canonical opaque object IDs, nonnegative counts, enumerated S3 versioning status, and bounded exception class names. Arbitrary detail strings and noncanonical object IDs are omitted so unexpected filesystem names or path-like metadata are not echoed into operator JSON. The report returns at most 200 findings and exposes total/returned counts plus an explicit truncation flag; truncated findings are not marked complete and the report remains blocked.
+
+Added two regression methods covering synthetic path/identifier redaction and a 201-finding truncation case. Exact repository tests remain unexecuted.
