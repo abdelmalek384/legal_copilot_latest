@@ -1381,7 +1381,7 @@ input::placeholder, textarea::placeholder { color: #9aa6b7; }
 :root[data-motion="reduce"] *,:root[data-motion="reduce"] *::before,:root[data-motion="reduce"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 
 /* Legal Research three-column workspace refresh */
-.research-layout{display:grid;grid-template-columns:minmax(190px,230px) minmax(0,1fr) minmax(270px,330px);gap:14px;align-items:start;min-width:0;}
+.research-layout{display:grid;grid-template-columns:minmax(190px,230px) minmax(0,1fr) minmax(225px,245px);gap:14px;align-items:start;min-width:0;}
 .research-layout>.research-list,.research-layout>.research-main,.research-layout>.research-evidence-panel{min-width:0;grid-column:auto;grid-row:auto;}
 .research-layout>.research-list{position:sticky;top:12px;max-height:calc(100vh - 24px);}
 .research-layout>.research-main{min-width:0;}
@@ -3085,6 +3085,8 @@ async function law(){
        finally{listButton.disabled=false}
      },'g');
      const exportButton=btn(LANG==='ar'?'تصدير CSV':'Export CSV',()=>{window.location.href='/research/answer-ratings/export.csv'},'g');
+     listButton.setAttribute('aria-label',LANG==='ar'?'عرض تقييمات المكتب':'View firm ratings');
+     exportButton.setAttribute('aria-label',LANG==='ar'?'تصدير CSV':'Export CSV');
      thread.append(h('details',{className:'research-rating-menu'},h('summary',{'aria-label':LANG==='ar'?'أدوات التقييم':'Rating tools',textContent:'…'}),h('div',{className:'research-rating-menu-items'},listButton,exportButton,ratingList)));
    }
 
