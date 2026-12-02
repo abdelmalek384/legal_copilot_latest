@@ -47,3 +47,9 @@ These are carried forward from the previous AI-2 execution report, not test-pass
 ## Readiness
 
 Pilot remains **NOT READY**. This change improves the operator evidence contract only. It does not authorize offboarding or purge and does not satisfy tenant-isolation, bilingual/browser, local regression, live storage, deployment, backup/restore, or independent-review acceptance.
+
+## Follow-up source-review correction — read-only report invariants
+
+A focused review found that the completed-report normalizer trusted the producer's production_purge_authorized and mutations_performed fields, and could label a contradictory report clear. The helper now unconditionally forces purge authorization false and mutation count zero, accepts a clear result only for exact boolean True with an empty findings list, and adds a blocking finding when a report says blocked but supplies no findings. Two regressions cover contradictory producer fields and the empty-blocked case.
+
+This is a contract-hardening correction to the same read-only preflight change; it does not change offboarding policy or execute purge. The repository test module remains unexecuted. A separate standard-library harness against the copied helper logic is recorded in this run's report.
