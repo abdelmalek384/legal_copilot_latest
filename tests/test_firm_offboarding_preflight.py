@@ -555,5 +555,38 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
         self.assertTrue(blocked["findings_complete"])
         self.assertTrue(blocked["manual_review_required"])
 
+    def test_completed_offboarding_report_enforces_read_only_invariants(self):
+        contradictory = complete_offboarding_report({
+            "firm_id": 17,
+            "findings": [{"code": "active_legal_holds_remain"}],
+            "purge_preflight_clear": True,
+            "production_purge_authorized": True,
+            "mutations_performed": 99,
+        })
+        self.assertEqual(contradictory["status"], "blocked")
+        self.assertFalse(contradictory["purge_preflight_clear"])
+        self.assertFalse(contradictory["production_purge_authorized"])
+        self.assertEqual(contradictory["mutations_performed"], 0)
+        self.assertEqual(
+            contradictory["findings"],
+            [{"code": "active_legal_holds_remain"}],
+        )
+
+        empty_blocked = complete_offboarding_report({
+            "firm_id": 17,
+            "findings": [],
+            "purge_preflight_clear": False,
+            "production_purge_authorized": True,
+            "mutations_performed": 1,
+        })
+        self.assertEqual(empty_blocked["status"], "blocked")
+        self.assertFalse(empty_blocked["purge_preflight_clear"])
+        self.assertFalse(empty_blocked["production_purge_authorized"])
+        self.assertEqual(empty_blocked["mutations_performed"], 0)
+        self.assertEqual(
+            empty_blocked["findings"],
+            [{"code": "offboarding_preflight_blocked_without_finding"}],
+        )
+
 if __name__ == "__main__":
     unittest.main()
