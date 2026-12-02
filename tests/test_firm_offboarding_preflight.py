@@ -603,6 +603,7 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
                 },
                 {"code": "active_memberships_remain", "firm_id": 17, "count": 2},
                 {"code": "object_reconciliation_failed", "detail": "RuntimeError"},
+                {"code": "s3_bucket_versioning_status_unavailable", "versioning_status": {"Status": "Enabled"}},
                 {"code": "bad code<script>", "detail": "untrusted"},
             ],
             "purge_preflight_clear": False,
@@ -623,7 +624,8 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
             report["findings"][3],
             {"code": "object_reconciliation_failed", "error_type": "RuntimeError"},
         )
-        self.assertEqual(report["findings"][4], {"code": "offboarding_finding_invalid"})
+        self.assertEqual(report["findings"][4], {"code": "s3_bucket_versioning_status_unavailable"})
+        self.assertEqual(report["findings"][5], {"code": "offboarding_finding_invalid"})
 
     def test_completed_offboarding_report_caps_large_findings_lists(self):
         report = complete_offboarding_report({
