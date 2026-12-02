@@ -180,6 +180,12 @@ class FirmTestSourceMatchedModeTests(unittest.TestCase):
                 source_matched_feature_enabled=True,
             )
         self.assertEqual(classify()["trust_tier"], "source_matched")
+        source["provenance"] = {
+            "source_id": "SYNTHETIC-SOURCE-1", "version_id": 102,
+        }
+        self.assertEqual(classify()["trust_tier"], "unreviewed")
+        source["provenance"]["version_id"] = 101
+        self.assertEqual(classify()["trust_tier"], "source_matched")
         source.pop("document_version_id")
         self.assertEqual(classify()["trust_tier"], "unreviewed")
         source["document_version_id"] = 101
