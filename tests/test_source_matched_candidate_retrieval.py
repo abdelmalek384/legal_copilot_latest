@@ -156,6 +156,10 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         self.assertEqual([hit["document_version_id"] for hit in hits], [101])
 
     def test_matter_linked_chunk_is_excluded_even_when_its_version_has_candidate_evidence(self):
+        # The dedicated legal_corpus profile omits case_id because matter chunks
+        # live in a different database. Exercise the legacy combined-schema guard
+        # explicitly by adding the optional linkage column to this synthetic fixture.
+        self.db.execute("ALTER TABLE chunks ADD COLUMN case_id INTEGER")
         self.db.execute(
             "UPDATE chunks SET case_id=7 WHERE ref='SYNTHETIC-ARTICLE-1'"
         )
