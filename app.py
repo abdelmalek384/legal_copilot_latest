@@ -2332,7 +2332,19 @@ def ask(c, q, case_id=None, firm_id=1, as_of=None, conversation_context=None, sc
     source_matched_records = [
         {
             "source_id": hit.get("source_id"),
+            "document_version_id": hit.get("document_version_id"),
+            "version_id": (
+                hit.get("provenance", {}).get("version_id")
+                if isinstance(hit.get("provenance"), dict) else None
+            ),
             "source_status": hit.get("source_status"),
+            "provenance": (
+                {
+                    "source_id": hit["provenance"].get("source_id"),
+                    "version_id": hit["provenance"].get("version_id"),
+                }
+                if isinstance(hit.get("provenance"), dict) else None
+            ),
             "source_match_evidence": (
                 hit.get("source_match_evidence")
                 if isinstance(hit.get("source_match_evidence"), dict)
