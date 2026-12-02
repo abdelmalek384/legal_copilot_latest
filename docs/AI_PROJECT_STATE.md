@@ -2,7 +2,7 @@
 
 **Repository:** [legal_copilot_latest](https://github.com/abdelmalek384/legal_copilot_latest)  
 **Checkpoint:** 2026-12-02. Current `main`: `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`.  
-**Working branch:** `issue-1903-exact-version-retrieval-20261202` at `3ccef136a2fb6be15dbaac18169b74e86b04f4b9`.  
+**Working branch:** `issue-1903-exact-version-retrieval-20261202` at `74747b08cd5f7d6b4126b7e95db67df5d1361853`.  
 **PR:** [#2068](https://github.com/abdelmalek384/legal_copilot_latest/pull/2068), draft and unmerged.  
 **Release status:** Pilot NOT READY.
 
@@ -20,20 +20,24 @@
 
 - Prior code-equivalent PR #2051 run: GitHub Actions run `46608482985`, focused job `142507272664`, source head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`, Python 3.12.16. Four focused modules passed: 48 document-intelligence, 35 research-inspector, 13 answer-tier, and 15 candidate-retrieval tests (111 total). This is prior-branch evidence, not verification of new PR #2068 changes.
 - On that same prior run, the full Tests job failed at the frontend UX/accessibility contract: 228 tests, 31 failures, 12 errors. Browser acceptance run `46608482966` failed: 21 tests, 2 failures, 6 errors, including missing research controls/Arabic UI text and lost focus while filtering. CodeQL run `46608482965` and dependency audit run `46608482975` passed on that prior code-equivalent head.
-- New PR #2068 head `3ccef136a2fb6be15dbaac18169b74e86b04f4b9` has not yet been tested. Exact-head CI is pending; do not count prior branch results as current-head acceptance.
+- Exact-head focused CI on PR #2068 head `74747b08cd5f7d6b4126b7e95db67df5d1361853` passed in GitHub Actions run `46845323646`, job `143336016929`, Python 3.12.16: document intelligence 48, research inspector 35, answer-tier 13, candidate retrieval 17; **113/113 passed**, exit 0.
+- CI exposed and the branch fixed two integration defects before that pass. At head `44231818af5306dcd1950e2a0cf21c2a95a77c66`, 3/13 answer-tier tests failed because `ask()` dropped the exact hit version and registry identity before trust-tier classification; `app.py` now carries `document_version_id`, provenance version and source identity into the preflight record. At intermediate head `b1481e7d73ca8e2ea8192625b9280080347c1ec0`, candidate retrieval failed because the isolated `legal_corpus` profile has no `chunks.case_id` column; the query now inspects `PRAGMA table_info(chunks)` and applies the NULL matter filter only to combined schemas. The synthetic matter-exclusion test adds that optional column explicitly.
+- On exact code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`, the full Tests job `143336017590` failed at the frontend UX/accessibility contract (229 tests, 31 failures, 12 errors); Non-database safety job `143336011745` failed at the frontend Arabic/English UX contract. Browser acceptance job `143336085059` failed (21 tests, 2 failures, 6 errors). CodeQL run `46845323624` and dependency audit run `46845323781` passed.
+- PR #2050 was reviewed at merged source head `af9a9c3c50caf9435ead45305f43b81c40dc931f`: focused source-trust job `141287346344` passed 96 tests (48+35+13); CodeQL and dependency audit passed. Full Tests and Non-database jobs each failed at the frontend UX contract (226 tests, 29 failures, 12 errors); browser acceptance failed (21 tests, 2 failures, 6 errors). PR #2050 merge commit remains `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`.
+- Local checkout attempt `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` failed with exit 128: `Could not resolve host: github.com`. No local repository tests were executed.
 - Local checkout attempt:
   `git clone --filter=blob:none --no-checkout https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest`
   failed with exit 128: `Could not resolve host: github.com`. No local repository tests were executed.
 
 ## Next actions
 
-1. Obtain exact-head PR #2068 focused CI and review every failure before changing the code.
-2. Execute the owner-operated fictional-data Mac test requested in the PR thread; do not substitute a synthetic SQL-only check for repository tests.
-3. Complete API/UI and tenant-isolation acceptance, then independent security/legal review.
-4. Keep PR #2068 draft/unmerged until exact-head tests, local pilot evidence, and review are complete.
+1. Resolve the remaining frontend UX/browser acceptance failures tracked separately in PR #2069; do not change source-trust policy to satisfy stale selectors.
+2. Complete independent code review of PR #2068 and the owner-operated fictional-data Mac test requested in its thread; local clone/runtime is still DNS-blocked here.
+3. Complete API/UI and tenant/corpus isolation acceptance, then independent security/legal review.
+4. Keep PR #2068 draft/unmerged until full acceptance and review are complete.
 
 ## Progress
 
-- #1903 remains **82% draft implementation**; no task-level increase is awarded until the new code is tested and reviewed.
-- Whole-project readiness remains at the latest repository-recorded **76.8%** estimate; it has not been independently recalculated this checkpoint.
+- #1903 is **86% draft implementation** (+4 percentage points): exact-head focused CI now passes 113 tests, but full UX/browser acceptance, local fictional-data pilot, and independent review remain outstanding.
+- Whole-project readiness remains at the latest repository-recorded **76.8%** estimate (0.0 pp change); it has not been independently recalculated this checkpoint.
 - Lawyer verification remains **0%**. Pilot remains **NOT READY**.

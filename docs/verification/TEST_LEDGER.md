@@ -27,3 +27,29 @@ Record exact commit SHA, supported runtime, command, exit status, test output/co
 ## Evidence requirements
 
 Record exact commit SHA, supported runtime, command, exit status, test output/count, and whether local or CI. Separate source inspection, synthetic harnesses, CI, staging, and live acceptance. Never claim unexecuted tests passed.
+
+
+## 2026-12-02 — PR #2050 historical CI review
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-02 review of 2026-11-29 run | PR #2050 source head `af9a9c3c50caf9435ead45305f43b81c40dc931f`; run `46244140013`, focused job `141287346344` | Four workflow commands: document intelligence, research inspector, source-matched answer tier (Python 3.12.16) | 48 + 35 + 13 = **96 passed**, exit 0. | Exact-head focused CI |
+| Same PR #2050 head | Run `46244140013`, full test job `141287346231`; run `46244139990`, non-database job `141287345936` | Full and non-database workflows | Each failed at frontend UX contract: 226 tests, 29 failures, 12 errors. | CI failure |
+| Same PR #2050 head | Browser run `46244140091`, job `141287346253` | Browser acceptance | 21 tests, 2 failures, 6 errors. | Browser CI failure |
+| Same PR #2050 head | CodeQL run `46244140007`; dependency audit `46244139995` | GitHub Actions security workflows | Both passed. | Security CI |
+| Merge | PR #2050 merge commit `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96` | GitHub PR read-back | Merged; no further merge action taken. | Integration evidence |
+
+## 2026-12-02 — PR #2068 exact-head integration and CI remediation
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-02 | PR #2068 head `44231818af5306dcd1950e2a0cf21c2a95a77c66`; run `46842666100`, focused job `143326935634` | Python 3.12.16 focused workflow | Document intelligence 48 and research inspector 35 passed; answer-tier 3/13 failed because `ask()` omitted exact hit/provenance version identity; retrieval step skipped. | Exact-head CI failure |
+| 2026-12-02 | PR #2068 head `b1481e7d73ca8e2ea8192625b9280080347c1ec0`; run `46845024397`, focused job `143334998396` | Python 3.12.16 candidate retrieval module | Answer-tier 13 passed; retrieval 17 tests failed (5 failures, 1 error). Root cause: query assumed `chunks.case_id` existed in isolated legal_corpus profile. | Exact-head CI failure |
+| 2026-12-02 | PR #2068 head `74747b08cd5f7d6b4126b7e95db67df5d1361853`; run `46845323646`, focused job `143336016929` | `PYTHONPATH=. python tests/test_document_intelligence.py`; `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | Python 3.12.16: 48 + 35 + 13 + 17 = **113 passed**, exit 0. | Exact-head focused CI pass |
+| Same PR #2068 head | Run `46845323646`, full test job `143336017590` | Full Tests workflow | Failed frontend UX/accessibility contract: 229 tests, 31 failures, 12 errors. | Exact-head CI failure |
+| Same PR #2068 head | Non-database run `46845323558`, job `143336011745` | Non-database safety regression | Failed frontend Arabic/English UX contract. | Exact-head CI failure |
+| Same PR #2068 head | Browser run `46845323651`, job `143336085059` | Browser acceptance | 21 tests, 2 failures, 6 errors; stale navigation/research-control selectors, subtitle/layout assertions and focus-retention contract remain. | Exact-head browser failure |
+| Same PR #2068 head | CodeQL run `46845323624`; dependency audit run `46845323781` | GitHub Actions security workflows | Both passed. | Security CI |
+| 2026-12-02 | Local checkout | `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` | Exit 128: DNS could not resolve `github.com`; no local repository tests executed. | Environment blocker |
+
+The 113-test focused CI pass verifies only the source-trust/candidate-retrieval focused job. It does not satisfy full application UX, browser, owner-operated Mac pilot, production, external rights, lawyer-review, or release acceptance.

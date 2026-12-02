@@ -2597,3 +2597,14 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Local checkout attempt failed with exit 128 because DNS could not resolve `github.com`; no local repository tests were run.
 - PR #2051 was closed unmerged and its branch was 55 ahead / 129 behind current main; it was not reused. PR #2050 remains merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`.
 - Progress: #1903 remains **82% draft implementation** (0.0 pp change); exact-head tests/review remain pending. Whole-project estimate remains the latest repository-recorded **76.8%** (not independently recalculated). Lawyer verification remains **0%**. Pilot remains **NOT READY**.
+
+
+## #1903 exact-version retrieval — CI remediation checkpoint (2026-12-02)
+
+- Current main at checkpoint: `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Active draft PR #2068 branch `issue-1903-exact-version-retrieval-20261202`, code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`.
+- Exact-head focused CI passed 113/113 tests on Python 3.12.16 (run `46845323646`, job `143336016929`): 48 document-intelligence, 35 research-inspector, 13 answer-tier, 17 candidate-retrieval. This includes public search dispatch in shared/separate runtime fixtures and optional combined-schema matter exclusion.
+- CI first found two defects and they were corrected: answer preflight now carries exact hit/provenance version identity into the trust classifier; candidate query now introspects the schema and only adds `chunks.case_id IS NULL` when that column exists. The isolated legal_corpus profile keeps corpus chunks separate from matter chunks without a nonexistent column.
+- Security workflows: CodeQL and dependency audit passed on the same code head. Full Tests still fails at frontend UX/accessibility (229 tests, 31 failures, 12 errors); Non-database safety fails at frontend Arabic/English UX contract; Browser acceptance fails (21 tests, 2 failures, 6 errors).
+- PR #2050 was reviewed: merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; exact-head focused source-trust CI passed 96 tests, CodeQL/dependency audit passed, but full UX/browser suites remained failing.
+- Local clone attempt still fails DNS (exit 128); no local repository tests. Owner-operated fictional-data Mac pilot and independent review remain outstanding.
+- #1903 implementation estimate: **86%** (+4 percentage points). Overall project estimate remains **76.8%** (+0.0 pp). Lawyer verification **0%**; pilot **NOT READY**. No Law 14/2025 activation or verified-corpus/production gate relaxation.

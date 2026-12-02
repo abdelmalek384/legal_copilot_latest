@@ -4,7 +4,7 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 
 | Priority | Task | Status | Next acceptance |
 |---|---|---|---|
-| P0 | #1903 source-matched corpus retrieval | 82% draft implementation on [PR #2068](https://github.com/abdelmalek384/legal_copilot_latest/pull/2068); exact-head CI pending | Python 3.12 focused tests on current head; exact packet/hit/provenance binding; matter-row exclusion; test-firm and separate-runtime isolation; local fictional-data Mac run |
+| P0 | #1903 source-matched corpus retrieval | 86% draft implementation on [PR #2068](https://github.com/abdelmalek384/legal_copilot_latest/pull/2068); exact-head focused CI 113/113 pass; full UX/browser acceptance still fails | Python 3.12 focused tests on current head; exact packet/hit/provenance binding; matter-row exclusion; test-firm and separate-runtime isolation; local fictional-data Mac run |
 | P0 | #1902 source-status classifier prerequisite | Merged at `aa4081bb36c2455858950274ff718627231c87b4` | Preserve classifier contract; no additional scope relaxation |
 | P0 | Tenant/storage security acceptance | Outstanding | Supported runtime, cross-firm regression execution, recovery and restore evidence |
 | P0 | Legal rights, authenticity, status and lawyer review | Outstanding; lawyer verification 0% | Explicit source-specific reuse rights and independent lawyer review; no inferred permissions |
@@ -15,9 +15,16 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 ## #1903 branch continuity
 
 - PR #2051 is closed unmerged; its branch was 55 commits ahead and 129 behind current main. It is not the active integration branch.
-- PR #2068 is based on current main and is 13 commits ahead, 0 behind at this checkpoint.
-- Current `citation_provenance()` already loads the exact source/version evidence packet. The remaining gap addressed by #2068 is candidate retrieval plus strict packet-to-hit identity validation.
+- PR #2068 is based on current main and is PR #2068 current head `74747b08cd5f7d6b4126b7e95db67df5d1361853`; exact-head focused CI passed 113 tests. Full frontend UX and browser acceptance remain blockers.
+- Current `citation_provenance()` already loads the exact source/version evidence packet. PR #2068 adds candidate retrieval plus strict packet-to-hit identity validation; two CI-discovered defects were fixed and the focused suite now passes.
 - Candidate chunks remain unverified and not in force; no production or `verified_corpus` relaxation; Law 14/2025 remains inactive.
+
+## Latest verification (2026-12-02)
+
+- PR #2068 head `74747b08cd5f7d6b4126b7e95db67df5d1361853`: focused Python 3.12.16 CI 113/113 pass; CodeQL and dependency audit pass. Full UX contract (229 tests, 31 failures, 12 errors), non-database UX contract and browser acceptance (21 tests, 2 failures, 6 errors) still fail.
+- PR #2050 merged; its exact-head focused source-trust tests passed 96/96, but full UX/browser CI remained failing.
+- Local checkout remains blocked by DNS; no local repository tests executed. Owner-operated fictional-data Mac test remains outstanding.
+- #1903: 86% implementation (+4 pp). Overall project estimate remains 76.8% (0.0 pp). Lawyer verification 0%; pilot NOT READY.
 
 ## Operating rules
 
