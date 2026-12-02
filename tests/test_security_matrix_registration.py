@@ -19,7 +19,8 @@ REQUIRED_SECURITY_MODULES = {
     "test_tenant_fleet_migration.py", "test_tenant_ownership_preflight.py",
     "test_tenant_write_failure_diagnostics.py", "test_s3_storage_preflight.py",
     "test_s3_recovery_archive_preflight.py", "test_document_classifications.py",
-    "test_document_intelligence.py", "test_document_review_workflow.py",
+    "test_document_intelligence.py", "test_source_matched_candidate_retrieval.py",
+    "test_document_review_workflow.py",
     "test_invoice_schema_migration.py", "test_security_audit_export.py",
 }
 
