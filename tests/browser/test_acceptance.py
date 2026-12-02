@@ -463,7 +463,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
             audit(f"Arabic dashboard {width}px")
 
         self.page.set_viewport_size({"width": 390, "height": 844})
-        self.page.get_by_role("button", name="القضايا", exact=True).click()
+        self.page.get_by_role("button", name="العملاء والقضايا", exact=True).click()
         new_case_opener = self.page.get_by_role("button", name="+ قضية جديدة")
         new_case_opener.click()
         dialog = self.page.get_by_role("dialog", name="قضية جديدة")
@@ -536,7 +536,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.page.keyboard.press("Space")
         self.page.get_by_role("heading", name="المهام").wait_for(timeout=10000)
 
-        cases = self.page.get_by_role("button", name="القضايا", exact=True)
+        cases = self.page.get_by_role("button", name="العملاء والقضايا", exact=True)
         cases.focus()
         self.page.keyboard.press("Enter")
         self.page.get_by_role("heading", name="القضايا").wait_for(timeout=10000)
@@ -811,10 +811,11 @@ class BrowserAcceptanceTests(unittest.TestCase):
         )
         history_filter.fill("")
 
-        matter = self.page.get_by_label("ملف القضية")
+        matter = self.page.locator(".research-composer-controls label select")
         composer = self.page.locator(".research-composer textarea")
 
         self.page.locator(".research-scope-tab[data-scope='firm_documents']").click()
+        composer.fill("سؤال تجريبي عن إخطار صاحب العمل")
         self.page.locator(".research-composer button.primary").click()
         self.assertIn("اختر ملف قضية", self.page.locator("body").inner_text())
 
@@ -1096,7 +1097,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
             dialog.get_by_role("button", name="حفظ القضية").click()
             self.page.get_by_text(case_title, exact=True).wait_for(timeout=10000)
 
-            self.page.locator(".tabs a").filter(has_text="المواعيد القانونية").click()
+            self.page.locator(".matter-subnav button").filter(has_text="المواعيد القانونية").click()
             deadline_title = self.page.get_by_placeholder("نوع الموعد (استئناف، طعن، تقديم مستند...)")
             deadline_title.fill(f"موعد تجريبي {width}")
             deadline_date = self.page.locator('input[type="date"]').nth(1)  # first date belongs to the draft calculator
@@ -1200,7 +1201,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
     def test_invalid_utf8_matter_csv_is_rejected_before_network_submission(self) -> None:
         self.login(self.state["owner_a_email"])
-        self.page.get_by_role("button", name="القضايا", exact=True).click()
+        self.page.get_by_role("button", name="العملاء والقضايا", exact=True).click()
         submitted = []
         self.page.on(
             "request",
