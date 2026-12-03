@@ -66,6 +66,19 @@ class ReminderOutboxTests(unittest.TestCase):
             enqueue_plan(self.db, self.plan, firm_id=self.firm_id, recipient_user_id=8)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0], 0)
 
+    def test_outbox_rejects_event_ids_that_cannot_be_resolved_as_sqlite_rows(self):
+        for event_id in ("not-a-number", "0", "01", "-1", "9223372036854775808"):
+            with self.subTest(event_id=event_id):
+                malformed = dict(self.plan)
+                malformed["reminders"] = [
+                    dict(self.plan["reminders"][0], event_id=event_id)
+                ]
+                with self.assertRaisesRegex(ReminderOutboxError, "invalid database event ID"):
+                    enqueue_plan(
+                        self.db, malformed, firm_id=self.firm_id, recipient_user_id=7
+                    )
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0], 0)
+
     def test_tampered_plan_row_scope_or_idempotency_key_is_rejected(self):
         wrong_scope = dict(self.plan)
         wrong_scope["reminders"] = [dict(self.plan["reminders"][0], scope_id="999")]
