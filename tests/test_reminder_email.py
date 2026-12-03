@@ -203,7 +203,7 @@ class ReminderEmailTests(unittest.TestCase):
         for url in (
             "https://:443", "https://legal.example.test:99999",
             "https://legal.example.test:bad", "https://legal example.test",
-            "https://legal.example.test\\r\\n.evil",
+            "https://legal.example.test\r\n.evil",
         ):
             with self.subTest(url=url), self.assertRaises(ReminderEmailError):
                 send_reminder_email(
