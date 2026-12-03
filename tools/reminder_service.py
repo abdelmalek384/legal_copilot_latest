@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from database_runtime import DatabaseRuntime, DatabaseRuntimeError
 from tenant_storage import TenantSQLiteConnectionRouter
@@ -158,7 +158,10 @@ def _reminder_preferences(tenant: sqlite3.Connection, user_id: int) -> dict[str,
     ).fetchone()
     if row is None:
         return dict(_DEFAULT_REMINDER_PREFERENCES)
-    return {key: int(row[key]) for key in _DEFAULT_REMINDER_PREFERENCES}
+    preferences = {key: row[key] for key in _DEFAULT_REMINDER_PREFERENCES}
+    if any(type(value) is not int or value not in (0, 1) for value in preferences.values()):
+        raise ReminderOutboxError("reminder preferences contain invalid values")
+    return preferences
 
 
 def _preference_allows_event(event: Mapping[str, object], preferences: Mapping[str, int],
@@ -338,6 +341,22 @@ def run_scheduler(
 ) -> dict:
     if type(max_send) is not int or not 1 <= max_send <= 1000:
         raise ReminderOutboxError("max_send must be between 1 and 1000")
+    if type(lead_days) is int:
+        valid_lead_days = 1 <= lead_days <= 30
+    else:
+        valid_lead_days = (
+            isinstance(lead_days, tuple)
+            and bool(lead_days)
+            and all(type(value) is int and 1 <= value <= 30 for value in lead_days)
+        )
+    if not valid_lead_days:
+        raise ReminderScheduleError("lead_days must be an integer or a non-empty tuple of integers from 1 through 30")
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ReminderScheduleError("now must be a timezone-aware datetime")
+    try:
+        ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, TypeError, ValueError) as exc:
+        raise ReminderScheduleError("timezone_name must be a valid IANA timezone") from exc
     if send:
         if smtp_config is None:
             raise ReminderEmailError("SMTP configuration is required when delivery is enabled")

@@ -11,7 +11,7 @@ from unittest.mock import patch
 from database_runtime import DatabaseRuntime
 from tools.reminder_email import SMTPConfig
 from tools.reminder_outbox import ReminderOutboxError, claim_next, enqueue_plan, finish_attempt, retry_failed
-from tools.reminder_schedule import build_reminder_plan
+from tools.reminder_schedule import ReminderScheduleError, build_reminder_plan
 from tools.reminder_service import (
     _ReadOnlyReminderRuntime, _date_only, main, outbox_status, run_scheduler,
 )
@@ -99,6 +99,34 @@ class ReminderServiceTests(unittest.TestCase):
         )
         self.assertEqual(report["reminders_planned"], 0)
 
+    def test_scheduler_rejects_naive_clock_and_unknown_timezone_before_work(self):
+        with self.assertRaisesRegex(ReminderScheduleError, "timezone-aware"):
+            run_scheduler(
+                self.runtime, now=datetime(2026, 10, 26, 8, 0),
+                timezone_name="Africa/Cairo", send=False,
+            )
+        with self.assertRaisesRegex(ReminderScheduleError, "valid IANA timezone"):
+            run_scheduler(
+                self.runtime, now=self.now, timezone_name="Not/A_Timezone", send=False,
+            )
+        self.assertEqual(
+            self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
+            0,
+        )
+
+    def test_scheduler_rejects_invalid_lead_windows_before_work(self):
+        for lead_days in (True, 0, 31, "7", (), (1, True), (0, 3)):
+            with self.subTest(lead_days=lead_days):
+                with self.assertRaisesRegex(ReminderScheduleError, "lead_days must be"):
+                    run_scheduler(
+                        self.runtime, now=self.now, timezone_name="Africa/Cairo",
+                        lead_days=lead_days, send=False,
+                    )
+        self.assertEqual(
+            self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
+            0,
+        )
+
     def test_scheduler_rejects_invalid_send_limits_before_database_or_smtp_work(self):
         for limit in (0, -1, 1001, True, 1.5):
             with self.subTest(max_send=limit):
@@ -114,6 +142,25 @@ class ReminderServiceTests(unittest.TestCase):
                     self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
                     0,
                 )
+
+    def test_send_fails_closed_when_stored_reminder_preferences_are_invalid(self):
+        self.tenant.execute("PRAGMA ignore_check_constraints=ON")
+        self.tenant.execute(
+            "INSERT INTO reminder_preferences(user_id,email_enabled) VALUES(?,2)",
+            (self.user_id,),
+        )
+        self.tenant.commit()
+        with patch("tools.reminder_service.send_reminder_email") as sender:
+            with self.assertRaisesRegex(ReminderOutboxError, "preferences contain invalid values"):
+                run_scheduler(
+                    self.runtime, now=self.now, timezone_name="Africa/Cairo", send=True,
+                    smtp_config=self.smtp, app_url="https://app.example.test", max_send=10,
+                )
+        sender.assert_not_called()
+        self.assertEqual(
+            self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
+            0,
+        )
 
     def test_send_fails_closed_when_reminder_preferences_schema_is_missing(self):
         self.tenant.execute("DROP TABLE reminder_preferences")
