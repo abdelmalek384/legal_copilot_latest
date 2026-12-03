@@ -129,14 +129,50 @@ def complete_offboarding_report(report: dict) -> dict:
         findings = [{"code": "offboarding_preflight_report_invalid"}]
 
     truncated = findings_valid and total_findings > _MAX_OFFBOARDING_FINDINGS
+    required_counts = (
+        "active_memberships", "active_invitations", "original_object_count",
+        "purged_tombstone_count", "active_legal_hold_count",
+        "pending_deletion_request_count", "inflight_purge_count",
+    )
+    counts_are_complete = all(
+        isinstance(payload.get(key), int)
+        and not isinstance(payload.get(key), bool)
+        and payload[key] >= 0
+        for key in required_counts
+    )
+    identity_and_status_are_complete = (
+        isinstance(payload.get("firm_id"), int)
+        and not isinstance(payload.get("firm_id"), bool)
+        and payload["firm_id"] > 0
+        and payload.get("firm_status") == "disabled"
+        and payload.get("catalog_status") == "disabled"
+        and payload.get("storage_backend") in {"local", "s3"}
+    )
+    versioning_status = payload.get("s3_bucket_versioning_status")
+    versioning_is_safe = versioning_status in {None, "Disabled"}
+    read_only_invariants_hold = (
+        payload.get("production_purge_authorized") is False
+        and payload.get("mutations_performed") == 0
+        and type(payload.get("mutations_performed")) is int
+    )
+    report_schema_complete = (
+        counts_are_complete and identity_and_status_are_complete
+        and versioning_is_safe and read_only_invariants_hold
+    )
     is_clear = (
         findings_valid
         and payload.get("purge_preflight_clear") is True
         and total_findings == 0
+        and report_schema_complete
     )
     if not is_clear and not findings:
         findings_synthesized = True
-        findings = [{"code": "offboarding_preflight_blocked_without_finding"}]
+        code = (
+            "offboarding_preflight_report_incomplete"
+            if payload.get("purge_preflight_clear") is True
+            else "offboarding_preflight_blocked_without_finding"
+        )
+        findings = [{"code": code}]
         total_findings = 1
 
     payload.update(
