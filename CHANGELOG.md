@@ -18,6 +18,7 @@
 
 - PR #1431: Extract public PWA asset endpoints into a platform router.
 
+
 - PR #1421: Add a concise production deployment guide and link it from README.
 
 - PR #1419: Reject invalid client names with clear 422 validation across case, profile, and CSV writes.
