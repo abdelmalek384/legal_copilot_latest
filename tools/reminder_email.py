@@ -168,6 +168,16 @@ def _is_transient(exc: Exception) -> bool:
         return False
     if isinstance(exc, smtplib.SMTPResponseException):
         return 400 <= int(getattr(exc, "smtp_code", 0)) < 500
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        refused = getattr(exc, "recipients", None)
+        if not isinstance(refused, dict) or not refused:
+            return False
+        codes = [
+            response[0]
+            for response in refused.values()
+            if isinstance(response, tuple) and response and type(response[0]) is int
+        ]
+        return len(codes) == len(refused) and all(400 <= code < 500 for code in codes)
     return isinstance(exc, (TimeoutError, OSError, smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError))
 
 
@@ -210,7 +220,7 @@ def send_reminder_email(reminder: Mapping[str, object], recipient: str, app_url:
                 continue
             if isinstance(exc, smtplib.SMTPAuthenticationError):
                 code = "smtp_authentication_failed"
-            elif isinstance(exc, smtplib.SMTPResponseException):
+            elif isinstance(exc, (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused)):
                 code = "smtp_transient_failure" if transient else "smtp_permanent_failure"
             elif isinstance(exc, (TimeoutError, smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, OSError)):
                 code = "smtp_connection_failure"
