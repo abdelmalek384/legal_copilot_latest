@@ -22,6 +22,7 @@ _EVENT_TYPES = {"task", "deadline", "session"}
 _WINDOWS = {"due_soon", "due_today", "overdue"}
 _KEY_RE = re.compile(r"^[0-9a-f]{64}$")
 _ERROR_RE = re.compile(r"^[a-z0-9_]{1,80}$")
+_EVENT_ID_RE = re.compile(r"^[1-9][0-9]{0,18}$")
 
 
 def _utc_now(value: datetime | None = None) -> datetime:
@@ -82,8 +83,12 @@ def enqueue_plan(
             raise ReminderOutboxError(f"reminder {index} has an invalid idempotency key")
         if not isinstance(kind, str) or kind not in _EVENT_TYPES:
             raise ReminderOutboxError(f"reminder {index} has an unsupported event type")
-        if isinstance(event_id, bool) or not isinstance(event_id, str) or not event_id.strip():
-            raise ReminderOutboxError(f"reminder {index} has an invalid event ID")
+        if (
+            not isinstance(event_id, str)
+            or not _EVENT_ID_RE.fullmatch(event_id)
+            or int(event_id) > 9223372036854775807
+        ):
+            raise ReminderOutboxError(f"reminder {index} has an invalid database event ID")
         if not isinstance(due_date, str):
             raise ReminderOutboxError(f"reminder {index} has an invalid due date")
         try:
