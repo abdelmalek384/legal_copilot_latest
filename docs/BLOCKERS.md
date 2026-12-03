@@ -687,3 +687,10 @@ The owner has explicitly requested a non-production firm-test implementation. Th
 - Extracted the source-matched test policy-approval switch into a small fail-closed helper that accepts only mapping-like configuration and the trimmed string value `1`. Integers, booleans, nulls, malformed values, and non-mapping inputs are denied.
 - Updated the application gate to call this helper and added synthetic malformed-setting regressions. Tests are authored, not executed; GitHub Actions are not run.
 - This is defensive configuration parsing only; no source evidence, legal content, permissions, or production eligibility changed.
+
+
+## AI-2 S3 reconciliation CLI failure-report contract — 2026-12-01
+
+- The read-only S3 original-file reconciliation CLI now emits structured JSON for handled backend/configuration and AWS SDK/runtime/catalog/reconciliation failures when `--json` is requested. The report marks findings incomplete, requires manual review, leaves checked counts unknown, and explicitly reports `mutations_performed: 0`. Detailed diagnostics remain on stderr.
+- Successful reports mark completeness and manual-review status explicitly. Five focused CLI regression contracts were added to the existing S3 storage test module.
+- Source/test authoring and documentation read-back completed. A copied-source isolated harness with stubbed AWS SDK/repository imports exercised five scenarios; 5/5 passed. Exact repository tests and full regression remain unexecuted. No GitHub Actions, live AWS, browser, production, or backup/restore operation was performed. Pilot remains NOT READY.

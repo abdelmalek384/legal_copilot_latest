@@ -14,7 +14,7 @@ from database_runtime import DatabaseRuntime
 from original_file_reconciliation import TenantDatabase
 from original_file_s3_reconciliation import reconcile_s3_original_file_storage
 from s3_original_file_storage import S3PrivateObjectStore
-from tenant_catalog import TenantCatalogError, resolve_tenant_database
+from tenant_catalog import resolve_tenant_database
 
 
 def _read_only(path: Path) -> sqlite3.Connection:
@@ -26,20 +26,52 @@ def _read_only(path: Path) -> sqlite3.Connection:
     return connection
 
 
+
+
+def _failure_payload(code: str, exc: Exception) -> dict:
+    return {
+        "status": "error",
+        "report_complete": False,
+        "findings_complete": False,
+        "manual_review_required": True,
+        "clean": None,
+        "checked_databases": None,
+        "checked_metadata_rows": None,
+        "checked_objects": None,
+        "findings": [],
+        "mutations_performed": 0,
+        "error": {
+            "code": code,
+            "type": type(exc).__name__,
+            "message": "S3 reconciliation could not safely complete; findings are incomplete.",
+        },
+    }
+
+
+def _emit_failure(args, exc: Exception, code: str) -> int:
+    print(f"S3 reconciliation could not safely complete: {exc}", file=sys.stderr)
+    if args.json:
+        print(json.dumps(_failure_payload(code, exc), sort_keys=True))
+    return 2
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Read-only compare of S3 original objects and tenant metadata."
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     args = parser.parse_args()
-    if os.environ.get("COPILOT_OBJECT_STORAGE_BACKEND", "").strip().lower() != "s3":
-        parser.error("set COPILOT_OBJECT_STORAGE_BACKEND=s3")
-    bucket = os.environ.get("COPILOT_S3_BUCKET", "").strip()
-    region = os.environ.get("COPILOT_S3_REGION", "").strip()
-    kms_key_id = os.environ.get("COPILOT_S3_KMS_KEY_ID", "").strip()
-    endpoint = os.environ.get("COPILOT_S3_ENDPOINT_URL", "").strip() or None
-    if not bucket or not region or not kms_key_id:
-        parser.error("COPILOT_S3_BUCKET, COPILOT_S3_REGION, and COPILOT_S3_KMS_KEY_ID are required")
+    try:
+        if os.environ.get("COPILOT_OBJECT_STORAGE_BACKEND", "").strip().lower() != "s3":
+            raise ValueError("set COPILOT_OBJECT_STORAGE_BACKEND=s3")
+        bucket = os.environ.get("COPILOT_S3_BUCKET", "").strip()
+        region = os.environ.get("COPILOT_S3_REGION", "").strip()
+        kms_key_id = os.environ.get("COPILOT_S3_KMS_KEY_ID", "").strip()
+        endpoint = os.environ.get("COPILOT_S3_ENDPOINT_URL", "").strip() or None
+        if not bucket or not region or not kms_key_id:
+            raise ValueError("COPILOT_S3_BUCKET, COPILOT_S3_REGION, and COPILOT_S3_KMS_KEY_ID are required")
+    except Exception as exc:
+        return _emit_failure(args, exc, "reconciliation_preflight_failed")
 
     try:
         import boto3
@@ -74,14 +106,14 @@ def main() -> int:
         finally:
             control.close()
         report = reconcile_s3_original_file_storage(store, tenants)
-    except ImportError:
-        print("S3 reconciliation unavailable: AWS SDK is not installed", file=sys.stderr)
-        return 2
-    except (RuntimeError, ValueError, TypeError, OverflowError, sqlite3.Error, TenantCatalogError) as exc:
-        print(f"S3 reconciliation could not safely complete: {type(exc).__name__}", file=sys.stderr)
-        return 2
+    except Exception as exc:
+        return _emit_failure(args, exc, "reconciliation_incomplete")
 
     payload = {
+        "status": "complete",
+        "report_complete": True,
+        "findings_complete": True,
+        "manual_review_required": not report.clean,
         "clean": report.clean,
         "checked_databases": report.checked_databases,
         "checked_metadata_rows": report.checked_metadata_rows,
