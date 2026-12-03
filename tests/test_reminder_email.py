@@ -199,6 +199,18 @@ class ReminderEmailTests(unittest.TestCase):
         self.assertEqual(result["error_code"], "smtp_connection_failure")
         self.assertNotIn("provider secrets", str(result))
 
+    def test_invalid_url_authorities_and_control_characters_are_rejected(self):
+        for url in (
+            "https://:443", "https://legal.example.test:99999",
+            "https://legal.example.test:bad", "https://legal example.test",
+            "https://legal.example.test\r\n.evil",
+        ):
+            with self.subTest(url=url), self.assertRaises(ReminderEmailError):
+                send_reminder_email(
+                    self.reminder, "user@example.test", url, self.config,
+                    enabled=True, send_once=lambda *args: None,
+                )
+
     def test_invalid_recipient_header_injection_and_url_are_rejected(self):
         for recipient in ("", "not-an-email", "a@example.test\r\nBcc: x@example.test"):
             with self.subTest(recipient=recipient), self.assertRaises(ReminderEmailError):

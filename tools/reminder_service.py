@@ -344,9 +344,14 @@ def run_scheduler(
         if not isinstance(app_url, str):
             raise ReminderEmailError("COPILOT_PUBLIC_ORIGIN must be a clean HTTPS URL")
         try:
+            if any(ord(character) < 32 or ord(character) == 127 for character in app_url):
+                raise ValueError("control character in public origin")
             parsed_url = urlsplit(app_url)
+            hostname = parsed_url.hostname
+            parsed_url.port  # Force validation of malformed/out-of-range explicit ports.
             valid_url = (
-                parsed_url.scheme == "https" and bool(parsed_url.netloc)
+                parsed_url.scheme == "https" and bool(parsed_url.netloc) and bool(hostname)
+                and not any(character.isspace() for character in parsed_url.netloc)
                 and not parsed_url.username and not parsed_url.password
                 and parsed_url.path in {"", "/"} and not parsed_url.query and not parsed_url.fragment
             )
