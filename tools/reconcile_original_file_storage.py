@@ -24,6 +24,35 @@ def _read_only(path: Path) -> sqlite3.Connection:
     return connection
 
 
+
+
+def _failure_payload(code: str, exc: Exception) -> dict:
+    return {
+        "status": "error",
+        "report_complete": False,
+        "findings_complete": False,
+        "manual_review_required": True,
+        "clean": None,
+        "checked_databases": None,
+        "checked_metadata_rows": None,
+        "checked_objects": None,
+        "findings": [],
+        "mutations_performed": 0,
+        "error": {
+            "code": code,
+            "type": type(exc).__name__,
+            "message": "Reconciliation could not safely complete; findings are incomplete.",
+        },
+    }
+
+
+def _emit_failure(args, exc: Exception, code: str) -> int:
+    print(f"reconciliation could not safely complete: {exc}", file=sys.stderr)
+    if args.json:
+        print(json.dumps(_failure_payload(code, exc), sort_keys=True))
+    return 2
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Read-only check of tenant original-file metadata against local object bytes."
@@ -35,12 +64,15 @@ def main() -> int:
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     args = parser.parse_args()
-    if not args.object_root:
-        parser.error("set COPILOT_OBJECT_STORAGE_ROOT or pass --object-root")
-    if os.environ.get("COPILOT_ENV", "").strip().lower() in {"prod", "production"}:
-        parser.error("local filesystem reconciliation is disabled in production mode")
-    if os.environ.get("COPILOT_OBJECT_STORAGE_BACKEND", "local").strip().lower() != "local":
-        parser.error("this command supports only the local development storage backend")
+    try:
+        if not args.object_root:
+            raise ValueError("set COPILOT_OBJECT_STORAGE_ROOT or pass --object-root")
+        if os.environ.get("COPILOT_ENV", "").strip().lower() in {"prod", "production"}:
+            raise RuntimeError("local filesystem reconciliation is disabled in production mode")
+        if os.environ.get("COPILOT_OBJECT_STORAGE_BACKEND", "local").strip().lower() != "local":
+            raise RuntimeError("this command supports only the local development storage backend")
+    except Exception as exc:
+        return _emit_failure(args, exc, "reconciliation_preflight_failed")
 
     try:
         runtime = DatabaseRuntime.from_env()
@@ -86,11 +118,14 @@ def main() -> int:
             control.close()
 
         report = reconcile_original_file_storage(args.object_root, tenants)
-    except (RuntimeError, ValueError, sqlite3.Error, TenantCatalogError) as exc:
-        print(f"reconciliation could not safely complete: {exc}", file=sys.stderr)
-        return 2
+    except Exception as exc:
+        return _emit_failure(args, exc, "reconciliation_incomplete")
 
     payload = {
+        "status": "complete",
+        "report_complete": True,
+        "findings_complete": True,
+        "manual_review_required": not report.clean,
         "clean": report.clean,
         "checked_databases": report.checked_databases,
         "checked_metadata_rows": report.checked_metadata_rows,
