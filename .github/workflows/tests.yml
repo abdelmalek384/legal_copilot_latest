@@ -484,5 +484,71 @@ jobs:
         run: PYTHONPATH=. python tests/test_validation_error_handler.py
       - name: Test first-run wizard frontend contract
         run: PYTHONPATH=. python tests/test_first_run_wizard_frontend_contract.py
+      - name: Test amendment relationship validator
+        run: PYTHONPATH=. python tests/test_amendment_relationship_validator.py
+      - name: Test arabic legal matching hints
+        run: PYTHONPATH=. python tests/test_arabic_legal_matching_hints.py
+      - name: Test client wide document search
+        run: PYTHONPATH=. python tests/test_client_wide_document_search.py
+      - name: Test collection pipeline
+        run: PYTHONPATH=. python tests/test_collection_pipeline.py
+      - name: Test compare legal versions
+        run: PYTHONPATH=. python tests/test_compare_legal_versions.py
+      - name: Test deployment preflight
+        run: PYTHONPATH=. python tests/test_deployment_preflight.py
+      - name: Test document review history query
+        run: PYTHONPATH=. python tests/test_document_review_history_query.py
+      - name: Test first official batch manifest
+        run: PYTHONPATH=. python tests/test_first_official_batch_manifest.py
+      - name: Test frontend ux contract
+        run: PYTHONPATH=. python tests/test_frontend_ux_contract.py
+      - name: Test labour decision public text crosswalk
+        run: PYTHONPATH=. python tests/test_labour_decision_public_text_crosswalk.py
+      - name: Test labour law card manifest
+        run: PYTHONPATH=. python tests/test_labour_law_card_manifest.py
+      - name: Test labour law coverage gap supplement
+        run: PYTHONPATH=. python tests/test_labour_law_coverage_gap_supplement.py
+      - name: Test labour law instrument register
+        run: PYTHONPATH=. python tests/test_labour_law_instrument_register.py
+      - name: Test labour law source rights register
+        run: PYTHONPATH=. python tests/test_labour_law_source_rights_register.py
+      - name: Test labour law supplement cards
+        run: PYTHONPATH=. python tests/test_labour_law_supplement_cards.py
+      - name: Test legal article reference
+        run: PYTHONPATH=. python tests/test_legal_article_reference.py
+      - name: Test legal candidate catalog
+        run: PYTHONPATH=. python tests/test_legal_candidate_catalog.py
+      - name: Test legal source review queue
+        run: PYTHONPATH=. python tests/test_legal_source_review_queue.py
+      - name: Test legal versioned registry
+        run: PYTHONPATH=. python tests/test_legal_versioned_registry.py
+      - name: Test manage cli profile only
+        run: PYTHONPATH=. python tests/test_manage_cli_profile_only.py
+      - name: Test manual release gate contract
+        run: PYTHONPATH=. python tests/test_manual_release_gate_contract.py
+      - name: Test mfa crypto
+        run: PYTHONPATH=. python tests/test_mfa_crypto.py
+      - name: Test permission outreach tracker
+        run: PYTHONPATH=. python tests/test_permission_outreach_tracker.py
+      - name: Test phase2 document inventory
+        run: PYTHONPATH=. python tests/test_phase2_document_inventory.py
+      - name: Test research copy initialization
+        run: PYTHONPATH=. python tests/test_research_copy_initialization.py
+      - name: Test retrieval evaluation
+        run: PYTHONPATH=. python tests/test_retrieval_evaluation.py
+      - name: Test security matrix registration
+        run: PYTHONPATH=. python tests/test_security_matrix_registration.py
+      - name: Test seed legal candidates input
+        run: PYTHONPATH=. python tests/test_seed_legal_candidates_input.py
+      - name: Test source match evidence storage
+        run: PYTHONPATH=. python tests/test_source_match_evidence_storage.py
+      - name: Test source permission register
+        run: PYTHONPATH=. python tests/test_source_permission_register.py
+      - name: Test stale document review actions
+        run: PYTHONPATH=. python tests/test_stale_document_review_actions.py
+      - name: Test streaming conflict check
+        run: PYTHONPATH=. python tests/test_streaming_conflict_check.py
+      - name: Test streaming document analysis
+        run: PYTHONPATH=. python tests/test_streaming_document_analysis.py
       - name: Guard that every test file runs in CI or is explicitly tracked
         run: PYTHONPATH=. python tests/test_ci_runs_all_tests.py
