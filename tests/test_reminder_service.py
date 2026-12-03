@@ -114,6 +114,19 @@ class ReminderServiceTests(unittest.TestCase):
             0,
         )
 
+    def test_scheduler_rejects_invalid_lead_windows_before_work(self):
+        for lead_days in (True, 0, 31, "7", (), (1, True), (0, 3)):
+            with self.subTest(lead_days=lead_days):
+                with self.assertRaisesRegex(ReminderScheduleError, "lead_days must be"):
+                    run_scheduler(
+                        self.runtime, now=self.now, timezone_name="Africa/Cairo",
+                        lead_days=lead_days, send=False,
+                    )
+        self.assertEqual(
+            self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
+            0,
+        )
+
     def test_scheduler_rejects_invalid_send_limits_before_database_or_smtp_work(self):
         for limit in (0, -1, 1001, True, 1.5):
             with self.subTest(max_send=limit):
