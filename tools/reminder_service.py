@@ -325,6 +325,29 @@ def _still_authorized(
     return membership["email_display"], None
 
 
+def _write_report_output(path: Path, output: str, runtime) -> None:
+    """Write a sanitized CLI report without overwriting files or following a final symlink."""
+    destination = path.resolve()
+    tenant_root = runtime.paths.tenant_root.resolve()
+    protected_files = {
+        runtime.paths.control_plane.resolve(),
+        runtime.paths.legal_corpus.resolve(),
+    }
+    if (
+        destination in protected_files
+        or destination == tenant_root
+        or tenant_root in destination.parents
+    ):
+        raise ReminderOutboxError(
+            "report output must not overwrite or reside inside database storage"
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Exclusive creation fails for existing files and symlinks (including
+    # dangling symlinks) instead of truncating a caller-selected target.
+    with path.open("x", encoding="utf-8") as report_file:
+        report_file.write(output + "\\n")
+
+
 def run_scheduler(
     runtime: DatabaseRuntime,
     *,
@@ -556,13 +579,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.status:
             result = outbox_status(runtime)
             output = json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2)
-            if args.out:
-                destination = args.out.resolve()
-                tenant_root = runtime.paths.tenant_root.resolve()
-                protected_files = {runtime.paths.control_plane.resolve(), runtime.paths.legal_corpus.resolve()}
-                if destination in protected_files or destination == tenant_root or tenant_root in destination.parents:
-                    raise ReminderOutboxError("report output must not overwrite or reside inside database storage")
-                args.out.write_text(output + "\\n", encoding="utf-8")
+                if args.out:
+                _write_report_output(args.out, output, runtime)
             else:
                 print(output)
             return 0
@@ -588,15 +606,7 @@ def main(argv: list[str] | None = None) -> int:
             result.update(retry_summary)
         output = json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2)
         if args.out:
-            destination = args.out.resolve()
-            tenant_root = runtime.paths.tenant_root.resolve()
-            protected_files = {
-                runtime.paths.control_plane.resolve(),
-                runtime.paths.legal_corpus.resolve(),
-            }
-            if destination in protected_files or destination == tenant_root or tenant_root in destination.parents:
-                raise ReminderOutboxError("report output must not overwrite or reside inside database storage")
-            args.out.write_text(output + "\n", encoding="utf-8")
+            _write_report_output(args.out, output, runtime)
         else:
             print(output)
         return 0
