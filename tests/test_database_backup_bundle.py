@@ -249,7 +249,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         source.write_bytes(payload)
         os.link(source, outside)
 
-        with self.assertRaisesRegex(DatabaseBundleError, "single-link"):
+        with self.assertRaisesRegex(DatabaseBundleError, "single-link regular file"):
             _copy_verified_original_object(
                 source, target,
                 expected_size=len(payload),
