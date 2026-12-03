@@ -2322,3 +2322,53 @@ html[lang="en"] #main>h2,html[lang="en"] .page-title{font-family:Georgia,"Times 
 #main .setup-progress > div {
   background: var(--ok);
 }
+
+/* Phase 5: Phone layout, Arabic typography, RTL icon mirroring, and >=4.5:1 contrast */
+html[lang="ar"] body {
+  font-size: var(--font-arabic);
+  line-height: 1.75;
+  letter-spacing: 0;
+}
+html[lang="ar"] h1,
+html[lang="ar"] h2,
+html[lang="ar"] h3,
+html[lang="ar"] h4,
+html[lang="ar"] button,
+html[lang="ar"] .stat b {
+  letter-spacing: 0 !important;
+  word-break: normal;
+}
+[dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}
+.mut, .caption, .item-meta, #main .workspace-subtitle {
+  color: #556173;
+}
+@media (max-width: 800px) {
+  #main {
+    padding: 14px 12px 28px !important;
+    width: 100% !important;
+  }
+  #main .grid,
+  #main .cols,
+  #main .form-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #main table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+@media (max-width: 480px) {
+  #main input,
+  #main select,
+  #main textarea {
+    font-size: 16px !important;
+  }
+  #main .workspace-actions > button {
+    width: 100%;
+  }
+}
