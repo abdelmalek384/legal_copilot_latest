@@ -33,3 +33,11 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 - Do not count prior-branch CI as exact-head evidence for PR #2068.
 - Do not loosen verified-corpus, production, or tenant-isolation policy.
 - Do not merge without explicit authorization.
+
+
+## 2026-12-03 checkpoint
+
+- #1903 implementation remains **86% draft**; no increase this run. PR #2068 latest head `b81999dbb65540537c301629ed7fbb01cc81e4b2`; focused 113/113 evidence belongs to application-code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`, not a newly changed application head. Latest aggregate run `46847029679` failed (full Tests and browser); CodeQL and dependency audit passed.
+- PR #2069 latest head `f6305e81bd43e82d968d010c907b1b3418be1e22`; browser run `46847304196` and Non-database run `46847304256` failed; CodeQL and dependency audit passed.
+- Local clone failed DNS resolution, exit 128; no local tests executed. Main remains `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`.
+- Overall repository estimate remains 76.8% (not independently recalculated); lawyer verification 0%; pilot NOT READY. PRs #2068/#2069 remain draft and unmerged.
