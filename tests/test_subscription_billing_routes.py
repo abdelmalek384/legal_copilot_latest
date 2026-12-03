@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -242,10 +243,11 @@ class SubscriptionBillingRouteTests(unittest.TestCase):
             self.client_a, "post", "/billing/subscribe", json={"plan_code": "small_firm"}
         )
         self.assertEqual(started.status_code, 200, started.text)
-        invitation = self._mutate(
-            self.client_a, "post", "/invitations",
-            json={"email": "revoke-after-expiry@example.test", "role": "lawyer"},
-        )
+        with patch.object(app, "send_identity_email"):
+            invitation = self._mutate(
+                self.client_a, "post", "/invitations",
+                json={"email": "revoke-after-expiry@example.test", "role": "lawyer"},
+            )
         self.assertEqual(invitation.status_code, 200, invitation.text)
         invitation_id = invitation.json()["invitation_id"]
 
