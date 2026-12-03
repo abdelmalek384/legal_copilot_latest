@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from database_runtime import DatabaseRuntime, DatabaseRuntimeError
 from tenant_storage import TenantSQLiteConnectionRouter
@@ -341,6 +341,12 @@ def run_scheduler(
 ) -> dict:
     if type(max_send) is not int or not 1 <= max_send <= 1000:
         raise ReminderOutboxError("max_send must be between 1 and 1000")
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ReminderScheduleError("now must be a timezone-aware datetime")
+    try:
+        ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, TypeError, ValueError) as exc:
+        raise ReminderScheduleError("timezone_name must be a valid IANA timezone") from exc
     if send:
         if smtp_config is None:
             raise ReminderEmailError("SMTP configuration is required when delivery is enabled")
