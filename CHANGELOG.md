@@ -1,6 +1,6 @@
 # Changelog — Legal Copilot
 
-- PR #2079: Enforce consistent reminder outcome metadata: accepted SMTP requires an attempt; failures require a sanitized error code; provider IDs are accepted-only; queued event IDs must be canonical positive SQLite row IDs.
+- PR #2079: Enforce consistent reminder outcome metadata: accepted SMTP and ambiguous outcomes require an SMTP attempt; failures require a sanitized error code; provider IDs are accepted-only; queued event IDs must be canonical positive SQLite row IDs.
 
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
