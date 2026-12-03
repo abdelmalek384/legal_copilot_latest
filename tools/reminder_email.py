@@ -93,8 +93,8 @@ def _safe_message(reminder: Mapping[str, object], recipient: str, app_url: str, 
     lead_days = reminder.get("lead_days", 1)
     if type(lead_days) is not int or not 0 <= lead_days <= 30:
         raise ReminderEmailError("reminder lead_days is invalid")
-    if window == "due_soon" and lead_days not in {1, 3, 7}:
-        raise ReminderEmailError("upcoming reminder lead_days must be 1, 3, or 7")
+    if window == "due_soon" and not 1 <= lead_days <= 30:
+        raise ReminderEmailError("upcoming reminder lead_days must be from 1 through 30")
     if not isinstance(app_url, str):
         raise ReminderEmailError("application URL must be HTTPS")
     try:
