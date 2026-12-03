@@ -60,6 +60,7 @@ class DatabaseRecoveryDrillTests(unittest.TestCase):
         self.runtime.close_current_thread()
         self.temp.cleanup()
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_recovery_drill_checks_profiles_routing_and_membership_denials(self):
         report = run_recovery_drill(self.bundle, self.cipher, self.temp_parent)
         self.assertTrue(report["verified"], report["findings"])
