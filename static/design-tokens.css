@@ -2240,3 +2240,36 @@ html[lang="en"] #main>h2,html[lang="en"] .page-title{font-family:Georgia,"Times 
     font-size: 13px;
   }
 }
+
+/* Phase 3: Dashboard priority order, compact setup card, single-action empty states, no-wrap View documents buttons */
+#main .setup-start-card {
+  padding: 12px 16px !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+#main .setup-start-card .row { padding: 0; border: 0; }
+#main .setup-start-card p { margin: 0; font-size: 13px; }
+
+#main .empty-state {
+  padding: 20px;
+  gap: 12px;
+  align-items: flex-start;
+}
+#main .empty-state button {
+  min-height: var(--tap-target);
+  white-space: nowrap;
+}
+
+#main .document-library-matter button,
+#main .document-library-item button,
+#main .workspace-list-item button {
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  overflow-wrap: normal !important;
+  hyphens: none !important;
+  flex-shrink: 0 !important;
+  min-height: var(--tap-target);
+}
