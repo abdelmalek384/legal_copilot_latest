@@ -1,6 +1,7 @@
 """End-to-end recovery drill acceptance tests using disposable tenant databases."""
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
 from cryptography.fernet import Fernet
@@ -69,6 +70,7 @@ class DatabaseRecoveryDrillTests(unittest.TestCase):
         self.assertEqual(report["findings"], [])
         self.assertEqual(list(self.temp_parent.iterdir()), [])
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_recovery_drill_restores_and_reconciles_real_firm_original_object(self):
         import hashlib
 
@@ -121,6 +123,7 @@ class DatabaseRecoveryDrillTests(unittest.TestCase):
         self.assertFalse(report["plaintext_retained"])
         self.assertEqual(list(self.temp_parent.iterdir()), [])
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_refuses_corrupted_original_object_before_restore(self):
         import hashlib
 
@@ -171,6 +174,7 @@ class DatabaseRecoveryDrillTests(unittest.TestCase):
                 object_storage_root=self.object_root,
             )
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_recovery_drill_fails_closed_when_an_active_firm_has_no_active_membership(self):
         control = self.runtime.control_connection()
         control.execute(
