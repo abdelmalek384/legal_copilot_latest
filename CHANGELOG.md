@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- Reminder email: support configured task reminder lead windows from 1 through 30 days, matching scheduler configuration.
+
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
