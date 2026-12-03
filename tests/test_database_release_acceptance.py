@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -551,6 +552,7 @@ class DatabaseReleaseAcceptanceTests(unittest.TestCase):
             {(item["gate"], item["code"]) for item in report["blockers"]},
         )
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_loader_rejects_manifest_path_replacement_before_open(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
