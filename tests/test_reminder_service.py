@@ -11,7 +11,7 @@ from unittest.mock import patch
 from database_runtime import DatabaseRuntime
 from tools.reminder_email import SMTPConfig
 from tools.reminder_outbox import ReminderOutboxError, claim_next, enqueue_plan, finish_attempt, retry_failed
-from tools.reminder_schedule import build_reminder_plan
+from tools.reminder_schedule import ReminderScheduleError, build_reminder_plan
 from tools.reminder_service import (
     _ReadOnlyReminderRuntime, _date_only, main, outbox_status, run_scheduler,
 )
@@ -98,6 +98,21 @@ class ReminderServiceTests(unittest.TestCase):
             self.runtime, now=self.now, timezone_name="Africa/Cairo", send=False
         )
         self.assertEqual(report["reminders_planned"], 0)
+
+    def test_scheduler_rejects_naive_clock_and_unknown_timezone_before_work(self):
+        with self.assertRaisesRegex(ReminderScheduleError, "timezone-aware"):
+            run_scheduler(
+                self.runtime, now=datetime(2026, 10, 26, 8, 0),
+                timezone_name="Africa/Cairo", send=False,
+            )
+        with self.assertRaisesRegex(ReminderScheduleError, "valid IANA timezone"):
+            run_scheduler(
+                self.runtime, now=self.now, timezone_name="Not/A_Timezone", send=False,
+            )
+        self.assertEqual(
+            self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
+            0,
+        )
 
     def test_scheduler_rejects_invalid_send_limits_before_database_or_smtp_work(self):
         for limit in (0, -1, 1001, True, 1.5):
