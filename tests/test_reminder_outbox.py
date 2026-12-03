@@ -127,6 +127,34 @@ class ReminderOutboxTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_delivery_attempts").fetchone()[0], 1)
         self.assertIsNone(claim_next(self.db, now=self.now + timedelta(minutes=5)))
 
+    def test_missing_or_malformed_sender_lease_becomes_ambiguous(self):
+        for lease_value in (None, "not-a-timestamp"):
+            with self.subTest(lease_until=lease_value):
+                plan = build_reminder_plan(
+                    [{
+                        "kind": "deadline", "event_id": "lease-" + str(lease_value),
+                        "due_date": "2026-10-27", "is_complete": False,
+                    }],
+                    str(7), self.now, "Africa/Cairo", str(self.firm_id),
+                )
+                enqueue_plan(self.db, plan, firm_id=self.firm_id, recipient_user_id=7)
+                claimed = claim_next(self.db, now=self.now)
+                self.assertIsNotNone(claimed)
+                self.db.execute(
+                    "UPDATE reminder_deliveries SET lease_until=? WHERE id=?",
+                    (lease_value, claimed["id"]),
+                )
+                self.db.commit()
+
+                self.assertIsNone(claim_next(self.db, now=self.now + timedelta(seconds=1)))
+                row = self.db.execute(
+                    "SELECT status,last_error_code,lease_until FROM reminder_deliveries WHERE id=?",
+                    (claimed["id"],),
+                ).fetchone()
+                self.assertEqual(row["status"], "ambiguous")
+                self.assertEqual(row["last_error_code"], "sender_lease_expired")
+                self.assertIsNone(row["lease_until"])
+
     def test_expired_sender_lease_becomes_ambiguous_never_automatically_requeued(self):
         enqueue_plan(self.db, self.plan, firm_id=self.firm_id, recipient_user_id=7)
         claimed = claim_next(self.db, now=self.now, lease_seconds=15)

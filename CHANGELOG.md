@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- Reminder outbox: quarantine sending rows with missing or malformed leases as ambiguous instead of leaving them stuck indefinitely.
+
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.

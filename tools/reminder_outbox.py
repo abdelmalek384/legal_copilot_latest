@@ -157,8 +157,9 @@ def claim_next(
         connection.execute(
             "UPDATE reminder_deliveries SET status='ambiguous',lease_until=NULL,"
             "last_error_code='sender_lease_expired',updated_at=? "
-            "WHERE status='sending' AND lease_until IS NOT NULL AND lease_until<=?",
-            (now_text, now_text),
+            "WHERE status='sending' AND (lease_until IS NULL OR julianday(lease_until) IS NULL "
+            "OR julianday(lease_until)<=julianday(?))",
+            (now_text,),
         )
         row = connection.execute(
             "SELECT * FROM reminder_deliveries WHERE status='queued' "
