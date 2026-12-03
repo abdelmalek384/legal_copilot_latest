@@ -6,7 +6,10 @@ import sqlite3
 from pathlib import Path
 from typing import Iterable
 
-from original_file_reconciliation import ReconciliationFinding, ReconciliationReport, TenantDatabase
+from original_file_reconciliation import (
+    ReconciliationFinding, ReconciliationReport, TenantDatabase,
+    _MAX_RECONCILIATION_METADATA_ROWS,
+)
 from original_file_storage import ObjectStorageError
 from s3_original_file_storage import S3PrivateObjectStore
 
@@ -55,9 +58,12 @@ def reconcile_s3_original_file_storage(
             selected = "object_id,firm_id,storage_backend,sha256,byte_size,state,purged_at"
             if audit_columns_present:
                 selected += ",purged_by_user_id,purge_reason"
-            rows = db.execute(
+            cursor = db.execute(
                 f"SELECT {selected} FROM original_file_objects ORDER BY object_id"
-            ).fetchall()
+            )
+            rows = cursor.fetchmany(_MAX_RECONCILIATION_METADATA_ROWS + 1)
+            if len(rows) > _MAX_RECONCILIATION_METADATA_ROWS:
+                raise ValueError("tenant metadata row limit exceeded; reconciliation is incomplete")
             for row in rows:
                 checked_rows += 1
                 object_id = row["object_id"]
