@@ -596,6 +596,14 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
         self.assertEqual(malformed["status"], "blocked")
         self.assertFalse(malformed["purge_preflight_clear"])
 
+        valid_counts = dict(malformed_counts, active_memberships=0)
+        for field, value in (("storage_backend", {}), ("s3_bucket_versioning_status", {})):
+            with self.subTest(field=field):
+                invalid_shape = dict(valid_counts, **{field: value})
+                report = complete_offboarding_report(invalid_shape)
+                self.assertEqual(report["status"], "blocked")
+                self.assertFalse(report["purge_preflight_clear"])
+
     def test_completed_offboarding_report_enforces_read_only_invariants(self):
         contradictory = complete_offboarding_report({
             "firm_id": 17,
