@@ -158,7 +158,10 @@ def _reminder_preferences(tenant: sqlite3.Connection, user_id: int) -> dict[str,
     ).fetchone()
     if row is None:
         return dict(_DEFAULT_REMINDER_PREFERENCES)
-    return {key: int(row[key]) for key in _DEFAULT_REMINDER_PREFERENCES}
+    preferences = {key: row[key] for key in _DEFAULT_REMINDER_PREFERENCES}
+    if any(type(value) is not int or value not in (0, 1) for value in preferences.values()):
+        raise ReminderOutboxError("reminder preferences contain invalid values")
+    return preferences
 
 
 def _preference_allows_event(event: Mapping[str, object], preferences: Mapping[str, int],
