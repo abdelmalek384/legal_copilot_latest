@@ -97,12 +97,20 @@ def _safe_message(reminder: Mapping[str, object], recipient: str, app_url: str, 
         raise ReminderEmailError("upcoming reminder lead_days must be 1, 3, or 7")
     if not isinstance(app_url, str):
         raise ReminderEmailError("application URL must be HTTPS")
+    if any(ord(character) < 32 or ord(character) == 127 for character in app_url):
+        raise ReminderEmailError("application URL must not contain control characters")
     try:
         parsed = urlsplit(app_url)
+        hostname = parsed.hostname
+        parsed.port  # Force validation of malformed/out-of-range explicit ports.
     except ValueError as exc:
         raise ReminderEmailError("application URL must be a valid HTTPS base URL") from exc
-    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ReminderEmailError("application URL must be a clean HTTPS base URL without credentials, query, or fragment")
+    if (
+        parsed.scheme != "https" or not parsed.netloc or not hostname
+        or any(character.isspace() for character in parsed.netloc)
+        or parsed.username or parsed.password or parsed.query or parsed.fragment
+    ):
+        raise ReminderEmailError("application URL must be a clean HTTPS base URL without invalid authority, credentials, query, or fragment")
     recipient = _validate_email(recipient, "recipient")
     message = EmailMessage()
     message["To"] = recipient
