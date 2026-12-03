@@ -1,6 +1,6 @@
 # Changelog — Legal Copilot
 
-- PR #2079: Reject SMTP-accepted reminder outcomes that report zero SMTP attempts.
+- PR #2079: Enforce consistent reminder outcome metadata: accepted SMTP requires an attempt; failures require a sanitized error code; provider IDs are accepted-only.
 
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
