@@ -146,10 +146,14 @@ def complete_offboarding_report(report: dict) -> dict:
         and payload["firm_id"] > 0
         and payload.get("firm_status") == "disabled"
         and payload.get("catalog_status") == "disabled"
-        and payload.get("storage_backend") in {"local", "s3"}
+        and isinstance(payload.get("storage_backend"), str)
+        and payload["storage_backend"] in {"local", "s3"}
     )
     versioning_status = payload.get("s3_bucket_versioning_status")
-    versioning_is_safe = versioning_status in {None, "Disabled"}
+    versioning_is_safe = (
+        versioning_status is None
+        or (isinstance(versioning_status, str) and versioning_status == "Disabled")
+    )
     read_only_invariants_hold = (
         payload.get("production_purge_authorized") is False
         and payload.get("mutations_performed") == 0
