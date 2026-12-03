@@ -5,7 +5,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+CSS = (ROOT / "static" / "design-tokens.css").read_text(encoding="utf-8")
+HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8") + "\n" + CSS
 
 class FrontendUXContractTests(unittest.TestCase):
 
