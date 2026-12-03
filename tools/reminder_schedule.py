@@ -232,7 +232,10 @@ def main(argv: list[str] | None = None) -> int:
             print(rendered, end="")
         else:
             args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_text(rendered, encoding="utf-8")
+            # Exclusive creation prevents clobbering existing reports or
+            # following an attacker/user-supplied output symlink.
+            with args.out.open("x", encoding="utf-8", newline="\\n") as output:
+                output.write(rendered)
         return 0
     except (OSError, UnicodeError, ReminderScheduleError) as exc:
         print(f"Reminder dry-run failed: {exc}", file=sys.stderr)
