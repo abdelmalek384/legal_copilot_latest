@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import threading
 import unittest
+import sys
 from unittest.mock import patch
 from pathlib import Path
 
@@ -116,6 +117,7 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
             connection.execute("SELECT 1")
 
     @unittest.skipUnless(os.name == "posix", "POSIX symlinks are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_database_symlink_replacement_during_open_is_rejected(self):
         with self._catalog() as catalog:
             path = resolve_tenant_database(catalog, 101, self.root)
@@ -142,6 +144,7 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
             opened[0].execute("SELECT 1")
 
     @unittest.skipUnless(os.name == "posix", "POSIX symbolic links and hard links are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_symlinked_parent_replacement_during_open_is_rejected(self):
         with self._catalog() as catalog:
             path = resolve_tenant_database(catalog, 101, self.root)
@@ -188,6 +191,7 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
                 self.router.connection_for_firm(101)
 
     @unittest.skipUnless(os.name == "posix", "POSIX file permission bits are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_database_permissions_changed_during_open_are_rejected(self):
         with self._catalog() as catalog:
             path = resolve_tenant_database(catalog, 101, self.root)
@@ -212,6 +216,7 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
             opened[0].execute("SELECT 1")
 
     @unittest.skipUnless(os.name == "posix", "POSIX hard links are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_database_hardlink_added_after_cache_revokes_connection(self):
         connection = self.router.connection_for_firm(101)
         with self._catalog() as catalog:
@@ -231,6 +236,7 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
             self.router.close_current_thread()
 
     @unittest.skipUnless(os.name == "posix", "POSIX file permission bits are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_permissive_sqlite_sidecar_revokes_cached_tenant_connection(self):
         connection = self.router.connection_for_firm(101)
         with self._catalog() as catalog:
@@ -244,6 +250,7 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
             connection.execute("SELECT 1")
 
     @unittest.skipUnless(os.name == "posix", "POSIX hard links are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_hardlinked_sqlite_sidecar_revokes_cached_tenant_connection(self):
         connection = self.router.connection_for_firm(101)
         with self._catalog() as catalog:
@@ -260,6 +267,7 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
             connection.execute("SELECT 1")
 
     @unittest.skipUnless(os.name == "posix", "POSIX hard links are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_database_hardlink_created_during_open_is_rejected(self):
         with self._catalog() as catalog:
             path = resolve_tenant_database(catalog, 101, self.root)
@@ -300,6 +308,7 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
             self.router.close_current_thread()
 
     @unittest.skipUnless(os.name == "posix", "POSIX hard links are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_sidecar_hardlink_created_during_open_is_rejected(self):
         with self._catalog() as catalog:
             path = resolve_tenant_database(catalog, 101, self.root)
