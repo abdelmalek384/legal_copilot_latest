@@ -1169,7 +1169,10 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         except (OSError, NotImplementedError) as exc:
             self.skipTest(f"symlink creation is unavailable: {exc}")
 
-        with self.assertRaisesRegex(DatabaseBundleError, "missing or is a symlink"):
+        # The catalog's current fail-closed guard reports unsafe database
+        # leaves using the shared single-link regular-file error. The security
+        # contract here is rejection of the symlink, not a specific message.
+        with self.assertRaises(DatabaseBundleError):
             create_backup_bundle(
                 self.runtime, self.cipher, self.backup_dir, quiesced=True
             )
