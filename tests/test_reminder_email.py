@@ -35,6 +35,20 @@ class ReminderEmailTests(unittest.TestCase):
         self.assertNotIn("private-case-id", body)
         self.assertNotIn("client names", message["Subject"].lower())
 
+    def test_task_reminder_accepts_configured_nonstandard_lead_window(self):
+        captured = []
+        reminder = {
+            "event_type": "task", "due_date": "2026-10-31",
+            "window": "due_soon", "lead_days": 5, "event_id": "private-task-id",
+        }
+        result = send_reminder_email(
+            reminder, "user@example.test", "https://legal.example.test", self.config,
+            enabled=True, send_once=lambda config, message: captured.append(message),
+        )
+        self.assertEqual(result["status"], "accepted_by_smtp")
+        self.assertIn("A task is due in 5 days", captured[0].get_content())
+        self.assertNotIn("private-task-id", captured[0].get_content())
+
     def test_email_states_the_configured_lead_days_without_matter_details(self):
         captured = []
         reminder = dict(self.reminder, lead_days=7)
