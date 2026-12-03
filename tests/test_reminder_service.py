@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from database_runtime import DatabaseRuntime
-from tools.reminder_email import SMTPConfig
+from tools.reminder_email import ReminderEmailError, SMTPConfig
 from tools.reminder_outbox import ReminderOutboxError, claim_next, enqueue_plan, finish_attempt, retry_failed
 from tools.reminder_schedule import build_reminder_plan
 from tools.reminder_service import (
