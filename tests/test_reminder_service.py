@@ -279,6 +279,37 @@ class ReminderServiceTests(unittest.TestCase):
             self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0], 0
         )
 
+    def test_corrupt_outbox_event_identity_is_failed_without_smtp_or_lease_leak(self):
+        plan = build_reminder_plan(
+            [{"kind": "task", "event_id": str(self.task_id), "due_date": "2026-10-27", "is_complete": False}],
+            str(self.user_id), self.now, "Africa/Cairo", str(self.firm_id),
+        )
+        enqueue_plan(self.tenant, plan, firm_id=self.firm_id, recipient_user_id=self.user_id)
+        self.tenant.execute(
+            "UPDATE reminder_deliveries SET event_id='not-a-rowid'"
+        )
+        self.tenant.commit()
+        with patch("tools.reminder_service.send_reminder_email") as sender:
+            report = run_scheduler(
+                self.runtime, now=self.now, timezone_name="Africa/Cairo", send=True,
+                smtp_config=self.smtp, app_url="https://app.example.test",
+            )
+        sender.assert_not_called()
+        self.assertEqual(report["failed"], 1)
+        self.assertEqual(report["ambiguous"], 0)
+        row = self.tenant.execute(
+            "SELECT status,last_error_code,lease_until FROM reminder_deliveries"
+        ).fetchone()
+        self.assertEqual(row["status"], "failed")
+        self.assertEqual(row["last_error_code"], "delivery_identity_invalid")
+        self.assertIsNone(row["lease_until"])
+        attempt = self.tenant.execute(
+            "SELECT status,smtp_attempts,error_code FROM reminder_delivery_attempts"
+        ).fetchone()
+        self.assertEqual(attempt["status"], "failed")
+        self.assertEqual(attempt["smtp_attempts"], 0)
+        self.assertEqual(attempt["error_code"], "delivery_identity_invalid")
+
     def test_queued_reminder_is_not_sent_after_firm_membership_revocation(self):
         plan = build_reminder_plan(
             [{"kind": "task", "event_id": str(self.task_id), "due_date": "2026-10-27", "is_complete": False}],
