@@ -53,7 +53,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             pass
         self.temp.cleanup()
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_publication_never_overwrites_existing_timestamp_path(self):
         import database_backup
         from unittest.mock import patch
@@ -72,7 +71,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(existing.read_bytes(), existing_bytes)
         self.assertFalse(any(self.backup_dir.glob(".dbbundle-*.tmp")))
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_rejects_entry_count_before_hashing_or_zip_creation(self):
         from unittest.mock import patch
 
@@ -87,7 +85,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         hash_file.assert_not_called()
         zip_file.assert_not_called()
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_rejects_expanded_payload_before_hashing_or_zip_creation(self):
         import database_backup
         from unittest.mock import patch
@@ -103,7 +100,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         hash_file.assert_not_called()
         zip_file.assert_not_called()
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_requires_literal_quiescence_and_positive_integer_retention(self):
         for false_like in (False, None, 0, "true", "yes", 1):
             with self.subTest(quiesced=false_like):
@@ -614,7 +610,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(report["active_firm_routing_checks"], 2)
         self.assertFalse(report["plaintext_retained"])
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_restore_publication_preserves_target_created_after_preflight(self):
         import ctypes
         import database_backup
@@ -646,7 +641,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(marker.read_text(encoding="utf-8"), "preserve")
         self.assertTrue((staged / "control_plane.sqlite3").is_file())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_restore_publication_fails_closed_without_renameat2(self):
         import database_backup
         from unittest.mock import patch
@@ -1097,7 +1091,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             )
         self.assertFalse(target.exists())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_rejects_tenant_root_as_output_directory(self):
         with self.assertRaises(DatabaseBundleError):
             create_backup_bundle(
@@ -1105,7 +1098,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             )
 
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_rejects_symlink_aliased_protected_output_before_creation(self):
         alias = self.root / "tenant-root-alias"
         target = self.runtime.paths.tenant_root / "new-backup-output"
@@ -1120,7 +1112,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             )
         self.assertFalse(target.exists())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_rejects_unreferenced_tenant_database_files(self):
         rogue = self.runtime.paths.tenant_root / "tenant-999-0123456789abcdef0123456789abcdef.sqlite3"
         rogue.write_bytes(b"unreferenced tenant data")
@@ -1158,7 +1149,6 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(DatabaseBundleError, "single-link regular file"):
             _safe_tenant_path(self.runtime.paths.tenant_root, self.firm_a, row["database_file"])
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_backup_rejects_cataloged_tenant_database_replaced_by_symlink(self):
         control = self.runtime.control_connection()
         row = control.execute(
