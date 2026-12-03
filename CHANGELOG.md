@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- Reminder SMTP: retry transient 4xx recipient refusals while keeping permanent 5xx refusals non-retryable.
+
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
