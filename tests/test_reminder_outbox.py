@@ -132,6 +132,7 @@ class ReminderOutboxTests(unittest.TestCase):
             {"result_status": "accepted_by_smtp", "error_code": "smtp_failure"},
             {"result_status": "failed"},
             {"result_status": "ambiguous"},
+            {"result_status": "ambiguous", "error_code": "smtp_submission_ambiguous", "smtp_attempts": 0},
             {"result_status": "failed", "error_code": "smtp_failure",
              "provider_message_id": "provider-123"},
             {"result_status": "ambiguous", "error_code": "smtp_unknown",
