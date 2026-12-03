@@ -341,6 +341,7 @@ def run_scheduler(
     if send:
         if smtp_config is None:
             raise ReminderEmailError("SMTP configuration is required when delivery is enabled")
+        smtp_config.validated()
         if not isinstance(app_url, str):
             raise ReminderEmailError("COPILOT_PUBLIC_ORIGIN must be a clean HTTPS URL")
         try:
@@ -441,9 +442,21 @@ def run_scheduler(
                 "window": delivery["reminder_window"],
                 "lead_days": delivery["lead_days"],
             }
-            outcome = send_reminder_email(
-                payload, recipient, app_url or "", smtp_config, enabled=True,
-            )
+            try:
+                outcome = send_reminder_email(
+                    payload, recipient, app_url or "", smtp_config, enabled=True,
+                )
+            except ReminderEmailError:
+                # Payload/recipient validation happens before SMTP submission.
+                # Record a sanitized pre-submission failure instead of leaving
+                # a claimed delivery stuck until its lease becomes ambiguous.
+                finish_attempt(
+                    tenant, int(delivery["id"]), result_status="failed",
+                    error_code="reminder_message_validation_failed", smtp_attempts=0,
+                    now=datetime.now(timezone.utc),
+                )
+                summary["failed"] += 1
+                continue
             if outcome["status"] == "accepted_by_smtp":
                 finish_attempt(
                     tenant, int(delivery["id"]), result_status="accepted_by_smtp",
