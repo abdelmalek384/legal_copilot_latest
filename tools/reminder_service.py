@@ -341,6 +341,16 @@ def run_scheduler(
 ) -> dict:
     if type(max_send) is not int or not 1 <= max_send <= 1000:
         raise ReminderOutboxError("max_send must be between 1 and 1000")
+    if type(lead_days) is int:
+        valid_lead_days = 1 <= lead_days <= 30
+    else:
+        valid_lead_days = (
+            isinstance(lead_days, tuple)
+            and bool(lead_days)
+            and all(type(value) is int and 1 <= value <= 30 for value in lead_days)
+        )
+    if not valid_lead_days:
+        raise ReminderScheduleError("lead_days must be an integer or a non-empty tuple of integers from 1 through 30")
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ReminderScheduleError("now must be a timezone-aware datetime")
     try:
