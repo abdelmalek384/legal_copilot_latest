@@ -22,6 +22,7 @@ _EVENT_TYPES = {"task", "deadline", "session"}
 _WINDOWS = {"due_soon", "due_today", "overdue"}
 _KEY_RE = re.compile(r"^[0-9a-f]{64}$")
 _ERROR_RE = re.compile(r"^[a-z0-9_]{1,80}$")
+_EVENT_ID_RE = re.compile(r"^[1-9][0-9]{0,18}$")
 
 
 def _utc_now(value: datetime | None = None) -> datetime:
@@ -82,8 +83,12 @@ def enqueue_plan(
             raise ReminderOutboxError(f"reminder {index} has an invalid idempotency key")
         if not isinstance(kind, str) or kind not in _EVENT_TYPES:
             raise ReminderOutboxError(f"reminder {index} has an unsupported event type")
-        if isinstance(event_id, bool) or not isinstance(event_id, str) or not event_id.strip():
-            raise ReminderOutboxError(f"reminder {index} has an invalid event ID")
+        if (
+            not isinstance(event_id, str)
+            or not _EVENT_ID_RE.fullmatch(event_id)
+            or int(event_id) > 9223372036854775807
+        ):
+            raise ReminderOutboxError(f"reminder {index} has an invalid database event ID")
         if not isinstance(due_date, str):
             raise ReminderOutboxError(f"reminder {index} has an invalid due date")
         try:
@@ -204,6 +209,16 @@ def finish_attempt(
         raise ReminderOutboxError("result_status is invalid")
     if type(smtp_attempts) is not int or not 0 <= smtp_attempts <= 5:
         raise ReminderOutboxError("smtp_attempts must be an integer from 0 through 5")
+    if result_status == "accepted_by_smtp" and smtp_attempts == 0:
+        raise ReminderOutboxError("accepted_by_smtp requires at least one SMTP attempt")
+    if result_status == "ambiguous" and smtp_attempts == 0:
+        raise ReminderOutboxError("ambiguous outcomes require at least one SMTP attempt")
+    if result_status == "accepted_by_smtp" and error_code is not None:
+        raise ReminderOutboxError("accepted_by_smtp cannot include an error code")
+    if result_status in {"failed", "ambiguous"} and error_code is None:
+        raise ReminderOutboxError("failed or ambiguous outcomes require an error code")
+    if result_status != "accepted_by_smtp" and provider_message_id is not None:
+        raise ReminderOutboxError("provider_message_id is only valid for accepted SMTP outcomes")
     if error_code is not None and (not isinstance(error_code, str) or not _ERROR_RE.fullmatch(error_code)):
         raise ReminderOutboxError("error_code must be a sanitized lowercase code")
     if provider_message_id is not None and (

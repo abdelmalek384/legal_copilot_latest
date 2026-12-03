@@ -66,6 +66,19 @@ class ReminderOutboxTests(unittest.TestCase):
             enqueue_plan(self.db, self.plan, firm_id=self.firm_id, recipient_user_id=8)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0], 0)
 
+    def test_outbox_rejects_event_ids_that_cannot_be_resolved_as_sqlite_rows(self):
+        for event_id in ("not-a-number", "0", "01", "-1", "9223372036854775808"):
+            with self.subTest(event_id=event_id):
+                malformed = dict(self.plan)
+                malformed["reminders"] = [
+                    dict(self.plan["reminders"][0], event_id=event_id)
+                ]
+                with self.assertRaisesRegex(ReminderOutboxError, "invalid database event ID"):
+                    enqueue_plan(
+                        self.db, malformed, firm_id=self.firm_id, recipient_user_id=7
+                    )
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0], 0)
+
     def test_tampered_plan_row_scope_or_idempotency_key_is_rejected(self):
         wrong_scope = dict(self.plan)
         wrong_scope["reminders"] = [dict(self.plan["reminders"][0], scope_id="999")]
@@ -98,6 +111,47 @@ class ReminderOutboxTests(unittest.TestCase):
                         self.db, malformed, firm_id=self.firm_id, recipient_user_id=7
                     )
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0], 0)
+
+    def test_accepted_smtp_requires_at_least_one_smtp_attempt(self):
+        enqueue_plan(self.db, self.plan, firm_id=self.firm_id, recipient_user_id=7)
+        claimed = claim_next(self.db, now=self.now)
+        with self.assertRaisesRegex(ReminderOutboxError, "at least one SMTP attempt"):
+            finish_attempt(
+                self.db, claimed["id"], result_status="accepted_by_smtp",
+                smtp_attempts=0, now=self.now,
+            )
+        row = self.db.execute("SELECT status FROM reminder_deliveries").fetchone()
+        self.assertEqual(row["status"], "sending")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_delivery_attempts").fetchone()[0], 0)
+
+    def test_terminal_outcome_metadata_must_match_delivery_status(self):
+        enqueue_plan(self.db, self.plan, firm_id=self.firm_id, recipient_user_id=7)
+        claimed = claim_next(self.db, now=self.now)
+
+        invalid_outcomes = (
+            {"result_status": "accepted_by_smtp", "error_code": "smtp_failure"},
+            {"result_status": "failed"},
+            {"result_status": "ambiguous"},
+            {"result_status": "ambiguous", "error_code": "smtp_submission_ambiguous", "smtp_attempts": 0},
+            {"result_status": "failed", "error_code": "smtp_failure",
+             "provider_message_id": "provider-123"},
+            {"result_status": "ambiguous", "error_code": "smtp_unknown",
+             "provider_message_id": "provider-123"},
+        )
+        for outcome in invalid_outcomes:
+            with self.subTest(outcome=outcome):
+                with self.assertRaises(ReminderOutboxError):
+                    finish_attempt(self.db, claimed["id"], **outcome, now=self.now)
+                row = self.db.execute(
+                    "SELECT status,last_error_code,provider_message_id FROM reminder_deliveries"
+                ).fetchone()
+                self.assertEqual(row["status"], "sending")
+                self.assertIsNone(row["last_error_code"])
+                self.assertIsNone(row["provider_message_id"])
+                self.assertEqual(
+                    self.db.execute("SELECT COUNT(*) FROM reminder_delivery_attempts").fetchone()[0],
+                    0,
+                )
 
     def test_accepted_smtp_result_is_durable_and_not_claimed_again(self):
         enqueue_plan(self.db, self.plan, firm_id=self.firm_id, recipient_user_id=7)
