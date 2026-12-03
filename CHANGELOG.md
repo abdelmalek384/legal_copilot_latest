@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- Tenant lifecycle: prevent deleting a firm while its tenant database catalog entry exists, even if a future schema weakens the catalog foreign key.
+
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
 
 - Legal answer guard: add an always-on, cited English/Arabic negated-obligation consistency check with same-clause context matching; the broader claim-support heuristic remains opt-in.
@@ -15,7 +17,6 @@
 - PR #1434: Add the human-attested deadline verification command and correct deployment backup instructions.
 
 - PR #1431: Extract public PWA asset endpoints into a platform router.
-
 
 - PR #1421: Add a concise production deployment guide and link it from README.
 
