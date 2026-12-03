@@ -532,6 +532,17 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
     def test_completed_offboarding_report_is_explicitly_for_policy_review(self):
         clear = complete_offboarding_report({
             "firm_id": 17,
+            "firm_status": "disabled",
+            "catalog_status": "disabled",
+            "active_memberships": 0,
+            "active_invitations": 0,
+            "original_object_count": 2,
+            "purged_tombstone_count": 0,
+            "storage_backend": "local",
+            "s3_bucket_versioning_status": None,
+            "active_legal_hold_count": 0,
+            "pending_deletion_request_count": 0,
+            "inflight_purge_count": 0,
             "findings": [],
             "purge_preflight_clear": True,
             "production_purge_authorized": False,
@@ -554,6 +565,36 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
         self.assertTrue(blocked["report_complete"])
         self.assertTrue(blocked["findings_complete"])
         self.assertTrue(blocked["manual_review_required"])
+
+    def test_completed_offboarding_report_fails_closed_when_clear_inventory_is_incomplete(self):
+        incomplete = complete_offboarding_report({
+            "firm_id": 17,
+            "findings": [],
+            "purge_preflight_clear": True,
+            "production_purge_authorized": False,
+            "mutations_performed": 0,
+        })
+        self.assertEqual(incomplete["status"], "blocked")
+        self.assertFalse(incomplete["purge_preflight_clear"])
+        self.assertFalse(incomplete["findings_complete"])
+        self.assertEqual(
+            incomplete["findings"],
+            [{"code": "offboarding_preflight_report_incomplete"}],
+        )
+
+        malformed_counts = {
+            "firm_id": 17, "firm_status": "disabled", "catalog_status": "disabled",
+            "active_memberships": True, "active_invitations": 0,
+            "original_object_count": 0, "purged_tombstone_count": 0,
+            "storage_backend": "local", "s3_bucket_versioning_status": None,
+            "active_legal_hold_count": 0, "pending_deletion_request_count": 0,
+            "inflight_purge_count": 0, "findings": [],
+            "purge_preflight_clear": True, "production_purge_authorized": False,
+            "mutations_performed": 0,
+        }
+        malformed = complete_offboarding_report(malformed_counts)
+        self.assertEqual(malformed["status"], "blocked")
+        self.assertFalse(malformed["purge_preflight_clear"])
 
     def test_completed_offboarding_report_enforces_read_only_invariants(self):
         contradictory = complete_offboarding_report({
