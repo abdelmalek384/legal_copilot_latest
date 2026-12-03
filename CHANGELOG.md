@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- Frontend contracts: align Research/Clients startup selectors with the current parameterized clients page function.
+
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
