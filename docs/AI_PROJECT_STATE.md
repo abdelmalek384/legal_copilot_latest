@@ -43,3 +43,11 @@
 - #1903 is **86% draft implementation** (+4 percentage points): exact-head focused CI now passes 113 tests, but full UX/browser acceptance, local fictional-data pilot, and independent review remain outstanding.
 - Whole-project readiness remains at the latest repository-recorded **76.8%** estimate (0.0 pp change); it has not been independently recalculated this checkpoint.
 - Lawyer verification remains **0%**. Pilot remains **NOT READY**.
+
+
+## 2026-12-03 continuation checkpoint
+
+Re-read issue #1903, PR #2068, PR #2069, current main, and exact-head workflow associations. Main remains `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. PR #2068 remains open/draft at `b81999dbb65540537c301629ed7fbb01cc81e4b2`; its description records 113/113 focused Python 3.12.16 tests on the application-code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`, with later documentation-only heads. Latest aggregate run `46847029679` concluded failure: full Tests and browser failed, while CodeQL and dependency audit passed. PR #2069 remains open/draft at `f6305e81bd43e82d968d010c907b1b3418be1e22`; latest browser run `46847304196` and Non-database run `46847304256` failed; CodeQL and dependency audit passed.
+
+A fresh local clone again failed with exit 128 (`Could not resolve host: github.com`); no local tests were executed. No code change is safely justified without the checkout/test runtime in this run. Existing #1903 code remains subject to independent review, exact-head application test confirmation, UI/API isolation acceptance, and owner-operated fictional-data pilot. Do not treat prior-head focused CI as current-head evidence. Keep PRs draft/unmerged; no verified-corpus or production gate changed.
+
