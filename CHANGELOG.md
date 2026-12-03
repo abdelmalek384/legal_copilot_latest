@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- Reminder scheduler: validate SMTP configuration before queueing and record pre-submission message-validation failures without leaving sender leases in-flight.
+
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
