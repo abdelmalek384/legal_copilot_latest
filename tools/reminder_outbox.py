@@ -211,6 +211,8 @@ def finish_attempt(
         raise ReminderOutboxError("smtp_attempts must be an integer from 0 through 5")
     if result_status == "accepted_by_smtp" and smtp_attempts == 0:
         raise ReminderOutboxError("accepted_by_smtp requires at least one SMTP attempt")
+    if result_status == "ambiguous" and smtp_attempts == 0:
+        raise ReminderOutboxError("ambiguous outcomes require at least one SMTP attempt")
     if result_status == "accepted_by_smtp" and error_code is not None:
         raise ReminderOutboxError("accepted_by_smtp cannot include an error code")
     if result_status in {"failed", "ambiguous"} and error_code is None:
