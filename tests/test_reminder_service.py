@@ -99,6 +99,23 @@ class ReminderServiceTests(unittest.TestCase):
         )
         self.assertEqual(report["reminders_planned"], 0)
 
+    def test_scheduler_rejects_malformed_public_origin_authority_before_work(self):
+        for app_url in (
+            "https://:443", "https://app.example.test:99999",
+            "https://app.example.test:bad", "https://app example.test",
+            "https://app.example.test\\r\\n.evil",
+        ):
+            with self.subTest(app_url=app_url):
+                with self.assertRaises(ReminderEmailError):
+                    run_scheduler(
+                        self.runtime, now=self.now, timezone_name="Africa/Cairo",
+                        send=True, smtp_config=self.smtp, app_url=app_url,
+                    )
+        self.assertEqual(
+            self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
+            0,
+        )
+
     def test_scheduler_rejects_invalid_send_limits_before_database_or_smtp_work(self):
         for limit in (0, -1, 1001, True, 1.5):
             with self.subTest(max_send=limit):
