@@ -171,6 +171,47 @@ class ReminderScheduleTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
                     json.loads(raw, object_pairs_hook=_reject_duplicate_json_keys)
 
+    def test_cli_refuses_to_overwrite_existing_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "input.json"
+            output_path = root / "report.json"
+            input_path.write_text(json.dumps({"events": []}), encoding="utf-8")
+            output_path.write_text("keep this file intact", encoding="utf-8")
+            stderr = io.StringIO()
+            with patch("sys.stderr", stderr):
+                result = main([
+                    "--input", str(input_path), "--recipient-id", "user-1",
+                    "--scope-id", "firm-1", "--timezone", "Africa/Cairo",
+                    "--out", str(output_path),
+                ])
+            self.assertEqual(result, 2)
+            self.assertEqual(output_path.read_text(encoding="utf-8"), "keep this file intact")
+            self.assertIn("File exists", stderr.getvalue())
+
+    def test_cli_refuses_symlink_report_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "input.json"
+            target_path = root / "sensitive.txt"
+            output_link = root / "report.json"
+            input_path.write_text(json.dumps({"events": []}), encoding="utf-8")
+            target_path.write_text("do not overwrite", encoding="utf-8")
+            try:
+                output_link.symlink_to(target_path)
+            except (NotImplementedError, OSError) as exc:
+                self.skipTest(f"symlink creation unavailable: {exc}")
+            stderr = io.StringIO()
+            with patch("sys.stderr", stderr):
+                result = main([
+                    "--input", str(input_path), "--recipient-id", "user-1",
+                    "--scope-id", "firm-1", "--timezone", "Africa/Cairo",
+                    "--out", str(output_link),
+                ])
+            self.assertEqual(result, 2)
+            self.assertTrue(output_link.is_symlink())
+            self.assertEqual(target_path.read_text(encoding="utf-8"), "do not overwrite")
+
     def test_cli_reports_duplicate_json_keys_without_traceback(self):
         with tempfile.TemporaryDirectory() as directory:
             input_path = Path(directory) / "duplicate.json"
