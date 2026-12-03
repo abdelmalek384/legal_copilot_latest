@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 import threading
@@ -280,7 +281,17 @@ def _still_authorized(
     firm_id: int,
     delivery: Mapping[str, object],
 ) -> tuple[str | None, str | None]:
-    user_id = int(delivery["recipient_user_id"])
+    raw_user_id = delivery.get("recipient_user_id")
+    raw_event_id = delivery.get("event_id")
+    if (
+        type(raw_user_id) is not int or raw_user_id <= 0
+        or not isinstance(raw_event_id, str)
+        or not re.fullmatch(r"[1-9][0-9]{0,18}", raw_event_id)
+        or int(raw_event_id) > 9223372036854775807
+    ):
+        return None, "delivery_identity_invalid"
+    user_id = raw_user_id
+    event_id = int(raw_event_id)
     membership = control.execute(
         "SELECT u.email_display,u.status,fm.status AS membership_status,fm.firm_role "
         "FROM users u JOIN firm_memberships fm ON fm.user_id=u.id "
@@ -294,7 +305,6 @@ def _still_authorized(
         return None, "reminder_preference_changed"
 
     kind = str(delivery["event_type"])
-    event_id = int(delivery["event_id"])
     due = str(delivery["due_date"])
     if kind == "task":
         event = tenant.execute(
