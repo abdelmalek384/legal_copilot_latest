@@ -103,7 +103,7 @@ class ReminderServiceTests(unittest.TestCase):
         for app_url in (
             "https://:443", "https://app.example.test:99999",
             "https://app.example.test:bad", "https://app example.test",
-            "https://app.example.test\\r\\n.evil",
+            "https://app.example.test\r\n.evil",
         ):
             with self.subTest(app_url=app_url):
                 with self.assertRaises(ReminderEmailError):
