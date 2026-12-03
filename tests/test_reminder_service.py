@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from database_runtime import DatabaseRuntime
-from tools.reminder_email import SMTPConfig
+from tools.reminder_email import ReminderEmailError, SMTPConfig
 from tools.reminder_outbox import ReminderOutboxError, claim_next, enqueue_plan, finish_attempt, retry_failed
 from tools.reminder_schedule import build_reminder_plan
 from tools.reminder_service import (
@@ -98,6 +98,21 @@ class ReminderServiceTests(unittest.TestCase):
             self.runtime, now=self.now, timezone_name="Africa/Cairo", send=False
         )
         self.assertEqual(report["reminders_planned"], 0)
+
+    def test_invalid_smtp_configuration_is_rejected_before_queue_writes(self):
+        invalid_smtp = SMTPConfig(
+            "smtp.example.test", 587, "not-an-email", "smtp-user", "test-password"
+        )
+        with self.assertRaises(ReminderEmailError):
+            run_scheduler(
+                self.runtime, now=self.now, timezone_name="Africa/Cairo",
+                send=True, smtp_config=invalid_smtp,
+                app_url="https://app.example.test",
+            )
+        self.assertEqual(
+            self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
+            0,
+        )
 
     def test_scheduler_rejects_invalid_send_limits_before_database_or_smtp_work(self):
         for limit in (0, -1, 1001, True, 1.5):
@@ -199,6 +214,28 @@ class ReminderServiceTests(unittest.TestCase):
         self.assertEqual(before, after)
         self.assertNotIn("reminder-user@example.test", str(report))
         self.assertNotIn("Private matter title", str(report))
+
+    def test_invalid_recipient_is_failed_before_smtp_without_ambiguous_lease(self):
+        self.control.execute(
+            "UPDATE users SET email_display=? WHERE id=?", ("not-an-email", self.user_id)
+        )
+        self.control.commit()
+        report = run_scheduler(
+            self.runtime, now=self.now, timezone_name="Africa/Cairo", send=True,
+            smtp_config=self.smtp, app_url="https://app.example.test", max_send=10,
+        )
+        self.assertEqual(report["failed"], 1)
+        self.assertEqual(report["ambiguous"], 0)
+        row = self.tenant.execute(
+            "SELECT status,last_error_code,lease_until,attempt_count FROM reminder_deliveries"
+        ).fetchone()
+        self.assertEqual(row["status"], "failed")
+        self.assertEqual(row["last_error_code"], "reminder_message_validation_failed")
+        self.assertIsNone(row["lease_until"])
+        attempt = self.tenant.execute("SELECT smtp_attempts,status,error_code FROM reminder_delivery_attempts").fetchone()
+        self.assertEqual(attempt["status"], "failed")
+        self.assertEqual(attempt["smtp_attempts"], 0)
+        self.assertEqual(attempt["error_code"], "reminder_message_validation_failed")
 
     def test_send_mode_queues_atomically_rechecks_authorization_and_records_acceptance(self):
         with patch(
