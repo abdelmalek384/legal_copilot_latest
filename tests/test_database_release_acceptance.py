@@ -499,7 +499,9 @@ class DatabaseReleaseAcceptanceTests(unittest.TestCase):
             manifest["gates"]["original_file_storage"]["evidence_ref"] = "مرجع دليل"
             path.write_bytes(json.dumps(manifest, ensure_ascii=False).encode("utf-8"))
             report = load_acceptance_manifest(path, now=self.now)
-        self.assertFalse(report["ready"])
+        # This fixture is otherwise a complete, current acceptance manifest;
+        # valid UTF-8 evidence text must not make it fail closed.
+        self.assertTrue(report["ready"])
         self.assertNotIn(
             "manifest_unreadable_or_invalid_json",
             {item["code"] for item in report["blockers"]},
