@@ -345,7 +345,7 @@ def _write_report_output(path: Path, output: str, runtime) -> None:
     # Exclusive creation fails for existing files and symlinks (including
     # dangling symlinks) instead of truncating a caller-selected target.
     with path.open("x", encoding="utf-8") as report_file:
-        report_file.write(output + "\\n")
+        report_file.write(output + chr(10))
 
 
 def run_scheduler(
@@ -579,7 +579,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.status:
             result = outbox_status(runtime)
             output = json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2)
-                if args.out:
+            if args.out:
                 _write_report_output(args.out, output, runtime)
             else:
                 print(output)
