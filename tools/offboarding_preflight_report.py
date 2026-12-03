@@ -150,9 +150,11 @@ def complete_offboarding_report(report: dict) -> dict:
         and payload["storage_backend"] in {"local", "s3"}
     )
     versioning_status = payload.get("s3_bucket_versioning_status")
+    storage_backend = payload.get("storage_backend")
     versioning_is_safe = (
-        versioning_status is None
-        or (isinstance(versioning_status, str) and versioning_status == "Disabled")
+        isinstance(versioning_status, str) and versioning_status == "Disabled"
+        if storage_backend == "s3"
+        else storage_backend == "local" and versioning_status is None
     )
     read_only_invariants_hold = (
         payload.get("production_purge_authorized") is False
