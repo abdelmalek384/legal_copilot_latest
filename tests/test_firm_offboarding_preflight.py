@@ -597,6 +597,26 @@ class FirmOffboardingPreflightTests(unittest.TestCase):
         self.assertFalse(malformed["purge_preflight_clear"])
 
         valid_counts = dict(malformed_counts, active_memberships=0)
+
+        # S3 cannot be considered clear if the bucket-versioning read is absent.
+        s3_without_versioning_evidence = dict(
+            valid_counts, storage_backend="s3", s3_bucket_versioning_status=None
+        )
+        s3_incomplete = complete_offboarding_report(s3_without_versioning_evidence)
+        self.assertEqual(s3_incomplete["status"], "blocked")
+        self.assertFalse(s3_incomplete["purge_preflight_clear"])
+        self.assertEqual(
+            s3_incomplete["findings"],
+            [{"code": "offboarding_preflight_report_incomplete"}],
+        )
+
+        # A local-backend report must not carry an unrelated S3 versioning state.
+        local_with_s3_state = dict(
+            valid_counts, storage_backend="local", s3_bucket_versioning_status="Disabled"
+        )
+        local_inconsistent = complete_offboarding_report(local_with_s3_state)
+        self.assertEqual(local_inconsistent["status"], "blocked")
+        self.assertFalse(local_inconsistent["purge_preflight_clear"])
         for field, value in (("storage_backend", {}), ("s3_bucket_versioning_status", {})):
             with self.subTest(field=field):
                 invalid_shape = dict(valid_counts, **{field: value})
