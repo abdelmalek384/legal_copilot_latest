@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- Reminder scheduler: fail closed on corrupted queued recipient/event identifiers and finalize them as pre-SMTP failures instead of leaking sender leases.
+
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
