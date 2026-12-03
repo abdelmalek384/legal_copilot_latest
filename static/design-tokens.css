@@ -2273,3 +2273,52 @@ html[lang="en"] #main>h2,html[lang="en"] .page-title{font-family:Georgia,"Times 
   flex-shrink: 0 !important;
   min-height: var(--tap-target);
 }
+
+/* Phase 4: Settings tabs, inline checkbox rows, Invoices & Getting-started polish */
+#main .settings-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 18px;
+  padding: 0 0 8px;
+}
+#main .settings-tabs button {
+  flex: 0 0 auto;
+  min-width: 96px;
+  min-height: var(--tap-target);
+  padding: 9px 16px;
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+}
+#main label.settings-checkbox-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+  min-height: var(--tap-target);
+  cursor: pointer;
+}
+#main label.settings-checkbox-row > input[type="checkbox"] {
+  flex: 0 0 18px !important;
+  width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  margin: 0 !important;
+}
+#main label.settings-checkbox-row > span {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  line-height: 1.5;
+}
+#main .setup-progress {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--line);
+}
+#main .setup-progress > div {
+  background: var(--ok);
+}
