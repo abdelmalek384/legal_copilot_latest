@@ -206,6 +206,12 @@ def finish_attempt(
         raise ReminderOutboxError("smtp_attempts must be an integer from 0 through 5")
     if result_status == "accepted_by_smtp" and smtp_attempts == 0:
         raise ReminderOutboxError("accepted_by_smtp requires at least one SMTP attempt")
+    if result_status == "accepted_by_smtp" and error_code is not None:
+        raise ReminderOutboxError("accepted_by_smtp cannot include an error code")
+    if result_status in {"failed", "ambiguous"} and error_code is None:
+        raise ReminderOutboxError("failed or ambiguous outcomes require an error code")
+    if result_status != "accepted_by_smtp" and provider_message_id is not None:
+        raise ReminderOutboxError("provider_message_id is only valid for accepted SMTP outcomes")
     if error_code is not None and (not isinstance(error_code, str) or not _ERROR_RE.fullmatch(error_code)):
         raise ReminderOutboxError("error_code must be a sanitized lowercase code")
     if provider_message_id is not None and (
