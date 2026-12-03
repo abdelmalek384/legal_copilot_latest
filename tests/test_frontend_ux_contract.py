@@ -2075,5 +2075,20 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("#main table th,#main table td{white-space:normal;overflow-wrap:anywhere;min-width:72px}", HTML)
         self.assertIn("#main table caption{white-space:normal;text-align:start}", HTML)
 
+
+    def test_research_scope_tabs_are_the_visible_accessible_scope_controls(self):
+        self.assertIn("className:'research-scope-tabs',role:'group'", HTML)
+        self.assertIn("tab.dataset.scope=value", HTML)
+        self.assertIn("scopeSelect.hidden=true", HTML)
+        self.assertIn("className:'research-composer-controls'", HTML)
+
+    def test_research_history_filter_restores_focus_and_selection_after_rerender(self):
+        start = HTML.index("const renderList=()=>{", HTML.index("const conversationFilter=h('input'"))
+        end = HTML.index("conversationFilter.oninput=renderList", start)
+        render_list = HTML[start:end]
+        self.assertIn("document.activeElement===conversationFilter", render_list)
+        self.assertIn("conversationFilter.focus({preventScroll:true})", render_list)
+        self.assertIn("conversationFilter.setSelectionRange", render_list)
+
 if __name__ == "__main__":
     unittest.main()
