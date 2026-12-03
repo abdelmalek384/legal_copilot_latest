@@ -60,6 +60,46 @@ class ReminderEmailTests(unittest.TestCase):
         self.assertEqual(result["attempts"], 3)
         self.assertEqual(self.sleep_calls, [2.0, 4.0])
 
+    def test_retries_transient_recipient_refusals_but_not_permanent_refusals(self):
+        calls = []
+
+        def transient_sender(config, message):
+            calls.append(1)
+            if len(calls) == 1:
+                raise smtplib.SMTPRecipientsRefused({
+                    "user@example.test": (451, b"temporary refusal")
+                })
+
+        result = send_reminder_email(
+            self.reminder, "user@example.test", "https://legal.example.test", self.config,
+            enabled=True, max_attempts=3, base_backoff_seconds=2,
+            send_once=transient_sender, sleep=self.sleeper,
+        )
+        self.assertEqual(result["status"], "accepted_by_smtp")
+        self.assertEqual(result["attempts"], 2)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(self.sleep_calls, [2.0])
+
+        calls.clear()
+        self.sleep_calls.clear()
+
+        def permanent_sender(config, message):
+            calls.append(1)
+            raise smtplib.SMTPRecipientsRefused({
+                "user@example.test": (550, b"permanent refusal")
+            })
+
+        failed = send_reminder_email(
+            self.reminder, "user@example.test", "https://legal.example.test", self.config,
+            enabled=True, max_attempts=3, base_backoff_seconds=2,
+            send_once=permanent_sender, sleep=self.sleeper,
+        )
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(failed["error_code"], "smtp_permanent_failure")
+        self.assertEqual(failed["attempts"], 1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.sleep_calls, [])
+
     def test_timeout_after_send_message_starts_is_ambiguous_and_never_retried(self):
         class FakeSMTP:
             def __enter__(self):
