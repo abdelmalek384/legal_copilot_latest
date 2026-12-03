@@ -99,6 +99,18 @@ class ReminderOutboxTests(unittest.TestCase):
                     )
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0], 0)
 
+    def test_accepted_smtp_requires_at_least_one_smtp_attempt(self):
+        enqueue_plan(self.db, self.plan, firm_id=self.firm_id, recipient_user_id=7)
+        claimed = claim_next(self.db, now=self.now)
+        with self.assertRaisesRegex(ValueError, "at least one SMTP attempt"):
+            finish_attempt(
+                self.db, claimed["id"], result_status="accepted_by_smtp",
+                smtp_attempts=0, now=self.now,
+            )
+        row = self.db.execute("SELECT status FROM reminder_deliveries").fetchone()
+        self.assertEqual(row["status"], "sending")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM reminder_delivery_attempts").fetchone()[0], 0)
+
     def test_accepted_smtp_result_is_durable_and_not_claimed_again(self):
         enqueue_plan(self.db, self.plan, firm_id=self.firm_id, recipient_user_id=7)
         claimed = claim_next(self.db, now=self.now)
