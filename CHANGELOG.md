@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- Offboarding preflight: require complete, internally consistent inventory fields before reporting a clear result.
+
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
 
 - Legal answer guard: add an always-on, cited English/Arabic negated-obligation consistency check with same-clause context matching; the broader claim-support heuristic remains opt-in.
