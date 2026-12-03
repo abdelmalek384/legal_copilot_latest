@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -494,9 +495,13 @@ class DatabaseReleaseAcceptanceTests(unittest.TestCase):
     def test_loader_reads_valid_utf8_manifest_bytes(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "valid.json"
-            path.write_text(json.dumps(self.manifest), encoding="utf-8")
+            manifest = json.loads(json.dumps(self.manifest))
+            manifest["gates"]["original_file_storage"]["evidence_ref"] = "مرجع دليل"
+            path.write_bytes(json.dumps(manifest, ensure_ascii=False).encode("utf-8"))
             report = load_acceptance_manifest(path, now=self.now)
-        self.assertFalse(report["ready"])
+        # This fixture is otherwise a complete, current acceptance manifest;
+        # valid UTF-8 evidence text must not make it fail closed.
+        self.assertTrue(report["ready"])
         self.assertNotIn(
             "manifest_unreadable_or_invalid_json",
             {item["code"] for item in report["blockers"]},
@@ -551,6 +556,7 @@ class DatabaseReleaseAcceptanceTests(unittest.TestCase):
             {(item["gate"], item["code"]) for item in report["blockers"]},
         )
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_loader_rejects_manifest_path_replacement_before_open(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

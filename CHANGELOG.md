@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
+
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
 
 - Legal answer guard: add an always-on, cited English/Arabic negated-obligation consistency check with same-clause context matching; the broader claim-support heuristic remains opt-in.
