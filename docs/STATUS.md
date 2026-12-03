@@ -2621,3 +2621,11 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Draft PR #2069 branch head `7a027469ab81ca7e79910acce5c8fd6a8f5ba18d` updates current navigation labels, matter sub-navigation selectors, research composer test setup and visible matter control locator; adds explicit accessible labels to rating/export actions and constrains evidence panel to the reference width.
 - Focused Python 3.12.16 CI passed 96 tests (48 document intelligence, 35 research inspector, 13 answer-tier). Full Tests and Non-database UX contracts still fail (229 tests, 31 failures, 12 errors). Browser run `46846733048` and CodeQL run `46846733106` were still running at checkpoint; dependency audit passed.
 - Frontend estimate remains 72% (0.0 pp); overall estimate remains 76.8% (0.0 pp). PR #2069 is draft/unmerged; no backend source-trust policy changed.
+
+
+## 2026-12-03 verification checkpoint
+
+- Rechecked current main (`7b7a5b7bdfea1a85d9ded39da4053e8c91310431`), issue #1903, PR #2068 and PR #2069. #2068 remains draft at `b81999dbb65540537c301629ed7fbb01cc81e4b2`; #2069 remains draft at `f6305e81bd43e82d968d010c907b1b3418be1e22`.
+- #2068 latest aggregate workflow `46847029679` failed; full Tests and browser jobs failed. CodeQL `46847029642` and dependency audit `46847029647` passed. Previously recorded 113/113 focused tests are from application-code head `74747b08cd5f7d6b4126b7e95db67df5d1361853` and must not be represented as a new run at the latest documentation head.
+- #2069 browser `46847304196` and Non-database `46847304256` failed; CodeQL `46847304094` and dependency audit `46847304115` passed.
+- Local clone attempt failed with DNS resolution (exit 128); no local tests. No progress percentage change. #1903 remains 86% draft; overall remains 76.8% recorded estimate; lawyer verification 0%; pilot NOT READY.
