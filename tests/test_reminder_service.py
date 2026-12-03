@@ -185,6 +185,29 @@ class ReminderServiceTests(unittest.TestCase):
              redirect_stdout(io.StringIO()):
             self.assertEqual(main(["--status"]), 0)
 
+    def test_cli_status_report_refuses_existing_output_and_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            existing = root / "existing.json"
+            existing.write_text("preserve existing report", encoding="utf-8")
+            with patch("tools.reminder_service.DatabaseRuntime.from_env", return_value=self.runtime):
+                result = main(["--status", "--out", str(existing)])
+            self.assertEqual(result, 2)
+            self.assertEqual(existing.read_text(encoding="utf-8"), "preserve existing report")
+
+            target = root / "target.txt"
+            link = root / "report-link.json"
+            target.write_text("preserve symlink target", encoding="utf-8")
+            try:
+                link.symlink_to(target)
+            except (NotImplementedError, OSError) as exc:
+                self.skipTest(f"symlink creation unavailable: {exc}")
+            with patch("tools.reminder_service.DatabaseRuntime.from_env", return_value=self.runtime):
+                result = main(["--status", "--out", str(link)])
+            self.assertEqual(result, 2)
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(target.read_text(encoding="utf-8"), "preserve symlink target")
+
     def test_status_report_is_read_only_and_contains_only_counts(self):
         plan = build_reminder_plan(
             [{"kind": "task", "event_id": str(self.task_id), "due_date": "2026-10-27", "is_complete": False}],
