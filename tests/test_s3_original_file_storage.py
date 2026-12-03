@@ -932,7 +932,7 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
 
     def test_s3_metadata_inventory_fails_closed_above_hard_row_limit(self):
         from unittest.mock import patch
-        import original_file_reconciliation as reconciliation
+        import original_file_s3_reconciliation as reconciliation
 
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "firm.sqlite3"
