@@ -115,6 +115,25 @@ class ReminderServiceTests(unittest.TestCase):
                     0,
                 )
 
+    def test_send_fails_closed_when_stored_reminder_preferences_are_invalid(self):
+        self.tenant.execute("PRAGMA ignore_check_constraints=ON")
+        self.tenant.execute(
+            "INSERT INTO reminder_preferences(user_id,email_enabled) VALUES(?,2)",
+            (self.user_id,),
+        )
+        self.tenant.commit()
+        with patch("tools.reminder_service.send_reminder_email") as sender:
+            with self.assertRaisesRegex(ReminderOutboxError, "preferences contain invalid values"):
+                run_scheduler(
+                    self.runtime, now=self.now, timezone_name="Africa/Cairo", send=True,
+                    smtp_config=self.smtp, app_url="https://app.example.test", max_send=10,
+                )
+        sender.assert_not_called()
+        self.assertEqual(
+            self.tenant.execute("SELECT COUNT(*) FROM reminder_deliveries").fetchone()[0],
+            0,
+        )
+
     def test_send_fails_closed_when_reminder_preferences_schema_is_missing(self):
         self.tenant.execute("DROP TABLE reminder_preferences")
         self.tenant.commit()
