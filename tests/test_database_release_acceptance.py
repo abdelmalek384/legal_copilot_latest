@@ -495,7 +495,9 @@ class DatabaseReleaseAcceptanceTests(unittest.TestCase):
     def test_loader_reads_valid_utf8_manifest_bytes(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "valid.json"
-            path.write_text(json.dumps(self.manifest), encoding="utf-8")
+            manifest = json.loads(json.dumps(self.manifest))
+            manifest["gates"]["original_file_storage"]["evidence_ref"] = "مرجع دليل"
+            path.write_bytes(json.dumps(manifest, ensure_ascii=False).encode("utf-8"))
             report = load_acceptance_manifest(path, now=self.now)
         self.assertFalse(report["ready"])
         self.assertNotIn(
