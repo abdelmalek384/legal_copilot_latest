@@ -1,5 +1,7 @@
 # Changelog — Legal Copilot
 
+- First-run API tests: provision the MFA key and enroll/confirm administrators when the enforced policy requires it.
+
 - macOS test compatibility: skip only tests that exercise Linux-only no-follow directory-descriptor or renameat2 syscalls.
 
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.

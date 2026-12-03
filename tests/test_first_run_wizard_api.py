@@ -1,6 +1,11 @@
 """First-run setup, profile isolation, health explanations, and fake SMTP delivery."""
+import base64
+import hashlib
+import hmac
 import os
+import struct
 import tempfile
+import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,6 +16,15 @@ from fastapi.testclient import TestClient
 
 import app
 from database_runtime import DatabaseRuntime
+
+
+def _totp_code(secret: str) -> str:
+    step = int(time.time()) // 30
+    raw = base64.b32decode(secret + "=" * ((8 - len(secret) % 8) % 8))
+    digest = hmac.new(raw, struct.pack(">Q", step), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    value = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+    return f"{value % 1_000_000:06d}"
 
 
 class FirstRunWizardApiTests(unittest.TestCase):
@@ -38,6 +52,7 @@ class FirstRunWizardApiTests(unittest.TestCase):
             "COPILOT_OBJECT_STORAGE_BACKEND": "local",
             "COPILOT_ENV": "development",
             "ADMIN_TOKEN": "first-run-test-admin-token-long-enough",
+            "MFA_ENCRYPTION_KEY": Fernet.generate_key().decode("ascii"),
         })
         app._database_runtime = None
         self.runtime = DatabaseRuntime.from_env()
@@ -59,6 +74,16 @@ class FirstRunWizardApiTests(unittest.TestCase):
             client = TestClient(app.app)
             login = client.post("/login", json={"email": email, "password": password})
             self.assertEqual(login.status_code, 200, login.text)
+            if login.json().get("mfa_enrollment_required"):
+                enrollment = client.post(
+                    "/account/mfa/enroll", json={"current_password": password}
+                )
+                self.assertEqual(enrollment.status_code, 200, enrollment.text)
+                confirmation = client.post(
+                    "/account/mfa/confirm",
+                    json={"current_password": password, "code": _totp_code(enrollment.json()["secret"])},
+                )
+                self.assertEqual(confirmation.status_code, 200, confirmation.text)
             self.clients[key] = client
 
     def tearDown(self):
