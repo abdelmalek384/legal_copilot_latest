@@ -248,6 +248,30 @@ def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, ob
     return result
 
 
+def _reject_excessive_json_nesting(payload: str, *, maximum_depth: int = 100) -> None:
+    """Reject deeply nested JSON before decoding can consume excessive parser resources."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in payload:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+            continue
+        if character == '"':
+            in_string = True
+        elif character in "[{":
+            depth += 1
+            if depth > maximum_depth:
+                raise AcceptanceManifestFileError("manifest_unreadable_or_invalid_json")
+        elif character in "]}":
+            depth = max(0, depth - 1)
+
+
 def _read_acceptance_manifest_file(path: Path) -> object:
     """Read a bounded regular file without following or racing a manifest symlink."""
     try:
@@ -280,6 +304,7 @@ def _read_acceptance_manifest_file(path: Path) -> object:
             decoded = payload.decode("utf-8")
         except UnicodeDecodeError as exc:
             raise AcceptanceManifestFileError("manifest_unreadable_or_invalid_json") from exc
+        _reject_excessive_json_nesting(decoded)
         try:
             return json.loads(decoded, object_pairs_hook=_reject_duplicate_json_keys)
         except (json.JSONDecodeError, RecursionError) as exc:
