@@ -2,32 +2,51 @@
 """Read-only S3-aware firm offboarding preflight; never deletes objects."""
 from __future__ import annotations
 
-import argparse
 import json
 import os
-import sys
 
 from database_runtime import DatabaseRuntime
 from s3_original_file_storage import S3PrivateObjectStore
 from tools.firm_offboarding_preflight import inspect_firm_offboarding
+from tools.offboarding_preflight_report import (
+    OffboardingArgumentParser,
+    complete_offboarding_report,
+    emit_offboarding_error,
+)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Read-only S3 offboarding preflight. This command never purges objects."
+    parser = OffboardingArgumentParser(
+        description="Read-only S3 offboarding preflight. This command never purges objects.",
+        storage_backend="s3",
+        command_name="S3 offboarding preflight",
     )
     parser.add_argument("--firm-id", type=int, required=True)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
     if os.environ.get("COPILOT_OBJECT_STORAGE_BACKEND", "").strip().lower() != "s3":
-        parser.error("set COPILOT_OBJECT_STORAGE_BACKEND=s3")
+        return emit_offboarding_error(
+            firm_id=args.firm_id,
+            storage_backend="s3",
+            error_code="backend_mismatch",
+            error_type="ConfigurationError",
+            json_output=args.json,
+            command_name="S3 offboarding preflight",
+        )
     bucket = os.environ.get("COPILOT_S3_BUCKET", "").strip()
     region = os.environ.get("COPILOT_S3_REGION", "").strip()
     kms_key_id = os.environ.get("COPILOT_S3_KMS_KEY_ID", "").strip()
     endpoint = os.environ.get("COPILOT_S3_ENDPOINT_URL", "").strip() or None
     if not bucket or not region or not kms_key_id:
-        parser.error("COPILOT_S3_BUCKET, COPILOT_S3_REGION, and COPILOT_S3_KMS_KEY_ID are required")
+        return emit_offboarding_error(
+            firm_id=args.firm_id,
+            storage_backend="s3",
+            error_code="configuration_incomplete",
+            error_type="ConfigurationError",
+            json_output=args.json,
+            command_name="S3 offboarding preflight",
+        )
 
     runtime = None
     try:
@@ -48,15 +67,24 @@ def main() -> int:
             args.firm_id,
             s3_store=store,
         )
-    except ImportError:
-        print("S3 offboarding preflight unavailable: AWS SDK is not installed", file=sys.stderr)
-        return 2
-    except Exception as exc:
-        print(
-            f"S3 offboarding preflight could not safely complete: {type(exc).__name__}",
-            file=sys.stderr,
+    except ImportError as exc:
+        return emit_offboarding_error(
+            firm_id=args.firm_id,
+            storage_backend="s3",
+            error_code="aws_sdk_unavailable",
+            error_type=type(exc).__name__,
+            json_output=args.json,
+            command_name="S3 offboarding preflight",
         )
-        return 2
+    except Exception as exc:
+        return emit_offboarding_error(
+            firm_id=args.firm_id,
+            storage_backend="s3",
+            error_code="preflight_incomplete",
+            error_type=type(exc).__name__,
+            json_output=args.json,
+            command_name="S3 offboarding preflight",
+        )
     finally:
         if runtime is not None:
             try:
@@ -64,12 +92,7 @@ def main() -> int:
             except Exception:
                 pass
 
-    payload = {
-        **report,
-        "findings": report["findings"],
-        "mutations_performed": 0,
-        "production_purge_authorized": False,
-    }
+    payload = complete_offboarding_report(report)
     if args.json:
         print(json.dumps(payload, sort_keys=True))
     else:
