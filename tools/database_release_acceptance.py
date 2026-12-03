@@ -282,7 +282,7 @@ def _read_acceptance_manifest_file(path: Path) -> object:
             raise AcceptanceManifestFileError("manifest_unreadable_or_invalid_json") from exc
         try:
             return json.loads(decoded, object_pairs_hook=_reject_duplicate_json_keys)
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, RecursionError) as exc:
             raise AcceptanceManifestFileError("manifest_unreadable_or_invalid_json") from exc
 
 
