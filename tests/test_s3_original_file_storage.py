@@ -930,6 +930,34 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             S3PrivateObjectStore(self.client, "private-matter-files", "")
 
+    def test_s3_metadata_inventory_fails_closed_above_hard_row_limit(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "firm.sqlite3"
+            db = sqlite3.connect(path)
+            db.executescript("""
+                CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
+                CREATE TABLE original_file_objects(
+                    object_id TEXT PRIMARY KEY, firm_id INTEGER NOT NULL, storage_backend TEXT NOT NULL,
+                    sha256 TEXT NOT NULL, byte_size INTEGER NOT NULL, state TEXT NOT NULL, purged_at TEXT
+                );
+                INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,12);
+            """)
+            digest = hashlib.sha256(b"bounded fixture").hexdigest()
+            db.executemany(
+                "INSERT INTO original_file_objects VALUES(?,?,?,?,?,'ready',NULL)",
+                [("a" * 32, 12, "s3", digest, 15), ("b" * 32, 12, "s3", digest, 15)],
+            )
+            db.commit()
+            db.close()
+            with patch.object(reconciliation, "_MAX_RECONCILIATION_METADATA_ROWS", 1):
+                with self.assertRaisesRegex(ValueError, "metadata row limit exceeded"):
+                    reconcile_s3_original_file_storage(
+                        self.store, [TenantDatabase(firm_id=12, path=path)]
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
