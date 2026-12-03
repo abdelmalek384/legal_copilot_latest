@@ -1,6 +1,6 @@
 # Changelog — Legal Copilot
 
-- Offboarding preflight: require complete, internally consistent inventory fields before reporting a clear result.
+- Offboarding preflight: require complete, internally consistent inventory fields and explicit disabled S3 versioning evidence before reporting clear.
 
 - Gazette importer: require an empty output directory and create candidate/report files exclusively without following symlinks or overwriting existing files.
 
