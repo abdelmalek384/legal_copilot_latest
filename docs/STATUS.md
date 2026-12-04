@@ -2629,3 +2629,13 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - #2068 latest aggregate workflow `46847029679` failed; full Tests and browser jobs failed. CodeQL `46847029642` and dependency audit `46847029647` passed. Previously recorded 113/113 focused tests are from application-code head `74747b08cd5f7d6b4126b7e95db67df5d1361853` and must not be represented as a new run at the latest documentation head.
 - #2069 browser `46847304196` and Non-database `46847304256` failed; CodeQL `46847304094` and dependency audit `46847304115` passed.
 - Local clone attempt failed with DNS resolution (exit 128); no local tests. No progress percentage change. #1903 remains 86% draft; overall remains 76.8% recorded estimate; lawyer verification 0%; pilot NOT READY.
+
+
+## 2026-12-04 exact-head verification
+
+- PR #2068 head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda` remains open/draft/unmerged. Issue #1903 remains open. PR #2051 is closed unmerged; PR #2069 remains open/draft.
+- Exact-head focused source-trust job `144114252015` in run `47066360052` passed 113 tests on GitHub-hosted Python 3.12.16: document intelligence 48, research inspector 35, source-matched answer tier 13, candidate retrieval 17. Commands and counts are in `docs/verification/TEST_LEDGER.md`.
+- Same-head CodeQL run `47066359616` and dependency audit `47066359726` passed.
+- Full Tests job `144114252541` failed: 229 tests, 31 failures, 12 errors at frontend UX/accessibility contract. Non-database job `144114250069` failed at frontend Arabic/English UX contract. Chromium job `144114277035` in browser run `47066359746` failed: 21 tests, 2 failures, 6 errors; history-filter focus regression remains explicit.
+- Local clone/runtime remains unavailable in this execution context; no local test run is claimed. #1903 remains 86% draft implementation (0 pp); overall recorded estimate remains 76.8% (0 pp), not independently recalculated. Lawyer verification 0%; pilot NOT READY.
+- No production or `verified_corpus` gate changed; no Law 14/2025 activation; no PR merged.
