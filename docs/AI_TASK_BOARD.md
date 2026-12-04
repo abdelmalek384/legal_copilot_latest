@@ -41,3 +41,12 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 - PR #2069 latest head `f6305e81bd43e82d968d010c907b1b3418be1e22`; browser run `46847304196` and Non-database run `46847304256` failed; CodeQL and dependency audit passed.
 - Local clone failed DNS resolution, exit 128; no local tests executed. Main remains `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`.
 - Overall repository estimate remains 76.8% (not independently recalculated); lawyer verification 0%; pilot NOT READY. PRs #2068/#2069 remain draft and unmerged.
+
+
+## 2026-12-04 checkpoint
+
+- P0 #1903: **86% draft implementation** (unchanged). Exact-head PR #2068 focused CI passed 113/113 on `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda` (GitHub Actions run `47066360052`, job `144114252015`, Python 3.12.16). No local test execution.
+- Remaining #1903 acceptance: independent security review; exact-version evidence/schema review; tenant and corpus isolation acceptance; owner-operated fictional-data Mac pilot; resolve unrelated frontend/full UX and browser blockers. Keep PR draft/unmerged.
+- Current #2068 aggregate: full Tests 229 tests, 31 failures, 12 errors; Non-database UX failed; browser 21 tests, 2 failures, 6 errors. CodeQL and dependency audit passed.
+- PR #2069 browser UX work remains unresolved; explicit current browser failure is loss of focus from research-history filter. Do not change legal retrieval policy to address UI failures.
+- Overall estimate remains 76.8% (recorded, not independently recalculated); lawyer verification 0%; pilot NOT READY.
