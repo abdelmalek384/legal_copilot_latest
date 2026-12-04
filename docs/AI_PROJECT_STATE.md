@@ -51,3 +51,10 @@ Re-read issue #1903, PR #2068, PR #2069, current main, and exact-head workflow a
 
 A fresh local clone again failed with exit 128 (`Could not resolve host: github.com`); no local tests were executed. No code change is safely justified without the checkout/test runtime in this run. Existing #1903 code remains subject to independent review, exact-head application test confirmation, UI/API isolation acceptance, and owner-operated fictional-data pilot. Do not treat prior-head focused CI as current-head evidence. Keep PRs draft/unmerged; no verified-corpus or production gate changed.
 
+
+## 2026-12-04 exact-head CI checkpoint
+
+- PR #2068 head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda`; issue #1903 remains open. PR #2068 remains open/draft/unmerged. PR #2051 is closed unmerged; PR #2069 remains open/draft.
+- Exact-head workflow run `47066360052`: focused job `144114252015` succeeded on GitHub-hosted Ubuntu/Python 3.12.16. Commands recorded in the job: `PYTHONPATH=. python tests/test_document_intelligence.py` (48 passed), `PYTHONPATH=. python tests/test_research_inspector.py` (35 passed), `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py` (13 passed), and `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` (17 passed): **113 passed** total, exit 0.
+- Same-head CodeQL run `47066359616` and dependency audit `47066359726` passed. Full Tests run `47066360052` failed at frontend UX/accessibility contract: 229 tests, 31 failures, 12 errors. Non-database run `47066359815` failed at frontend Arabic/English UX contract. Browser run `47066359746` failed: 21 tests, 2 failures, 6 errors; one explicit failure is research-history filtering dropping focus from the search field (browser test line 808).
+- No local checkout was acquired and no local tests were run. These are GitHub Actions results only. No application-code change was made in this checkpoint. #1903 remains 86% draft implementation; no percentage increase. Overall estimate remains 76.8% as previously recorded, not independently recalculated. Production and `verified_corpus` gates remain unchanged; pilot NOT READY.
