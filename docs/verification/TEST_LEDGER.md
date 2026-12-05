@@ -86,3 +86,16 @@ The current PR #2068 base remains `main` at `7b7a5b7bdfea1a85d9ded39da4053e8c913
 | 2026-12-04 | PR #2068 head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda`; runs `47066359616`, `47066359726` | GitHub Actions CodeQL and dependency audit | Both passed. | Security CI pass |
 
 No local tests were executed in this checkpoint. The focused 113/113 result is exact-head CI evidence only; full UX, Non-database and browser acceptance remain failed. No implementation percentage increase is justified.
+
+
+## 2026-12-05 — latest exact-head CI evidence
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-05 review; Actions run timestamp 2026-12-04 08:56–08:58 UTC | PR #2068 head `d32b6f6aa7deaa253db76efd189925a6611f117d`; focused run `47301920940`, job `144935310252` | `PYTHONPATH=. python tests/test_document_intelligence.py`; `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | GitHub Actions Python 3.12.16; 48 + 35 + 13 + 17 = **113 passed**, all commands OK, focused job success (exit 0). Env included `COPILOT_ENV=development` and counsel test allowlist ID 42. | Exact-head focused CI |
+| Same PR head | Dependency run `47301920982`, job `144935310297`; CodeQL run `47301920973`, jobs `144935420035`, `144935420388`, `144935420555` | Dependency tree audit; CodeQL Python, Bandit, JavaScript/TypeScript | All listed jobs success. | Exact-head security CI |
+| Same PR head | Full Tests run `47301920940`, job `144935310008`; Non-database run `47301920980`, job `144935309902` | Full and non-database UX contract steps | Both failed: 229 tests, 31 failures, 12 errors. | Exact-head CI failure |
+| Same PR head | Browser run `47301920967`, job `144935436668` | Browser acceptance, Chromium | 21 tests, 2 failures, 6 errors. Assertions: research layout/evidence controls and filter focus retention. Six Playwright locator/click/focus timeouts also occurred. | Exact-head browser CI failure |
+| Same PR head | Source and PR metadata read-back | GitHub read-back of issue #1903, PR #2068/#2069/#2050, retrieval tests and evidence adapter | #2068 draft/open/unmerged; #2069 draft/open/unmerged; #2050 merged. No new code authored in this checkpoint. | Inspection only |
+
+No local checkout or local test execution is claimed. The above tests ran in hosted GitHub Actions. Repeat focused CI confirms the current code path but does not resolve full UX/browser acceptance or establish legal-source rights, independent review, tenant acceptance or pilot readiness.
