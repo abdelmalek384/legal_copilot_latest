@@ -2583,3 +2583,68 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Direct-main commit: `9da78afdc3e5bea98b5fbaad795072e7b7d3d079`.
 - PR #2042 was reviewed and squash-merged as `039e7249ce365050977037d187f758005c411cb0`: the claim-support numeric tokenizer now recognizes Arabic percent symbol `٪` as a unit marker and adds regression coverage for matching `10٪` to `10 بالمئة` and rejecting evidence without the unit. Tests were authored but not executed; this is lexical consistency only.
 - Overall project readiness estimate remains **76.8%** (+0.0 pp) because neither repository tests nor app/tenant/browser acceptance have been executed. Lawyer verification remains **0%**; pilot remains **NOT READY**.
+
+
+## #1903 exact-version source-matched retrieval continuation — 2026-12-02
+
+- Rebased the source-matched retrieval work onto current `main` (`7b7a5b7bdfea1a85d9ded39da4053e8c91310431`) in branch `issue-1903-exact-version-retrieval-20261202`; opened draft PR [#2068](https://github.com/abdelmalek384/legal_copilot_latest/pull/2068). Branch head at this checkpoint: `3ccef136a2fb6be15dbaac18169b74e86b04f4b9`; compare: 13 commits ahead, 0 behind.
+- Corrected the stale integration description: `citation_provenance()` on current main already calls `load_source_match_evidence(c, version_id, source_id)` for the exact registry version/source. The remaining gap was the dedicated candidate-search scope, which main still returned as an empty list.
+- Added a separate `firm_test_source_matched` candidate query/dispatch. It requires the non-production feature flag, exact configured test firm and separate policy approval; binds each chunk to its registry document/version/source and latest evidence revision; requires all six permitted uses, matching registry/evidence dates and original hash, independent-copy identity/hash, complete article inventory, primary-source differences resolved, source/version permission evidence, and no lawyer-approval or failed-review event. Existing central permission-register and source-status gates remain in force.
+- Added an explicit SQL `chunks.case_id IS NULL` restriction and public-scope matter rejection. Candidate hits remain `verified=false`, `in_force=false`, `applies_as_of=false`, and pending review. `verified_corpus`, production gates and legal verification flags are unchanged.
+- Hardened `source_match_evidence_ready()` to require the evidence packet's version ID to match the hit/provenance version; nested registry provenance, when present, must carry matching source and version IDs. Added synthetic regressions for packet-version rebinding, missing nested registry identity and matter-linked chunk exclusion.
+- Registered the candidate retrieval test module in the focused Python 3.12 workflow and explicit security regression matrix.
+- Prior code-equivalent PR #2051 CI (source head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`) passed 111 focused tests in Python 3.12.16, but this is **not** exact-head evidence for #2068. The prior full Tests job failed (228 tests, 31 failures, 12 errors) and browser acceptance failed (21 tests, 2 failures, 6 errors). Exact-head CI for #2068 is pending.
+- Local checkout attempt failed with exit 128 because DNS could not resolve `github.com`; no local repository tests were run.
+- PR #2051 was closed unmerged and its branch was 55 ahead / 129 behind current main; it was not reused. PR #2050 remains merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`.
+- Progress: #1903 remains **82% draft implementation** (0.0 pp change); exact-head tests/review remain pending. Whole-project estimate remains the latest repository-recorded **76.8%** (not independently recalculated). Lawyer verification remains **0%**. Pilot remains **NOT READY**.
+
+
+## #1903 exact-version retrieval — CI remediation checkpoint (2026-12-02)
+
+- Current main at checkpoint: `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Active draft PR #2068 branch `issue-1903-exact-version-retrieval-20261202`, code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`.
+- Exact-head focused CI passed 113/113 tests on Python 3.12.16 (run `46845323646`, job `143336016929`): 48 document-intelligence, 35 research-inspector, 13 answer-tier, 17 candidate-retrieval. This includes public search dispatch in shared/separate runtime fixtures and optional combined-schema matter exclusion.
+- CI first found two defects and they were corrected: answer preflight now carries exact hit/provenance version identity into the trust classifier; candidate query now introspects the schema and only adds `chunks.case_id IS NULL` when that column exists. The isolated legal_corpus profile keeps corpus chunks separate from matter chunks without a nonexistent column.
+- Security workflows: CodeQL and dependency audit passed on the same code head. Full Tests still fails at frontend UX/accessibility (229 tests, 31 failures, 12 errors); Non-database safety fails at frontend Arabic/English UX contract; Browser acceptance fails (21 tests, 2 failures, 6 errors).
+- PR #2050 was reviewed: merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; exact-head focused source-trust CI passed 96 tests, CodeQL/dependency audit passed, but full UX/browser suites remained failing.
+- Local clone attempt still fails DNS (exit 128); no local repository tests. Owner-operated fictional-data Mac pilot and independent review remain outstanding.
+- #1903 implementation estimate: **86%** (+4 percentage points). Overall project estimate remains **76.8%** (+0.0 pp). Lawyer verification **0%**; pilot **NOT READY**. No Law 14/2025 activation or verified-corpus/production gate relaxation.
+
+
+## PR #2068 documentation-only exact-head rerun — 2026-12-02
+
+- Documentation-only head `ef40912a48ff65a668a8ebc37715d89ab6ce2721` repeated the focused source-trust job successfully: 113/113 tests, Python 3.12.16, job `143337906775` in run `46845882514`. CodeQL and dependency audit also passed. Application code is unchanged from code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`.
+- Full Tests and Non-database safety still fail at frontend UX contracts. Browser acceptance run `46845882575` was still running at the time of this update; do not claim a result until its job concludes.
+
+
+## P1 research UI acceptance follow-up — 2026-12-02
+
+- Draft PR #2069 branch head `7a027469ab81ca7e79910acce5c8fd6a8f5ba18d` updates current navigation labels, matter sub-navigation selectors, research composer test setup and visible matter control locator; adds explicit accessible labels to rating/export actions and constrains evidence panel to the reference width.
+- Focused Python 3.12.16 CI passed 96 tests (48 document intelligence, 35 research inspector, 13 answer-tier). Full Tests and Non-database UX contracts still fail (229 tests, 31 failures, 12 errors). Browser run `46846733048` and CodeQL run `46846733106` were still running at checkpoint; dependency audit passed.
+- Frontend estimate remains 72% (0.0 pp); overall estimate remains 76.8% (0.0 pp). PR #2069 is draft/unmerged; no backend source-trust policy changed.
+
+
+## 2026-12-03 verification checkpoint
+
+- Rechecked current main (`7b7a5b7bdfea1a85d9ded39da4053e8c91310431`), issue #1903, PR #2068 and PR #2069. #2068 remains draft at `b81999dbb65540537c301629ed7fbb01cc81e4b2`; #2069 remains draft at `f6305e81bd43e82d968d010c907b1b3418be1e22`.
+- #2068 latest aggregate workflow `46847029679` failed; full Tests and browser jobs failed. CodeQL `46847029642` and dependency audit `46847029647` passed. Previously recorded 113/113 focused tests are from application-code head `74747b08cd5f7d6b4126b7e95db67df5d1361853` and must not be represented as a new run at the latest documentation head.
+- #2069 browser `46847304196` and Non-database `46847304256` failed; CodeQL `46847304094` and dependency audit `46847304115` passed.
+- Local clone attempt failed with DNS resolution (exit 128); no local tests. No progress percentage change. #1903 remains 86% draft; overall remains 76.8% recorded estimate; lawyer verification 0%; pilot NOT READY.
+
+
+## 2026-12-04 exact-head verification
+
+- PR #2068 head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda` remains open/draft/unmerged. Issue #1903 remains open. PR #2051 is closed unmerged; PR #2069 remains open/draft.
+- Exact-head focused source-trust job `144114252015` in run `47066360052` passed 113 tests on GitHub-hosted Python 3.12.16: document intelligence 48, research inspector 35, source-matched answer tier 13, candidate retrieval 17. Commands and counts are in `docs/verification/TEST_LEDGER.md`.
+- Same-head CodeQL run `47066359616` and dependency audit `47066359726` passed.
+- Full Tests job `144114252541` failed: 229 tests, 31 failures, 12 errors at frontend UX/accessibility contract. Non-database job `144114250069` failed at frontend Arabic/English UX contract. Chromium job `144114277035` in browser run `47066359746` failed: 21 tests, 2 failures, 6 errors; history-filter focus regression remains explicit.
+- Local clone/runtime remains unavailable in this execution context; no local test run is claimed. #1903 remains 86% draft implementation (0 pp); overall recorded estimate remains 76.8% (0 pp), not independently recalculated. Lawyer verification 0%; pilot NOT READY.
+- No production or `verified_corpus` gate changed; no Law 14/2025 activation; no PR merged.
+
+
+## Engineering checkpoint — 2026-12-05 — #1903 and acceptance status
+
+- Current PR #2068 head read from GitHub: `d32b6f6aa7deaa253db76efd189925a6611f117d`. Focused source-trust CI passed 113/113 on Python 3.12.16 (run `47301920940`, job `144935310252`); dependency audit and CodeQL/Bandit Python and JavaScript/TypeScript jobs passed (runs `47301920982` and `47301920973`).
+- Full Tests and Non-database UX each failed: 229 tests, 31 failures, 12 errors (runs `47301920940` and `47301920980`). Browser acceptance failed 21 tests with 2 failures and 6 errors (run `47301920967`). The research filter-focus assertion still fails; layout/evidence controls assertion fails; additional Playwright locator/focus timeouts affect accessibility smoke, CSV, owner workflow, navigation and inspector tests.
+- #1903 remains 86% draft implementation; no percentage increase this checkpoint. Overall 76.8% remains the last repository-recorded estimate and is not independently recalculated. Lawyer verification remains 0%; owner-operated fictional-data pilot and independent review remain outstanding.
+- PR #2068/#2069 remain draft and unmerged; PR #2050 is merged. No production/verified-corpus gate was changed; no Law 14/2025 activation or rights inference. Pilot NOT READY.
+- Hosted CI was available; local checkout is not established. Do not describe these Actions runs as local execution.

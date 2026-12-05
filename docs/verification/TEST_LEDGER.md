@@ -10,3 +10,92 @@ Evidence log; no retroactive certification.
 
 ## Evidence requirements
 Record exact commit SHA, supported runtime, command, exit status, test output/count, and whether local or CI. Separate source inspection, synthetic harnesses, CI, staging, and live acceptance. Never claim unexecuted tests passed.
+
+
+## 2026-12-02 — #1903 rebased implementation checkpoint
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-02 | Current main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431` | GitHub source read-back of issue #1903, PRs #1902/#2051/#2050, provenance adapter, search dispatch, trust helper and project docs | Confirmed `citation_provenance()` already loads exact version/source evidence; main search scope still returned no candidates. PR #2051 is closed unmerged and 55 ahead / 129 behind. | Inspection only |
+| 2026-12-02 | PR #2068 head `3ccef136a2fb6be15dbaac18169b74e86b04f4b9` | GitHub contents-API code changes on branch based on main; compare reports 13 ahead / 0 behind | Added isolated candidate query/dispatch, case-linked-row exclusion, strict packet-to-hit/provenance version binding, synthetic regressions and CI/security-matrix registration. Exact-head tests not yet executed. | Authored implementation; pending CI |
+| 2026-12-02 | Local checkout attempt | `git clone --filter=blob:none --no-checkout https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` | Exit 128; `Could not resolve host: github.com`. No local tests executed. | Environment blocker |
+| 2026-12-01 | Prior code-equivalent PR #2051 source head `16dc4ef86ffadd576d890fbb94f36eb56ff19802`; Actions run `46608482985`, job `142507272664` | `PYTHONPATH=. python tests/test_document_intelligence.py`; `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | Python 3.12.16; 48 + 35 + 13 + 15 = 111 tests passed; job exit 0. This does not verify PR #2068. | Prior-branch focused CI |
+| 2026-12-01 | Same prior Actions run `46608482985`, job `142507272145` | Full Tests workflow; frontend UX/accessibility step | 228 tests, 31 failures, 12 errors; job failed and later sequential steps skipped. | Prior-branch CI failure |
+| 2026-12-01 | Browser Actions run `46608482966`, job `142508524150` | Browser acceptance workflow | 21 tests, 2 failures, 6 errors; research controls/Arabic text and focus-retention assertions failed. | Prior-branch browser failure |
+| 2026-12-01 | Prior code-equivalent source head `16dc4ef86ffadd576d890fbb94f36eb56ff19802` | CodeQL run `46608482965`; dependency audit run `46608482975` | Both completed successfully on prior code-equivalent head only. | Prior-branch security CI |
+
+## Evidence requirements
+
+Record exact commit SHA, supported runtime, command, exit status, test output/count, and whether local or CI. Separate source inspection, synthetic harnesses, CI, staging, and live acceptance. Never claim unexecuted tests passed.
+
+
+## 2026-12-02 — PR #2050 historical CI review
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-02 review of 2026-11-29 run | PR #2050 source head `af9a9c3c50caf9435ead45305f43b81c40dc931f`; run `46244140013`, focused job `141287346344` | Four workflow commands: document intelligence, research inspector, source-matched answer tier (Python 3.12.16) | 48 + 35 + 13 = **96 passed**, exit 0. | Exact-head focused CI |
+| Same PR #2050 head | Run `46244140013`, full test job `141287346231`; run `46244139990`, non-database job `141287345936` | Full and non-database workflows | Each failed at frontend UX contract: 226 tests, 29 failures, 12 errors. | CI failure |
+| Same PR #2050 head | Browser run `46244140091`, job `141287346253` | Browser acceptance | 21 tests, 2 failures, 6 errors. | Browser CI failure |
+| Same PR #2050 head | CodeQL run `46244140007`; dependency audit `46244139995` | GitHub Actions security workflows | Both passed. | Security CI |
+| Merge | PR #2050 merge commit `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96` | GitHub PR read-back | Merged; no further merge action taken. | Integration evidence |
+
+## 2026-12-02 — PR #2068 exact-head integration and CI remediation
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-02 | PR #2068 head `44231818af5306dcd1950e2a0cf21c2a95a77c66`; run `46842666100`, focused job `143326935634` | Python 3.12.16 focused workflow | Document intelligence 48 and research inspector 35 passed; answer-tier 3/13 failed because `ask()` omitted exact hit/provenance version identity; retrieval step skipped. | Exact-head CI failure |
+| 2026-12-02 | PR #2068 head `b1481e7d73ca8e2ea8192625b9280080347c1ec0`; run `46845024397`, focused job `143334998396` | Python 3.12.16 candidate retrieval module | Answer-tier 13 passed; retrieval 17 tests failed (5 failures, 1 error). Root cause: query assumed `chunks.case_id` existed in isolated legal_corpus profile. | Exact-head CI failure |
+| 2026-12-02 | PR #2068 head `74747b08cd5f7d6b4126b7e95db67df5d1361853`; run `46845323646`, focused job `143336016929` | `PYTHONPATH=. python tests/test_document_intelligence.py`; `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | Python 3.12.16: 48 + 35 + 13 + 17 = **113 passed**, exit 0. | Exact-head focused CI pass |
+| Same PR #2068 head | Run `46845323646`, full test job `143336017590` | Full Tests workflow | Failed frontend UX/accessibility contract: 229 tests, 31 failures, 12 errors. | Exact-head CI failure |
+| Same PR #2068 head | Non-database run `46845323558`, job `143336011745` | Non-database safety regression | Failed frontend Arabic/English UX contract. | Exact-head CI failure |
+| Same PR #2068 head | Browser run `46845323651`, job `143336085059` | Browser acceptance | 21 tests, 2 failures, 6 errors; stale navigation/research-control selectors, subtitle/layout assertions and focus-retention contract remain. | Exact-head browser failure |
+| Same PR #2068 head | CodeQL run `46845323624`; dependency audit run `46845323781` | GitHub Actions security workflows | Both passed. | Security CI |
+| 2026-12-02 | Local checkout | `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` | Exit 128: DNS could not resolve `github.com`; no local repository tests executed. | Environment blocker |
+
+The 113-test focused CI pass verifies only the source-trust/candidate-retrieval focused job. It does not satisfy full application UX, browser, owner-operated Mac pilot, production, external rights, lawyer-review, or release acceptance.
+
+
+| 2026-12-02 | PR #2068 documentation-only head `ef40912a48ff65a668a8ebc37715d89ab6ce2721` | Run `46845882514`, focused job `143337906775`; CodeQL `46845882480`; dependency audit `46845882500` | Focused job reran 113/113 tests successfully; CodeQL and dependency audit passed. Full Tests and Non-database UX jobs failed; browser job `143337905864` was still in progress at this ledger update. No application code changed after code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`. | Documentation-only exact-PR-head CI |
+
+
+## 2026-12-02 — P1 research UI acceptance continuation
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-02 | PR #2069 head `7a027469ab81ca7e79910acce5c8fd6a8f5ba18d`; run `46846732986`, focused job `143340821278` | Python 3.12.16 focused workflow | Document intelligence 48 + research inspector 35 + answer-tier 13 = **96 passed**. | Exact-head focused CI |
+| 2026-12-02 | Same PR #2069 head | Full Tests job `143340820852`; Non-database job `143340825953` | Full UX/accessibility and Arabic/English UX contracts failed; full test output: 229 tests, 31 failures, 12 errors. | CI failure |
+| 2026-12-02 | Same PR #2069 head | Browser run `46846733048`; dependency audit `46846732947`; CodeQL `46846733106` | Browser and CodeQL still running at checkpoint; dependency audit passed. | Pending / security CI |
+
+No frontend completion percentage increase is awarded until browser and full UX acceptance pass.
+
+
+## 2026-12-03 — scheduled continuation verification
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-03 | PR #2068 head `b81999dbb65540537c301629ed7fbb01cc81e4b2`; run `46847029679` | `fetch_commit_workflow_runs` for exact head | Workflow completed with conclusion `failure`; focused source-trust job is not represented by this failing aggregate. Dependency audit `46847029647` and CodeQL `46847029642` passed; full Tests `46847029636` failed; browser run `46847029678` failed. | Exact-head workflow status |
+| 2026-12-03 | PR #2069 head `f6305e81bd43e82d968d010c907b1b3418be1e22`; run `46847304196` | `fetch_commit_workflow_runs` and job lookup | Browser run completed `failure` (Chromium job); Non-database run `46847304256` completed `failure`; dependency audit `46847304115` and CodeQL `46847304094` passed. | Exact-head workflow status |
+| 2026-12-03 | Local runtime | `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` | Exit 128: `Could not resolve host: github.com`; no local tests executed. | Environment blocker |
+
+The current PR #2068 base remains `main` at `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`, also the latest main commit observed. No new application-code change or percentage increase was made in this checkpoint. Keep PR #2068 and #2069 draft/unmerged. Pilot NOT READY.
+
+| 2026-12-04 | PR #2068 exact head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda`; run `47066360052`, focused job `144114252015` | GitHub Actions, Ubuntu hosted runner, Python 3.12.16; `PYTHONPATH=. python tests/test_document_intelligence.py`; `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | 48 + 35 + 13 + 17 = **113 passed**, job success (exit 0). Exact PR-head focused evidence. | CI pass |
+| 2026-12-04 | PR #2068 head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda`; run `47066360052`, full-test job `144114252541` | GitHub Actions full Tests job | Failed frontend UX/accessibility contract: 229 tests, 31 failures, 12 errors. | CI failure |
+| 2026-12-04 | PR #2068 head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda`; run `47066359815`, job `144114250069` | GitHub Actions Non-database safety regression | Failed at frontend Arabic/English UX contract; source permission register, acquisition/release readiness and collection safety steps passed before failure. | CI failure |
+| 2026-12-04 | PR #2068 head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda`; run `47066359746`, Chromium job `144114277035` | GitHub Actions browser acceptance | Failed: 21 tests, 2 failures, 6 errors. Explicit failure: `test_research_scopes_keep_metadata_and_firm_documents_separate`, assertion that history filtering must retain search-field focus (line 808). | CI failure |
+| 2026-12-04 | PR #2068 head `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda`; runs `47066359616`, `47066359726` | GitHub Actions CodeQL and dependency audit | Both passed. | Security CI pass |
+
+No local tests were executed in this checkpoint. The focused 113/113 result is exact-head CI evidence only; full UX, Non-database and browser acceptance remain failed. No implementation percentage increase is justified.
+
+
+## 2026-12-05 — latest exact-head CI evidence
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-05 review; Actions run timestamp 2026-12-04 08:56–08:58 UTC | PR #2068 head `d32b6f6aa7deaa253db76efd189925a6611f117d`; focused run `47301920940`, job `144935310252` | `PYTHONPATH=. python tests/test_document_intelligence.py`; `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | GitHub Actions Python 3.12.16; 48 + 35 + 13 + 17 = **113 passed**, all commands OK, focused job success (exit 0). Env included `COPILOT_ENV=development` and counsel test allowlist ID 42. | Exact-head focused CI |
+| Same PR head | Dependency run `47301920982`, job `144935310297`; CodeQL run `47301920973`, jobs `144935420035`, `144935420388`, `144935420555` | Dependency tree audit; CodeQL Python, Bandit, JavaScript/TypeScript | All listed jobs success. | Exact-head security CI |
+| Same PR head | Full Tests run `47301920940`, job `144935310008`; Non-database run `47301920980`, job `144935309902` | Full and non-database UX contract steps | Both failed: 229 tests, 31 failures, 12 errors. | Exact-head CI failure |
+| Same PR head | Browser run `47301920967`, job `144935436668` | Browser acceptance, Chromium | 21 tests, 2 failures, 6 errors. Assertions: research layout/evidence controls and filter focus retention. Six Playwright locator/click/focus timeouts also occurred. | Exact-head browser CI failure |
+| Same PR head | Source and PR metadata read-back | GitHub read-back of issue #1903, PR #2068/#2069/#2050, retrieval tests and evidence adapter | #2068 draft/open/unmerged; #2069 draft/open/unmerged; #2050 merged. No new code authored in this checkpoint. | Inspection only |
+
+No local checkout or local test execution is claimed. The above tests ran in hosted GitHub Actions. Repeat focused CI confirms the current code path but does not resolve full UX/browser acceptance or establish legal-source rights, independent review, tenant acceptance or pilot readiness.

@@ -1,19 +1,60 @@
 # AI Task Board — Legal for Today
 
-Checkpoint: 2026-11-28. Continuity baseline merged in #2048 (`2a16454`). Estimates are task-oriented, not release readiness.
+Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimates are task-oriented, not release-readiness scores.
 
 | Priority | Task | Status | Next acceptance |
 |---|---|---|---|
-| P0 | #1903 source-matched corpus adapter/retrieval integration | <escape>0% implementation in this session</escape>; target identified | Exact evidence package bound to version/source; candidate query isolated to gated test-firm; synthetic regressions; Python 3.12 tests |
-| P0 | #1902 source-status classifier dependency | Draft/unmerged | Review exact-head tests/CI and earlier blockers before integration |
-| P0 | Tenant/storage security acceptance | Outstanding | Supported runtime, exact regression, live adapter/recovery evidence |
-| P0 | Legal rights, authenticity, status and lawyer review | Outstanding | Explicit rights and reviewer evidence; lawyer verification 0 |
-| P1 | MFA/SMTP/staging acceptance | Outstanding | Real staging acceptance |
-| P1 | Browser/accessibility/two-firm acceptance | Outstanding | Exact-head browser suite and manual firm workflow |
-| P1 | Corpus coverage/provenance report | Outstanding | Reconcile corpus scope and provenance |
+| P0 | #1903 source-matched corpus retrieval | 86% draft implementation on [PR #2068](https://github.com/abdelmalek384/legal_copilot_latest/pull/2068); exact-head focused CI 113/113 pass; full UX/browser acceptance still fails | Python 3.12 focused tests on current head; exact packet/hit/provenance binding; matter-row exclusion; test-firm and separate-runtime isolation; local fictional-data Mac run |
+| P0 | #1902 source-status classifier prerequisite | Merged at `aa4081bb36c2455858950274ff718627231c87b4` | Preserve classifier contract; no additional scope relaxation |
+| P0 | Tenant/storage security acceptance | Outstanding | Supported runtime, cross-firm regression execution, recovery and restore evidence |
+| P0 | Legal rights, authenticity, status and lawyer review | Outstanding; lawyer verification 0% | Explicit source-specific reuse rights and independent lawyer review; no inferred permissions |
+| P1 | Frontend/browser/accessibility acceptance | Active draft [PR #2069](https://github.com/abdelmalek384/legal_copilot_latest/pull/2069); focused 96 tests passed, full UX/browser acceptance still pending/failing | Verify current nav/matter selectors, research controls, accessible labels and evidence-panel geometry; rerun full UX/browser suite |
+| P1 | MFA/SMTP/staging acceptance | Outstanding | Real staging acceptance and documented operational controls |
+| P1 | Corpus coverage/provenance report | Outstanding | Reconcile corpus scope, source coverage and version provenance |
+
+## #1903 branch continuity
+
+- PR #2051 is closed unmerged; its branch was 55 commits ahead and 129 behind current main. It is not the active integration branch.
+- PR #2068 is based on current main and is PR #2068 code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`; latest documentation-only head `ef40912a48ff65a668a8ebc37715d89ab6ce2721`. Focused CI passed 113 tests on both; full frontend UX and browser acceptance remain blockers.
+- Current `citation_provenance()` already loads the exact source/version evidence packet. PR #2068 adds candidate retrieval plus strict packet-to-hit identity validation; two CI-discovered defects were fixed and the focused suite now passes.
+- Candidate chunks remain unverified and not in force; no production or `verified_corpus` relaxation; Law 14/2025 remains inactive.
+
+## Latest verification (2026-12-02)
+
+- PR #2068 head `74747b08cd5f7d6b4126b7e95db67df5d1361853`: focused Python 3.12.16 CI 113/113 pass; CodeQL and dependency audit pass. Full UX contract (229 tests, 31 failures, 12 errors), non-database UX contract and browser acceptance (21 tests, 2 failures, 6 errors) still fail.
+- PR #2050 merged; its exact-head focused source-trust tests passed 96/96, but full UX/browser CI remained failing.
+- Local checkout remains blocked by DNS; no local repository tests executed. Owner-operated fictional-data Mac test remains outstanding.
+- #1903: 86% implementation (+4 pp). Overall project estimate remains 76.8% (0.0 pp). Lawyer verification 0%; pilot NOT READY.
 
 ## Operating rules
+
 - Source read-back/static review is not test execution.
-- Record SHA, runtime, command, outcome and execution context.
-- Do not loosen verified-corpus or tenant-isolation policy.
-- Avoid main writes; branch and PR integration.
+- Record exact SHA, runtime, command, exit status, output/count, and whether local or CI.
+- Do not count prior-branch CI as exact-head evidence for PR #2068.
+- Do not loosen verified-corpus, production, or tenant-isolation policy.
+- Do not merge without explicit authorization.
+
+
+## 2026-12-03 checkpoint
+
+- #1903 implementation remains **86% draft**; no increase this run. PR #2068 latest head `b81999dbb65540537c301629ed7fbb01cc81e4b2`; focused 113/113 evidence belongs to application-code head `74747b08cd5f7d6b4126b7e95db67df5d1361853`, not a newly changed application head. Latest aggregate run `46847029679` failed (full Tests and browser); CodeQL and dependency audit passed.
+- PR #2069 latest head `f6305e81bd43e82d968d010c907b1b3418be1e22`; browser run `46847304196` and Non-database run `46847304256` failed; CodeQL and dependency audit passed.
+- Local clone failed DNS resolution, exit 128; no local tests executed. Main remains `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`.
+- Overall repository estimate remains 76.8% (not independently recalculated); lawyer verification 0%; pilot NOT READY. PRs #2068/#2069 remain draft and unmerged.
+
+
+## 2026-12-04 checkpoint
+
+- P0 #1903: **86% draft implementation** (unchanged). Exact-head PR #2068 focused CI passed 113/113 on `0e44c4c0c185c6178d38c1459497f3e5bb0a2bda` (GitHub Actions run `47066360052`, job `144114252015`, Python 3.12.16). No local test execution.
+- Remaining #1903 acceptance: independent security review; exact-version evidence/schema review; tenant and corpus isolation acceptance; owner-operated fictional-data Mac pilot; resolve unrelated frontend/full UX and browser blockers. Keep PR draft/unmerged.
+- Current #2068 aggregate: full Tests 229 tests, 31 failures, 12 errors; Non-database UX failed; browser 21 tests, 2 failures, 6 errors. CodeQL and dependency audit passed.
+- PR #2069 browser UX work remains unresolved; explicit current browser failure is loss of focus from research-history filter. Do not change legal retrieval policy to address UI failures.
+- Overall estimate remains 76.8% (recorded, not independently recalculated); lawyer verification 0%; pilot NOT READY.
+
+
+## 2026-12-05 checkpoint
+
+- PR #2068 current head at inspection: `d32b6f6aa7deaa253db76efd189925a6611f117d`; base recorded by PR: `7b7a5b7bdfea1a85d9ded39da4053e8c91310431` (verify actual base separately before rebase). Focused CI passed 113/113, Python 3.12.16; CodeQL (Python, Bandit, JS/TS) and dependency audit passed on the same head.
+- Exact-head aggregate acceptance remains failed: Full Tests 229 tests, 31 failures, 12 errors; Non-database UX 229 tests, 31 failures, 12 errors; browser 21 tests, 2 failures, 6 errors. Browser failures specifically include research layout/evidence controls and filter focus retention; other errors are Playwright locator/focus timeouts.
+- PR #2069 remains draft/open/unmerged at `f6305e81bd43e82d968d010c907b1b3418be1e22`; its prior focused 96 tests are not new evidence for current #2068. PR #2050 is merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`.
+- #1903 remains 86% draft implementation; overall estimate 76.8% is not recalculated; legal review and owner-operated fictional-data pilot remain outstanding. Production and verified-corpus gates unchanged. Pilot NOT READY.
