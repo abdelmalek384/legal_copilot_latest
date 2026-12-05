@@ -54,7 +54,7 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 
 ## 2026-12-05 checkpoint
 
-- PR #2068 current head at inspection: `d32b6f6aa7deaa253db76efd189925a6611f117d`; base recorded by PR: `7b7a5b7bdfea1a85a608570fdddd3144dc910c6b` (verify actual base separately before rebase). Focused CI passed 113/113, Python 3.12.16; CodeQL (Python, Bandit, JS/TS) and dependency audit passed on the same head.
+- PR #2068 current head at inspection: `d32b6f6aa7deaa253db76efd189925a6611f117d`; base recorded by PR: `7b7a5b7bdfea1a85d9ded39da4053e8c91310431` (verify actual base separately before rebase). Focused CI passed 113/113, Python 3.12.16; CodeQL (Python, Bandit, JS/TS) and dependency audit passed on the same head.
 - Exact-head aggregate acceptance remains failed: Full Tests 229 tests, 31 failures, 12 errors; Non-database UX 229 tests, 31 failures, 12 errors; browser 21 tests, 2 failures, 6 errors. Browser failures specifically include research layout/evidence controls and filter focus retention; other errors are Playwright locator/focus timeouts.
 - PR #2069 remains draft/open/unmerged at `f6305e81bd43e82d968d010c907b1b3418be1e22`; its prior focused 96 tests are not new evidence for current #2068. PR #2050 is merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`.
 - #1903 remains 86% draft implementation; overall estimate 76.8% is not recalculated; legal review and owner-operated fictional-data pilot remain outstanding. Production and verified-corpus gates unchanged. Pilot NOT READY.
