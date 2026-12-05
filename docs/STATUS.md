@@ -2639,3 +2639,12 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Full Tests job `144114252541` failed: 229 tests, 31 failures, 12 errors at frontend UX/accessibility contract. Non-database job `144114250069` failed at frontend Arabic/English UX contract. Chromium job `144114277035` in browser run `47066359746` failed: 21 tests, 2 failures, 6 errors; history-filter focus regression remains explicit.
 - Local clone/runtime remains unavailable in this execution context; no local test run is claimed. #1903 remains 86% draft implementation (0 pp); overall recorded estimate remains 76.8% (0 pp), not independently recalculated. Lawyer verification 0%; pilot NOT READY.
 - No production or `verified_corpus` gate changed; no Law 14/2025 activation; no PR merged.
+
+
+## Engineering checkpoint — 2026-12-05 — #1903 and acceptance status
+
+- Current PR #2068 head read from GitHub: `d32b6f6aa7deaa253db76efd189925a6611f117d`. Focused source-trust CI passed 113/113 on Python 3.12.16 (run `47301920940`, job `144935310252`); dependency audit and CodeQL/Bandit Python and JavaScript/TypeScript jobs passed (runs `47301920982` and `47301920973`).
+- Full Tests and Non-database UX each failed: 229 tests, 31 failures, 12 errors (runs `47301920940` and `47301920980`). Browser acceptance failed 21 tests with 2 failures and 6 errors (run `47301920967`). The research filter-focus assertion still fails; layout/evidence controls assertion fails; additional Playwright locator/focus timeouts affect accessibility smoke, CSV, owner workflow, navigation and inspector tests.
+- #1903 remains 86% draft implementation; no percentage increase this checkpoint. Overall 76.8% remains the last repository-recorded estimate and is not independently recalculated. Lawyer verification remains 0%; owner-operated fictional-data pilot and independent review remain outstanding.
+- PR #2068/#2069 remain draft and unmerged; PR #2050 is merged. No production/verified-corpus gate was changed; no Law 14/2025 activation or rights inference. Pilot NOT READY.
+- Hosted CI was available; local checkout is not established. Do not describe these Actions runs as local execution.
