@@ -1173,7 +1173,7 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_documents_page_is_a_matter_scoped_library_not_a_fabricated_firm_wide_index(self):
         self.assertIn("['documents',navLabel('المستندات','Documents'),documentsPage]", HTML)
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("cases/search?", page)
         self.assertIn("await api('/cases/'+id)", page)
         self.assertIn("documentIntelligencePanel(id,docs)", page)
@@ -1193,7 +1193,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("review.reviewed_text", HTML)
 
     def test_document_library_displays_real_matter_document_metadata(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("doc.content_type", page)
         self.assertIn("doc.added", page)
         self.assertIn("doc.byte_size", page)
@@ -1201,11 +1201,11 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("doc.ocr_used", page)
 
     def test_document_library_clears_stale_matter_context_when_filter_changes(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("if(!matterSelect.value){currentDocuments=[];documentRows.replaceChildren();stats.replaceChildren();workspace.replaceChildren();uploadButton.disabled=true;uploadSubmit.disabled=true;summary.textContent=", page)
 
     def test_document_library_filters_are_driven_by_returned_document_metadata(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("const renderDocuments=docs=>{", page)
         self.assertIn("new Set(docs.map(doc=>String(doc.extraction_status", page)
         self.assertIn("doc.content_type", page)
@@ -1216,7 +1216,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("window.DOCUMENT_MATTER_ID=null;window.DOCUMENT_REVIEW_TARGET=null;sessionStorage.me=JSON.stringify(ME)", HTML)
 
     def test_document_library_metrics_are_derived_from_selected_matter_records(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("docs.filter(doc=>['text_extracted','complete'].includes(doc.extraction_status)).length", page)
         self.assertIn("docs.filter(doc=>Boolean(doc.ocr_used)).length", page)
         self.assertIn("docs.filter(doc=>doc.ocr_used||!['text_extracted','complete'].includes(doc.extraction_status)||!doc.saved_classification).length", page)
@@ -1224,7 +1224,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("Not a document-failure determination", page)
 
     def test_documents_page_uploads_pdf_and_docx_to_selected_matter(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("multiple:true", page)
         self.assertIn("accept:'.pdf,.docx,application/pdf", page)
         self.assertIn("item.file.size<=15000000", page)
@@ -1236,7 +1236,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("is-dragover", page)
 
     def test_document_library_matter_picker_uses_bounded_server_pagination(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("const matterLimit=50", page)
         self.assertIn("limit:String(matterLimit)", page)
         self.assertIn("offset:String(matterOffset)", page)
@@ -1244,13 +1244,13 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("nextMatter.disabled=matterOffset+matterLimit>=matterTotal", page)
 
     def test_document_upload_handles_expired_sessions_and_read_only_firms(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("response.status===401", page)
         self.assertIn("response.status===423", page)
         self.assertIn("This firm is read-only; contact your firm administrator.", page)
 
     def test_document_library_filters_saved_classification_state(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("documentClassificationFilter", page)
         self.assertIn("documentClassificationFilter.value==='saved'?!!doc.saved_classification:!doc.saved_classification", page)
         self.assertIn("documentClassificationFilter.onchange=()=>renderDocuments(currentDocuments)", page)
@@ -1265,7 +1265,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("view(item.id)", shell)
 
     def test_document_context_resets_upload_queue_and_filters_between_matters(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("uploadResults.replaceChildren();uploadStatus.textContent='';uploadInput.value=''", page)
         self.assertIn("documentFilter.value='';documentTypeFilter.value='';documentStatusFilter.value='';documentClassificationFilter.value=''", page)
 
@@ -1276,7 +1276,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("#side .brand-name", HTML)
 
     def test_document_library_supports_pdf_docx_file_type_filter(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("documentTypeFilter", page)
         self.assertIn("documentTypeFilter.value==='pdf'", page)
         self.assertIn("wordprocessingml", page)
@@ -1287,21 +1287,21 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("const [data,classification]=await Promise.all([api('/cases/'+caseId+'/docs/'+doc.document_id+'/chunks'),api('/cases/'+caseId+'/docs/'+doc.document_id+'/classification').catch(()=>null)])", HTML)
 
     def test_document_library_localizes_extraction_statuses(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("const statusNames=", page)
         self.assertIn("ocr_unverified", page)
         self.assertIn("partial_text_ocr_unavailable", page)
         self.assertIn("new Option(statusName(value),value)", page)
 
     def test_document_matter_picker_shows_case_and_client_context(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("m.case_number", page)
         self.assertIn("m.case_year", page)
         self.assertIn("m.client", page)
         self.assertIn("m.opposing_party", page)
 
     def test_original_download_handles_expired_session_and_purged_object(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("const downloadOriginal=async doc=>", page)
         self.assertIn("response.status===404", page)
         self.assertIn("Original file is unavailable or was purged under the retention policy.", page)
