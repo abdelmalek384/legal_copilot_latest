@@ -193,3 +193,5 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+- 2026-12-03 follow-up: Bounded local and S3 reconciliation metadata materialization to 100,000 rows per tenant using `fetchmany(limit + 1)`; exceeding the cap fails closed and does not return a partial report. Added one synthetic regression per scanner. Tests were not run; no Actions or live storage checks. The cap does not yet bound tenant-database enumeration or all finding accumulation. See `docs/AI2_manual_progress_2026-12-03_reconciliation_bounds.md`; draft PR #2078.

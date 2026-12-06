@@ -17,6 +17,7 @@ from typing import Iterable, Mapping
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
 _FIRM_DIR = re.compile(r"^firm-([1-9][0-9]*)$")
 _MAX_RECONCILIATION_OBJECT_BYTES = 15_000_000
+_MAX_RECONCILIATION_METADATA_ROWS = 100_000
 
 
 class _ObjectSizeLimitExceeded(ValueError):
@@ -184,10 +185,13 @@ def reconcile_original_file_storage(
                     "firm database has no original_file_objects table",
                 ))
                 continue
-            rows = connection.execute(
+            cursor = connection.execute(
                 "SELECT object_id,storage_backend,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason "
                 "FROM original_file_objects ORDER BY object_id"
-            ).fetchall()
+            )
+            rows = cursor.fetchmany(_MAX_RECONCILIATION_METADATA_ROWS + 1)
+            if len(rows) > _MAX_RECONCILIATION_METADATA_ROWS:
+                raise ValueError("tenant metadata row limit exceeded; reconciliation is incomplete")
             checked_rows += len(rows)
             for row in rows:
                 object_id = row["object_id"]
