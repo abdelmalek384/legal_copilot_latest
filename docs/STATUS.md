@@ -2648,3 +2648,12 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - #1903 remains 86% draft implementation; no percentage increase this checkpoint. Overall 76.8% remains the last repository-recorded estimate and is not independently recalculated. Lawyer verification remains 0%; owner-operated fictional-data pilot and independent review remain outstanding.
 - PR #2068/#2069 remain draft and unmerged; PR #2050 is merged. No production/verified-corpus gate was changed; no Law 14/2025 activation or rights inference. Pilot NOT READY.
 - Hosted CI was available; local checkout is not established. Do not describe these Actions runs as local execution.
+
+
+## Engineering checkpoint — 2026-12-06
+
+- Live GitHub read-back: #2068 open/draft/unmerged, head `9250e793ff19065d1d16d9d6c26d519f30b762b4`; #2069 open/draft/unmerged; #2050 merged. Issue #1903 remains open.
+- Current main commit identified by compare: `3373b935c126ea11d2b9123f924d11d19cdc41e9`. #2068 has 40 commits ahead, 2 behind, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Do not merge; safe branch synchronization required.
+- Inspected current #2068 diff and synthetic retrieval tests. Implementation includes a dedicated candidate scope, exact source/version packet binding, six use-right checks, central permission checks through provenance, test-firm and policy-approval gates, fail-closed exception handling, and separate corpus schema handling. No code changed this run.
+- Exact-head CI for `9250e793...` not confirmed. Previously reported 113/113 and security passes are historical/code-equivalent evidence and must not be represented as current-head verification. Full UX/browser failures remain outstanding.
+- #1903 remains provisionally 86%; overall estimate remains recorded 76.8% with no change. No tests run locally. Pilot NOT READY; no production/verified-corpus relaxation and no Law 14/2025 activation.
