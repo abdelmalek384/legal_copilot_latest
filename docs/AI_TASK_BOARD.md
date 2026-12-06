@@ -58,3 +58,9 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 - Exact-head aggregate acceptance remains failed: Full Tests 229 tests, 31 failures, 12 errors; Non-database UX 229 tests, 31 failures, 12 errors; browser 21 tests, 2 failures, 6 errors. Browser failures specifically include research layout/evidence controls and filter focus retention; other errors are Playwright locator/focus timeouts.
 - PR #2069 remains draft/open/unmerged at `f6305e81bd43e82d968d010c907b1b3418be1e22`; its prior focused 96 tests are not new evidence for current #2068. PR #2050 is merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`.
 - #1903 remains 86% draft implementation; overall estimate 76.8% is not recalculated; legal review and owner-operated fictional-data pilot remain outstanding. Production and verified-corpus gates unchanged. Pilot NOT READY.
+
+
+## 2026-12-06 live state correction
+
+- Live #2068 head is `9250e793ff19065d1d16d9d6c26d519f30b762b4`, not the older `d32b6f6...` checkpoint listed above. Live main is `3373b935c126ea11d2b9123f924d11d19cdc41e9`; PR branch is 40 ahead / 2 behind and needs safe synchronization.
+- #1903 implementation estimate remains 86% provisional; focused tests have passed on previously recorded code-equivalent heads, but no exact-head run is verified for `9250e793...`. Do not mark accepted or increase overall estimate (76.8% recorded). Outstanding: synchronize branch, exact-head CI, independent security review, test-firm isolation acceptance, legal rights/lawyer review, and pilot.
