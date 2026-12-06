@@ -99,3 +99,14 @@ No local tests were executed in this checkpoint. The focused 113/113 result is e
 | Same PR head | Source and PR metadata read-back | GitHub read-back of issue #1903, PR #2068/#2069/#2050, retrieval tests and evidence adapter | #2068 draft/open/unmerged; #2069 draft/open/unmerged; #2050 merged. No new code authored in this checkpoint. | Inspection only |
 
 No local checkout or local test execution is claimed. The above tests ran in hosted GitHub Actions. Repeat focused CI confirms the current code path but does not resolve full UX/browser acceptance or establish legal-source rights, independent review, tenant acceptance or pilot readiness.
+
+
+## 2026-12-06 live GitHub inspection (not test execution)
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-06 | PR #2068 head `9250e793ff19065d1d16d9d6c26d519f30b762b4`; main `3373b935c126ea11d2b9123f924d11d19cdc41e9` | GitHub PR metadata + compare `main...head` | Open/draft/unmerged; 40 ahead, 2 behind; merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. | Repository inspection |
+| 2026-12-06 | Issue #1903 and PR #2068 diff | GitHub issue/PR read-back; retrieval implementation and 334-line synthetic test module inspected | Scope and regression coverage present; current-head CI not confirmed from available workflow association. | Code inspection only |
+| 2026-12-06 | Current PR head `9250e793...` | Compare and PR-body verification-history reconciliation | Earlier 113/113 runs belong to prior code-equivalent/documentation heads; not asserted for current head. | Evidence reconciliation |
+
+No local checkout or tests executed. Do not transfer prior CI results to current head. Current PR branch is behind main by 2 commits; synchronize and rerun before acceptance.
