@@ -8896,7 +8896,8 @@ def _sanitize_uploaded_filename(filename):
     import unicodedata
     raw_name = (filename or "doc").replace("\\", "/").split("/")[-1]
     cleaned = "".join(
-        ch for ch in raw_name
+        "_" if ch == '"' else ch
+        for ch in raw_name
         if ord(ch) >= 32 and ch not in "\x7f"
         and unicodedata.category(ch) not in {"Cc", "Cf", "Cs", "Zl", "Zp"}
     )
@@ -9014,7 +9015,7 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
     c = conn()
     need(c, u, cid)
     row = c.execute(
-        "SELECT d.id,o.object_id,o.sha256,o.byte_size,o.legal_hold "
+        "SELECT d.id,d.name,o.object_id,o.sha256,o.byte_size,o.legal_hold "
         "FROM docs d JOIN original_file_objects o ON o.document_id=d.id "
         "WHERE d.id=? AND d.case_id=? AND d.firm_id=? AND o.firm_id=? "
         "AND o.state='ready' AND o.purged_at IS NULL",
@@ -9047,10 +9048,11 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
             type(exc).__name__,
         )
         raise HTTPException(503, "download was not released because audit logging failed") from exc
+    safe_name = _sanitize_uploaded_filename(row["name"])
     return Response(
         content=data,
         media_type="application/octet-stream",
-        headers={"Content-Disposition": 'attachment; filename="original-document"',
+        headers={"Content-Disposition": 'attachment; filename="' + safe_name + '"',
                  "Cache-Control": "no-store", "Pragma": "no-cache"},
     )
 
