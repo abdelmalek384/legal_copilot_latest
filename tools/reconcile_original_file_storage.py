@@ -96,6 +96,7 @@ def main() -> int:
         "checked_metadata_rows": report.checked_metadata_rows,
         "checked_objects": report.checked_objects,
         "findings": [asdict(finding) for finding in report.findings],
+        "findings_truncated": report.findings_truncated,
         "mutations_performed": 0,
     }
     if args.json:
