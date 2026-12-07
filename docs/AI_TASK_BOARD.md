@@ -64,3 +64,11 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 
 - Live #2068 head is `9250e793ff19065d1d16d9d6c26d519f30b762b4`, not the older `d32b6f6...` checkpoint listed above. Live main is `3373b935c126ea11d2b9123f924d11d19cdc41e9`; PR branch is 40 ahead / 2 behind and needs safe synchronization.
 - #1903 implementation estimate remains 86% provisional; focused tests have passed on previously recorded code-equivalent heads, but no exact-head run is verified for `9250e793...`. Do not mark accepted or increase overall estimate (76.8% recorded). Outstanding: synchronize branch, exact-head CI, independent security review, test-firm isolation acceptance, legal rights/lawyer review, and pilot.
+
+
+## 2026-12-07 live checkpoint
+
+- PR #2068 remains open/draft/unmerged at `235a1f1d61eb5c82c951d200c598866209534d44`; compare to main `4cbfab8472bd433e6491b98d6290829dd8a01e5f`: 44 ahead / 3 behind. Main changes since merge base touch backup/recovery acceptance and related tests, not `app.py`; synchronization still required before acceptance.
+- Exact-head focused job `146013119446` (run `47627787754`) passed 113/113 on Python 3.12.16. Full Tests job `146013119232`, Non-database job `146013119172`, and browser job `146013131657` failed. CodeQL and dependency audit passed.
+- #1903 remains 86% provisional draft implementation; no percentage change. Frontend acceptance remains blocked. Overall recorded 76.8% is not recalculated. PR #2069 remains open/draft; #2050 remains merged.
+- Local checkout remains unavailable (prior clone DNS failure); no local tests. No production or `verified_corpus` relaxation. Pilot NOT READY.
