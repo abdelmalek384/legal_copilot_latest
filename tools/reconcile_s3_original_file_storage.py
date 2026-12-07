@@ -100,6 +100,8 @@ def main() -> int:
             + f"; metadata_rows={report.checked_metadata_rows}"
             + f"; objects={report.checked_objects}"
         )
+        if report.findings_truncated:
+            print("WARNING: findings were truncated; reconciliation is incomplete and requires manual review")
         for finding in report.findings:
             firm = f"firm={finding.firm_id}" if finding.firm_id is not None else "firm=unknown"
             object_id = f" object={finding.object_id}" if finding.object_id else ""
