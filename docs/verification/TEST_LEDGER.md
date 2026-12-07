@@ -110,3 +110,17 @@ No local checkout or local test execution is claimed. The above tests ran in hos
 | 2026-12-06 | Current PR head `9250e793...` | Compare and PR-body verification-history reconciliation | Earlier 113/113 runs belong to prior code-equivalent/documentation heads; not asserted for current head. | Evidence reconciliation |
 
 No local checkout or tests executed. Do not transfer prior CI results to current head. Current PR branch is behind main by 2 commits; synchronize and rerun before acceptance.
+
+
+## 2026-12-07 exact-head verification and live reconciliation
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-07 review; Actions run timestamp 2026-12-06 08:25–08:27 UTC | PR #2068 head `235a1f1d61eb5c82c951d200c598866209534d44`; focused run `47627787754`, job `146013119446` | `PYTHONPATH=. python tests/test_document_intelligence.py`; `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | GitHub-hosted Ubuntu, Python 3.12.16; 48 + 35 + 13 + 17 = **113 passed**; each command OK, focused job success (exit 0). Env included `COPILOT_ENV=development`, `LEGAL_QUALIFIED_EGYPTIAN_COUNSEL_USER_IDS=42`. | Exact-head focused CI pass |
+| Same head | Full Tests run `47627787754`, job `146013119232` | Full test workflow; failing step `Test frontend UX and accessibility contract` | Failed: frontend UX/accessibility contract. The job log reports 229 tests, 31 failures, 12 errors. | Exact-head CI failure |
+| Same head | Non-database run `47627787753`, job `146013119172` | Non-database legal/deadline/reminder/MFA workflow; failing step `Test frontend Arabic/English UX contract` | Failed at frontend Arabic/English UX contract. | Exact-head CI failure |
+| Same head | Browser run `47627787770`, job `146013131657` | Chromium acceptance, synthetic disposable data | Failed: 21 tests, 2 assertion failures, 6 errors. Explicit assertions include research layout/evidence controls and history-filter focus retention; six Playwright locator/click/focus/wait timeouts affected accessibility smoke, invalid CSV, owner workflow, navigation, accessible names and research inspector scope. | Exact-head browser CI failure |
+| Same head | CodeQL run `47627787760`; dependency audit run `47627787784` | GitHub Actions security workflows | Both completed successfully. | Security CI pass |
+| 2026-12-07 | Current main vs PR #2068 | GitHub compare `main...235a1f1d61eb5c82c951d200c598866209534d44` | Main `4cbfab8472bd433e6491b98d6290829dd8a01e5f`; PR 44 ahead / 3 behind; merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Main-only changes since merge base are CHANGELOG, manual reconciliation note, backup/recovery and original-file/tenant storage acceptance changes; no `app.py` change. | Repository inspection |
+
+No local checkout or tests executed. Earlier clone attempts failed DNS (exit 128). PR #2068 is still draft/unmerged and requires safe synchronization plus rerun of all acceptance suites. #1903 remains 86% provisional; no percentage increase. Overall estimate 76.8% is historical and not independently recalculated. Pilot NOT READY; no production/verified-corpus gate relaxation or Law 14/2025 activation.
