@@ -1,3 +1,5 @@
+**Live checkpoint:** 2026-12-07. `main` compare target: `4cbfab8472bd433e6491b98d6290829dd8a01e5f`; PR #2068 head: `235a1f1d61eb5c82c951d200c598866209534d44` (44 ahead / 3 behind; merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`). Latest exact-head focused CI run `47627787754`, job `146013119446`, passed 113/113 on Python 3.12.16; full UX, non-database UX and browser acceptance failed. PR remains draft/unmerged. Pilot NOT READY.
+
 # AI Project State — Legal for Today
 
 **Repository:** [legal_copilot_latest](https://github.com/abdelmalek384/legal_copilot_latest)  
