@@ -17,6 +17,7 @@ from typing import Iterable, Mapping
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
 _FIRM_DIR = re.compile(r"^firm-([1-9][0-9]*)$")
 _MAX_RECONCILIATION_OBJECT_BYTES = 15_000_000
+_MAX_RECONCILIATION_FINDINGS = 10_000
 
 
 class _ObjectSizeLimitExceeded(ValueError):
@@ -45,10 +46,25 @@ class ReconciliationReport:
     checked_metadata_rows: int
     checked_objects: int
     findings: tuple[ReconciliationFinding, ...]
+    findings_truncated: bool = False
 
     @property
     def clean(self) -> bool:
-        return not self.findings
+        return not self.findings and not self.findings_truncated
+
+
+class _FindingCollector(list[ReconciliationFinding]):
+    """Retain bounded findings while remembering that additional findings existed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.truncated = False
+
+    def append(self, finding: ReconciliationFinding) -> None:
+        if len(self) >= _MAX_RECONCILIATION_FINDINGS:
+            self.truncated = True
+            return
+        super().append(finding)
 
 
 def _read_only_connection(path: Path) -> sqlite3.Connection:
@@ -151,7 +167,7 @@ def reconcile_original_file_storage(
     if not root.exists() or not root.is_dir():
         raise ValueError("object storage root must be an existing directory")
 
-    findings: list[ReconciliationFinding] = []
+    findings = _FindingCollector()
     expected: dict[tuple[int, str, str], tuple[str, int, str]] = {}
     checked_rows = 0
     checked_objects = 0
@@ -382,4 +398,5 @@ def reconcile_original_file_storage(
         checked_metadata_rows=checked_rows,
         checked_objects=checked_objects,
         findings=tuple(findings),
+        findings_truncated=findings.truncated,
     )
