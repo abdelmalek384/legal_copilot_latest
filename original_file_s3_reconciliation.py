@@ -8,7 +8,8 @@ from typing import Iterable
 
 from original_file_reconciliation import (
     ReconciliationFinding, ReconciliationReport, TenantDatabase,
-    _MAX_RECONCILIATION_INDEX_ENTRIES, _add_bounded_index_entry,
+    _MAX_RECONCILIATION_INDEX_ENTRIES, _MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT,
+    _bounded_tenant_databases, _add_bounded_index_entry,
     _add_bounded_observed_key,
 )
 from original_file_storage import ObjectStorageError
@@ -35,7 +36,7 @@ def reconcile_s3_original_file_storage(
     expected: dict[tuple[int, str], tuple[str, int, str, str | None]] = {}
     checked_rows = 0
     checked_objects = 0
-    databases = list(tenant_databases)
+    databases = _bounded_tenant_databases(tenant_databases)
     seen_firms: set[int] = set()
 
     for tenant in databases:
@@ -59,9 +60,12 @@ def reconcile_s3_original_file_storage(
             selected = "object_id,firm_id,storage_backend,sha256,byte_size,state,purged_at"
             if audit_columns_present:
                 selected += ",purged_by_user_id,purge_reason"
-            rows = db.execute(
+            cursor = db.execute(
                 f"SELECT {selected} FROM original_file_objects ORDER BY object_id"
-            ).fetchall()
+            )
+            rows = cursor.fetchmany(_MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT + 1)
+            if len(rows) > _MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT:
+                raise ValueError("tenant metadata inventory exceeds the reconciliation limit; report is incomplete")
             for row in rows:
                 checked_rows += 1
                 object_id = row["object_id"]
