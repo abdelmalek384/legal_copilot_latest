@@ -6,7 +6,11 @@ import sqlite3
 from pathlib import Path
 from typing import Iterable
 
-from original_file_reconciliation import ReconciliationFinding, ReconciliationReport, TenantDatabase
+from original_file_reconciliation import (
+    ReconciliationFinding, ReconciliationReport, TenantDatabase,
+    _MAX_RECONCILIATION_INDEX_ENTRIES, _add_bounded_index_entry,
+    _add_bounded_observed_key,
+)
 from original_file_storage import ObjectStorageError
 from s3_original_file_storage import S3PrivateObjectStore
 
@@ -82,9 +86,9 @@ def reconcile_s3_original_file_storage(
                 if row["purged_at"] is not None and audit_columns_present:
                     if row["purged_by_user_id"] is None or not str(row["purge_reason"] or "").strip():
                         findings.append(ReconciliationFinding("invalid_purge_tombstone", tenant.firm_id, object_id, "purged metadata is missing its actor or reason"))
-                expected[(tenant.firm_id, object_id)] = (
+                _add_bounded_index_entry(expected, (tenant.firm_id, object_id), (
                     row["sha256"], row["byte_size"], row["state"], row["purged_at"]
-                )
+                ), label="expected-object index")
         finally:
             db.close()
 
@@ -96,7 +100,7 @@ def reconcile_s3_original_file_storage(
             findings.append(ReconciliationFinding("unexpected_object_key", None, None, "unexpected key exists under the reserved firms/ namespace"))
             continue
         firm_id, object_id, state = int(match.group(1)), match.group(2), match.group(3)
-        observed.add((firm_id, object_id, state))
+        _add_bounded_observed_key(observed, (firm_id, object_id, state), label="observed-object index")
         record = expected.get((firm_id, object_id))
         if record is None or record[3] is not None:
             findings.append(ReconciliationFinding("orphaned_object", firm_id, object_id, "S3 object has no live metadata row"))
