@@ -136,3 +136,13 @@ No local checkout or tests executed. Earlier clone attempts failed DNS (exit 128
 - Current main's four project documents still show the 2026-11-28 baseline; the newer project-state records exist on the unmerged #2068 branch, not on main. This checkpoint is appended to the existing PR branch only. It does not certify main or resolve the stale base.
 - Local checkout attempt `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` failed with exit 128: `Could not resolve host: github.com`. No local repository tests were executed.
 - #1903 remains provisionally 86% implementation; no percentage increase this run. Overall estimate remains the last recorded 76.8%, not independently recalculated. Independent review, branch synchronization, full UX/browser acceptance, test-firm isolation acceptance, owner-operated fictional-data pilot and legal rights/lawyer evidence remain outstanding. Pilot NOT READY.
+
+
+## 2026-12-10 adapter rights-boundary change — pending verification
+
+- Branch: `issue-1903-exact-version-retrieval-20261202`.
+- Application commits: `b73699d540dacbdff8b1b98eb5c5c1e33dc9233a` (`tools/source_match_evidence.py`), `66db7bb6243af7486175b7e69b0527590e0c156f` (`tests/test_source_matched_candidate_retrieval.py`).
+- Change: `load_source_match_evidence()` now rejects the latest packet unless its approved-use set equals exactly `{collection, storage, text_extraction, indexing, commercial_product_use, excerpt_display}` and `reuse_rights_allowed` is strict integer 1. This prevents adapter callers from receiving partial/unpermissioned packets without relying on downstream classification.
+- Regression: `test_incomplete_rights_use_list_is_not_retrieved` now additionally asserts direct adapter return is None for the superseding incomplete revision.
+- Execution: NOT RUN in this automation turn. No command, environment, or exit status is claimed. Awaiting GitHub Actions on exact head; prior 113/113 results apply only to previously recorded commits, not these new code commits.
+- Local checkout remains unestablished; previous clone attempt failed DNS with exit 128. No local tests claimed.
