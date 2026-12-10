@@ -179,9 +179,11 @@ def load_source_match_evidence(connection, version_id, source_id):
     }
     if (any(not isinstance(value, str) or value not in allowed_uses for value in approved_uses)
             or len(approved_uses) != len(set(approved_uses))
-            or (approved_uses and not bool(record.get("reuse_rights_allowed")))):
-        # Defend the read boundary as well as the insert trigger: legacy or
-        # manually altered databases must never expose uses without affirmative rights.
+            or set(approved_uses) != allowed_uses
+            or record.get("reuse_rights_allowed") != 1):
+        # The adapter itself is a trust boundary: never hand an incomplete
+        # rights packet to downstream callers, even if a caller forgets to
+        # repeat the answer-tier completeness check.
         return None
 
     return {
