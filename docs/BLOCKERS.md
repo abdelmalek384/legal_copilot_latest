@@ -687,3 +687,10 @@ The owner has explicitly requested a non-production firm-test implementation. Th
 - Extracted the source-matched test policy-approval switch into a small fail-closed helper that accepts only mapping-like configuration and the trimmed string value `1`. Integers, booleans, nulls, malformed values, and non-mapping inputs are denied.
 - Updated the application gate to call this helper and added synthetic malformed-setting regressions. Tests are authored, not executed; GitHub Actions are not run.
 - This is defensive configuration parsing only; no source evidence, legal content, permissions, or production eligibility changed.
+
+
+## AI-2 read-only reconciliation CLI failure-report contract — 2026-12-01
+
+- The local original-file reconciliation CLI now emits structured JSON on configuration/preflight and runtime failures when `--json` is requested. Reports explicitly mark status/error, incomplete report/findings, manual review required, unknown checked counts, an empty (incomplete) findings array, and `mutations_performed: 0` because the command is read-only. Detailed diagnostics remain on stderr; stdout remains machine-readable.
+- Successful reports now mark completeness and manual-review status explicitly. Added five focused CLI regression contracts to the existing reconciliation test module.
+- Source, regression and documentation read-back completed. A copied-source isolated harness with stubbed repository imports exercised five CLI failure scenarios; 5/5 passed, but the repository test file and full regression remain unexecuted. No GitHub Actions, browser, live-storage, backup/restore, or production operation was performed. Pilot remains NOT READY.
