@@ -189,6 +189,11 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         )
         self.db.commit()
         self.assertEqual(self._search(), [])
+        # The provenance adapter is independently fail-closed, not merely
+        # protected by the downstream candidate/answer-tier classifier.
+        self.assertIsNone(app.load_source_match_evidence(
+            self.db, 101, "SYNTHETIC-SOURCE-1"
+        ))
 
     def test_failed_or_lawyer_review_event_blocks_candidate(self):
         self.db.execute(
