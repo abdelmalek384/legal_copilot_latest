@@ -17,6 +17,7 @@ from typing import Iterable, Mapping
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
 _FIRM_DIR = re.compile(r"^firm-([1-9][0-9]*)$")
 _MAX_RECONCILIATION_OBJECT_BYTES = 15_000_000
+_MAX_RECONCILIATION_DIRECTORY_ENTRIES = 100_000
 
 
 class _ObjectSizeLimitExceeded(ValueError):
@@ -155,6 +156,7 @@ def reconcile_original_file_storage(
     expected: dict[tuple[int, str, str], tuple[str, int, str]] = {}
     checked_rows = 0
     checked_objects = 0
+    directory_entries_seen = 0
     databases = list(tenant_databases)
     seen_firms: set[int] = set()
 
@@ -249,6 +251,9 @@ def reconcile_original_file_storage(
     try:
         with os.scandir(root_fd) as root_entries:
             for root_entry in root_entries:
+                directory_entries_seen += 1
+                if directory_entries_seen > _MAX_RECONCILIATION_DIRECTORY_ENTRIES:
+                    raise ValueError("reconciliation directory-entry limit exceeded; inventory is incomplete")
                 root_name = root_entry.name
                 match = _FIRM_DIR.fullmatch(root_name)
                 if not match:
@@ -280,6 +285,9 @@ def reconcile_original_file_storage(
                         ))
                     with os.scandir(firm_fd) as object_entries:
                         for object_entry in object_entries:
+                            directory_entries_seen += 1
+                            if directory_entries_seen > _MAX_RECONCILIATION_DIRECTORY_ENTRIES:
+                                raise ValueError("reconciliation directory-entry limit exceeded; inventory is incomplete")
                             object_name = object_entry.name
                             try:
                                 metadata_stat = os.stat(
