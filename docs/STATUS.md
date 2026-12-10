@@ -2679,3 +2679,8 @@ Percentages are scoped to the described implementation or acceptance phase. They
 - Current main's four project documents still show the 2026-11-28 baseline; the newer project-state records exist on the unmerged #2068 branch, not on main. This checkpoint is appended to the existing PR branch only. It does not certify main or resolve the stale base.
 - Local checkout attempt `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` failed with exit 128: `Could not resolve host: github.com`. No local repository tests were executed.
 - #1903 remains provisionally 86% implementation; no percentage increase this run. Overall estimate remains the last recorded 76.8%, not independently recalculated. Independent review, branch synchronization, full UX/browser acceptance, test-firm isolation acceptance, owner-operated fictional-data pilot and legal rights/lawyer evidence remain outstanding. Pilot NOT READY.
+
+
+## 2026-12-10 P0 #1903 adapter hardening
+
+Added a fail-closed guard at the source-match provenance adapter: incomplete six-use permissions or a non-strict affirmative reuse-rights flag now return no evidence packet. Added a synthetic direct-adapter regression for a latest incomplete evidence revision. Commits: `b73699d540dacbdff8b1b98eb5c5c1e33dc9233a`, `66db7bb6243af7486175b7e69b0527590e0c156f`. Exact-head CI pending; no tests claimed. #1903 remains 86% (unchanged), overall recorded estimate 76.8% (unchanged), pilot NOT READY. No production or verified_corpus gate relaxation; PR remains unmerged.
