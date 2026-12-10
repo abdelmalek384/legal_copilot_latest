@@ -2684,3 +2684,13 @@ Percentages are scoped to the described implementation or acceptance phase. They
 ## 2026-12-10 P0 #1903 adapter hardening
 
 Added a fail-closed guard at the source-match provenance adapter: incomplete six-use permissions or a non-strict affirmative reuse-rights flag now return no evidence packet. Added a synthetic direct-adapter regression for a latest incomplete evidence revision. Commits: `b73699d540dacbdff8b1b98eb5c5c1e33dc9233a`, `66db7bb6243af7486175b7e69b0527590e0c156f`. Exact-head CI pending; no tests claimed. #1903 remains 86% (unchanged), overall recorded estimate 76.8% (unchanged), pilot NOT READY. No production or verified_corpus gate relaxation; PR remains unmerged.
+
+
+## 2026-12-10 exact-code-head CI result
+
+- Code/test head: `66db7bb6243af7486175b7e69b0527590e0c156f`; hosted run `48503895267`; focused job `149004756565`; GitHub Actions Ubuntu runner, Python 3.12.16; hash-locked requirements installed successfully.
+- Commands and outcomes: `PYTHONPATH=. python tests/test_document_intelligence.py` — 48 passed, exit 0; `PYTHONPATH=. python tests/test_research_inspector.py` — 35 passed, exit 0; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py` — 13 passed, exit 0; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` — 17 passed, exit 0. Total focused source-trust suite 113/113; focused job conclusion success. This includes the new direct-adapter incomplete-rights regression.
+- Same run full `test` job `149004755992` failed at step 9, `Test frontend UX and accessibility contract`; subsequent steps skipped. This is not a source-matched test failure. Browser run `48503895313` was cancelled when a newer commit superseded it; do not count as pass/fail acceptance.
+- Non-database run `48503895238` was still in progress at inspection; its frontend Arabic/English UX contract step had already failed. Newer-head runs for commit `fc481bcb56daf1396c3464feee759e14a95f86e4` were in progress at last check: Tests `48503939799`, CodeQL `48503939706`, Browser `48503939721`, Dependency audit `48503939717`, Non-database `48503939725`. Results pending; no status inferred.
+- No local tests were run. Local clone remains blocked by DNS (previous `git clone --depth=1 ...` exit 128, `Could not resolve host: github.com`).
+- #1903 remains 86% provisional; overall historical estimate 76.8% unchanged. Full frontend/browser acceptance, independent source/tenant review, owner-operated fictional-data pilot, rights confirmation and lawyer review remain open. Pilot NOT READY.
