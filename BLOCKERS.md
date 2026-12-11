@@ -193,3 +193,11 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+
+## 2026-12-10 — Local reconciliation directory traversal bound
+
+Local filesystem reconciliation now has a 100,000 aggregate directory-entry ceiling across root and firm namespaces. Exceeding it raises an incomplete-inventory error; no partial report is returned. A synthetic regression was added. Repository tests remain unexecuted because the supported Python 3.12 checkout/runtime is unavailable. This does not establish a bound on elapsed time for filesystem syscalls or replace end-to-end acceptance.
+
+
+- 2026-12-11 follow-up on PR #2099: added a second synthetic regression proving the directory-entry ceiling is aggregate across the root and nested firm namespace, rather than independently reset per directory. Exact repository tests remain unexecuted; the supported Python 3.12 checkout/runtime is unavailable. No Actions or live storage operations used.
