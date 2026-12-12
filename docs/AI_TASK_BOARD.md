@@ -109,3 +109,10 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 - Source read-back confirms `citation_provenance()` attaches the adapter packet bound to registry `version_id` and `source_id`; candidate search is separate and checks exact row/source/version, latest packet identity, source status, no matter case, and the test-firm gate. The adapter now rejects anything other than the exact six-use set and strict integer reuse-rights approval. Candidate rows remain `verified=0`, `in_force=0`; verified-corpus SQL remains separately strict.
 - Local checkout attempt: `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest`; environment command exited 128: `Could not resolve host: github.com`. No local repository tests executed. Hosted CI is the only test execution evidence in this checkpoint.
 - #1903 remains 86% provisional implementation (0 pp); frontend 72%, security 80%, legal/compliance 43%, business readiness 28%; overall 76.8% is the last recorded historical estimate (0 pp, not recalculated). No readiness increase. Branch sync, full frontend/browser acceptance, independent source/tenant review, owner-operated synthetic pilot, source-specific rights clearance and lawyer review remain open. Pilot NOT READY. No production, `verified_corpus`, lawyer-verification, or Law 14/2025 gate relaxation.
+
+
+## 2026-12-12 P0 #1903 update
+
+- Added direct adapter fail-closed checks for all five evidence booleans (validator, article inventory, primary-source differences, publication/effective dates, rights) and byte-distinct independent-copy hash. Exact six-use rights set remains mandatory.
+- Added synthetic direct-adapter regression across each failed evidence gate, with all six use rows present. Code commits: `63bc71315e20f7cdca9f15e0be468a464517910a`, `625a4990c04d23f43ad29587d5f123466d623214`.
+- No workflow run was returned for either commit at inspection; no test result claimed. Current main `4cbfab8472bd433e6491b98d6290829dd8a01e5f`; branch is 72 ahead / 3 behind. Synchronization remains required. #1903 stays 86%; overall historical 76.8%; no readiness increase.
