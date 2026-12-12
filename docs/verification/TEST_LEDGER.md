@@ -168,3 +168,14 @@ No local checkout or tests executed. Earlier clone attempts failed DNS (exit 128
 - Source read-back confirms `citation_provenance()` attaches the adapter packet bound to registry `version_id` and `source_id`; candidate search is separate and checks exact row/source/version, latest packet identity, source status, no matter case, and the test-firm gate. The adapter now rejects anything other than the exact six-use set and strict integer reuse-rights approval. Candidate rows remain `verified=0`, `in_force=0`; verified-corpus SQL remains separately strict.
 - Local checkout attempt: `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest`; environment command exited 128: `Could not resolve host: github.com`. No local repository tests executed. Hosted CI is the only test execution evidence in this checkpoint.
 - #1903 remains 86% provisional implementation (0 pp); frontend 72%, security 80%, legal/compliance 43%, business readiness 28%; overall 76.8% is the last recorded historical estimate (0 pp, not recalculated). No readiness increase. Branch sync, full frontend/browser acceptance, independent source/tenant review, owner-operated synthetic pilot, source-specific rights clearance and lawyer review remain open. Pilot NOT READY. No production, `verified_corpus`, lawyer-verification, or Law 14/2025 gate relaxation.
+
+
+## 2026-12-12 — #1903 direct-adapter evidence-gate regression (not yet executed)
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-12 | Adapter commit `63bc71315e20f7cdca9f15e0be468a464517910a` | GitHub contents read-back of `tools/source_match_evidence.py`; `fetch_commit_workflow_runs` for commit SHA | Adapter requires all five evidence flags to equal strict integer 1 and rejects identical original/independent-copy hashes. No workflow runs returned. | Source inspection only; tests not run |
+| 2026-12-12 | Regression commit `625a4990c04d23f43ad29587d5f123466d623214` | Read-back of `tests/test_source_matched_candidate_retrieval.py`; `fetch_commit_workflow_runs` for commit SHA | Synthetic regression covers each failed evidence flag with all six approved-use rows present; no workflow runs returned. | Test added, not executed |
+| 2026-12-12 | Local runtime attempt | Prior `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` exit 128 (`Could not resolve host: github.com`) | No local Python tests executed. | Environment blocker |
+
+Do not transfer earlier 113/113 focused CI evidence to these new commits. Await a workflow tied to the new PR head before recording execution evidence.
