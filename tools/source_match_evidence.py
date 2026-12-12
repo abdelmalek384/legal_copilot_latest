@@ -137,6 +137,8 @@ def load_source_match_evidence(connection, version_id, source_id):
         or registry_hash.lower() != capture_hash.lower()
         or not isinstance(independent_hash, str)
         or not SHA256_PATTERN.fullmatch(independent_hash)
+        # An independent copy must be independently sourced and byte-distinct.
+        or independent_hash.lower() == capture_hash.lower()
         or not isinstance(independent_source_id, str)
         or not SOURCE_ID_PATTERN.fullmatch(independent_source_id)
         or independent_source_id == source_id
@@ -162,6 +164,16 @@ def load_source_match_evidence(connection, version_id, source_id):
         value = record.get(flag)
         if type(value) is not int or value not in (0, 1):
             return None
+
+    # This adapter is a trust boundary, not merely a transport layer. A packet
+    # with any failed evidence gate must not be exposed to downstream callers.
+    required_pass_flags = (
+        "validator_passed", "article_inventory_complete",
+        "differences_resolved_against_primary",
+        "publication_and_effective_dates_verified", "reuse_rights_allowed",
+    )
+    if any(record.get(flag) != 1 for flag in required_pass_flags):
+        return None
 
     uses_cursor = connection.execute(
         """
