@@ -210,15 +210,47 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
                     "SELECT evidence_id FROM legal_source_match_evidence "
                     "WHERE version_id=101 AND evidence_revision=?", (revision,)
                 ).fetchone()[0]
-                for use in APPROVED_USES:
-                    self.db.execute(
-                        "INSERT INTO legal_source_match_evidence_uses(evidence_id,approved_use) "
-                        "VALUES(?,?)", (evidence_id, use),
-                    )
+                # The schema correctly forbids approved-use rows when the
+                # top-level reuse-rights flag is denied. For the other four
+                # evidence gates, retain the complete six-use packet.
+                if values["reuse_rights_allowed"] == 1:
+                    for use in APPROVED_USES:
+                        self.db.execute(
+                            "INSERT INTO legal_source_match_evidence_uses(evidence_id,approved_use) "
+                            "VALUES(?,?)", (evidence_id, use),
+                        )
                 self.db.commit()
                 self.assertIsNone(app.load_source_match_evidence(
                     self.db, 101, "SYNTHETIC-SOURCE-1"
                 ))
+
+    def test_adapter_rejects_byte_identical_independent_copy(self):
+        self.db.execute(
+            "INSERT INTO legal_source_match_evidence("
+            "version_id,source_id,evidence_revision,validator_passed,original_capture_sha256,"
+            "independent_copy_source_id,independent_copy_sha256,publication_date,effective_date,"
+            "reuse_rights_evidence,reuse_rights_evidence_url,article_inventory_complete,"
+            "differences_resolved_against_primary,publication_and_effective_dates_verified,"
+            "reuse_rights_allowed,recorded_by"
+            ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (101, "SYNTHETIC-SOURCE-1", 2, 1, ORIGINAL_HASH,
+             "SYNTHETIC-INDEPENDENT-COPY", ORIGINAL_HASH, "2025-05-03", "2025-09-01",
+             "Synthetic rights evidence", "https://example.test/rights", 1, 1, 1, 1,
+             "synthetic-test"),
+        )
+        evidence_id = self.db.execute(
+            "SELECT evidence_id FROM legal_source_match_evidence "
+            "WHERE version_id=101 AND evidence_revision=2"
+        ).fetchone()[0]
+        for use in APPROVED_USES:
+            self.db.execute(
+                "INSERT INTO legal_source_match_evidence_uses(evidence_id,approved_use) "
+                "VALUES(?,?)", (evidence_id, use),
+            )
+        self.db.commit()
+        self.assertIsNone(app.load_source_match_evidence(
+            self.db, 101, "SYNTHETIC-SOURCE-1"
+        ))
 
     def test_incomplete_rights_use_list_is_not_retrieved(self):
         # Append-only evidence is not edited or deleted: a later revision with
