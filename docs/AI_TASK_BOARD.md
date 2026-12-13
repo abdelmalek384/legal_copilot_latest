@@ -123,3 +123,11 @@ Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimat
 The first hosted run after the new direct-adapter gate regression exposed a fixture error, not an application failure: GitHub Actions run `48954189417`, focused job `150568205822`, Python 3.12.16. The first three commands passed (48 + 35 + 13 = 96); `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` ran 18 tests and failed one subtest with `sqlite3.IntegrityError: approved use requires affirmative reuse-rights evidence` when the test attempted to attach six use rows to a revision with `reuse_rights_allowed=0`.
 
 Corrected regression commit `baa3763c7179950788f4c2c2f47c9e41b6635191`: only add the six use rows where the schema permits them; for the denied-rights case, retain no use rows, matching the schema trigger. Also added a byte-identical independent-copy hash regression. The correction has NOT been executed; `fetch_commit_workflow_runs` returned no run for this commit at inspection. Do not report a pass. Earlier failed run remains part of the ledger.
+
+
+## 2026-12-13 checkpoint
+
+- Confirmed current main `4cbfab8472bd433e6491b98d6290829dd8a01e5f`; #2068 branch is 85 ahead / 3 behind, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Synchronization remains required; no rebase/merge performed.
+- PR adapter has stricter fail-closed enforcement than current main: all five evidence flags must be strict integer 1, exactly six approved uses are required, and independent-copy hash must differ from capture hash. Keep these P0 guards during synchronization.
+- Corrected test commit `baa3763c7179950788f4c2c2f47c9e41b6635191` has no associated workflow run returned; fixture correction and identical-hash regression remain unexecuted. Prior 113/113 is historical only and not applicable to these new adapter tests.
+- Prioritize exact-head focused CI, safe branch synchronization, then full acceptance. #1903 remains 86%; overall historical 76.8%; no percentage change or readiness increase.
