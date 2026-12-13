@@ -186,3 +186,15 @@ Do not transfer earlier 113/113 focused CI evidence to these new commits. Await 
 The first hosted run after the new direct-adapter gate regression exposed a fixture error, not an application failure: GitHub Actions run `48954189417`, focused job `150568205822`, Python 3.12.16. The first three commands passed (48 + 35 + 13 = 96); `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` ran 18 tests and failed one subtest with `sqlite3.IntegrityError: approved use requires affirmative reuse-rights evidence` when the test attempted to attach six use rows to a revision with `reuse_rights_allowed=0`.
 
 Corrected regression commit `baa3763c7179950788f4c2c2f47c9e41b6635191`: only add the six use rows where the schema permits them; for the denied-rights case, retain no use rows, matching the schema trigger. Also added a byte-identical independent-copy hash regression. The correction has NOT been executed; `fetch_commit_workflow_runs` returned no run for this commit at inspection. Do not report a pass. Earlier failed run remains part of the ledger.
+
+
+## 2026-12-13 live verification reconciliation
+
+| Date | Ref / command | Environment / result | Classification |
+|---|---|---|---|
+| 2026-12-13 | GitHub compare `main...issue-1903-exact-version-retrieval-20261202` | Main `4cbfab8472bd433e6491b98d6290829dd8a01e5f`; branch 85 ahead / 3 behind; merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. | Repository state; synchronization outstanding |
+| 2026-12-13 | `fetch_commit_workflow_runs` for corrected commit `baa3763c7179950788f4c2c2f47c9e41b6635191`, events `pull_request` and `push` | No workflow runs returned for either event. | Corrected synthetic tests NOT EXECUTED |
+| 2026-12-13 | GitHub read-back of `tools/source_match_evidence.py` at main and corrected PR commit | Main does not yet contain strict all-positive evidence flags, exact six-use set enforcement, or byte-distinct independent-copy hash guard; PR branch does. | Source inspection only; no execution claim |
+| 2026-12-13 | Local checkout attempt (previously recorded) | `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` exited 128: DNS could not resolve github.com. | No local tests |
+
+Do not reuse the earlier 113/113 focused CI result as evidence for corrected commit `baa3763c...`. The earlier run `48954189417`, job `150568205822`, had one candidate-test fixture error; the schema correctly rejected approved-use rows on a denied-rights revision. The corrected fixture commit remains unexecuted.
