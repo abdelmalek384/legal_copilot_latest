@@ -1,0 +1,3 @@
+# AI-2 manual progress — 2026-12-13
+
+Implemented bounded tenant enumeration (1,000) and per-tenant metadata reads (100,000) in the local reconciliation library. Tenant inputs are consumed incrementally; SQLite uses fetchmany(limit + 1). Overflow raises an explicit incomplete-inventory ValueError before partial metadata rows are processed. Added two synthetic regressions. Repository tests were not run because the supported Python 3.12 checkout/runtime is unavailable. No Actions, browser, AWS, production, destructive-storage, backup or restore tests. CLI catalog materialization, index/finding bounds and S3 pagination remain outstanding. Pilot NOT READY.

@@ -357,5 +357,30 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), self.payload)
 
 
+    def test_reconciliation_rejects_oversized_tenant_iterator_before_extra_database(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+        consumed = []
+        def tenants():
+            for firm_id in (7, 8):
+                consumed.append(firm_id)
+                yield TenantDatabase(firm_id=firm_id, path=self.db)
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_TENANT_DATABASES", 1):
+            with self.assertRaisesRegex(ValueError, "tenant database inventory exceeds"):
+                reconcile_original_file_storage(self.objects, tenants())
+        self.assertEqual(consumed, [7, 8])
+
+    def test_reconciliation_rejects_oversized_metadata_before_processing_partial_rows(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+        self._create_database(rows=[
+            (self.object_id, self.payload, "ready"),
+            ("b" * 32, self.payload, "ready"),
+        ])
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_METADATA_ROWS", 1):
+            with self.assertRaisesRegex(ValueError, "metadata inventory exceeds"):
+                self._reconcile()
+
+
 if __name__ == "__main__":
     unittest.main()

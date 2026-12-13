@@ -17,6 +17,8 @@ from typing import Iterable, Mapping
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
 _FIRM_DIR = re.compile(r"^firm-([1-9][0-9]*)$")
 _MAX_RECONCILIATION_OBJECT_BYTES = 15_000_000
+_MAX_RECONCILIATION_TENANT_DATABASES = 1_000
+_MAX_RECONCILIATION_METADATA_ROWS = 100_000
 
 
 class _ObjectSizeLimitExceeded(ValueError):
@@ -155,10 +157,13 @@ def reconcile_original_file_storage(
     expected: dict[tuple[int, str, str], tuple[str, int, str]] = {}
     checked_rows = 0
     checked_objects = 0
-    databases = list(tenant_databases)
     seen_firms: set[int] = set()
+    checked_databases = 0
 
-    for tenant in databases:
+    for tenant in tenant_databases:
+        if checked_databases >= _MAX_RECONCILIATION_TENANT_DATABASES:
+            raise ValueError("tenant database inventory exceeds reconciliation limit; inventory is incomplete")
+        checked_databases += 1
         if isinstance(tenant.firm_id, bool) or not isinstance(tenant.firm_id, int) or tenant.firm_id <= 0:
             raise ValueError("tenant firm ID must be a positive integer")
         if tenant.firm_id in seen_firms:
@@ -184,10 +189,16 @@ def reconcile_original_file_storage(
                     "firm database has no original_file_objects table",
                 ))
                 continue
-            rows = connection.execute(
+            cursor = connection.execute(
                 "SELECT object_id,storage_backend,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason "
                 "FROM original_file_objects ORDER BY object_id"
-            ).fetchall()
+            )
+            rows = cursor.fetchmany(_MAX_RECONCILIATION_METADATA_ROWS + 1)
+            if len(rows) > _MAX_RECONCILIATION_METADATA_ROWS:
+                raise ValueError(
+                    f"tenant {tenant.firm_id} metadata inventory exceeds reconciliation limit; "
+                    "inventory is incomplete"
+                )
             checked_rows += len(rows)
             for row in rows:
                 object_id = row["object_id"]
@@ -378,7 +389,7 @@ def reconcile_original_file_storage(
         item.code, item.object_id or "",
     ))
     return ReconciliationReport(
-        checked_databases=len(databases),
+        checked_databases=checked_databases,
         checked_metadata_rows=checked_rows,
         checked_objects=checked_objects,
         findings=tuple(findings),
