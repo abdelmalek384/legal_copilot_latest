@@ -201,3 +201,12 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Added synthetic regression cases for tenant iterator and metadata overflow. Exact repository tests remain unexecuted because the supported Python 3.12 checkout/runtime is unavailable. No GitHub Actions were used.
 - CLI-side catalog materialization, expected/observed indexes, finding accumulation and S3 inventory remain separate limits. Related draft PRs are unmerged and are not counted as mainline acceptance.
 - Pilot remains NOT READY.
+
+
+## Local reconciliation tenant-catalog bounds — 2026-12-14
+
+- The local reconciliation CLI previously materialized all active-firm IDs and all provisioned tenant IDs without a catalog-size ceiling, then built a tenant list for the entire provisioned set. This could exhaust memory before the per-tenant metadata row guard was reached.
+- Branch `ai2/bound-local-reconciliation-cli-tenants-20261214` adds a 1,000-entry ceiling to each catalog inventory, uses SQLite `fetchmany(limit + 1)`, rejects invalid/non-positive firm IDs, and aborts before tenant scanning when either inventory exceeds the ceiling. No partial result can be reported as clean.
+- Added three synthetic helper regressions for within-limit inventory, overflow, and invalid IDs.
+- Exact repository tests were not run; no local checkout/runtime was available. GitHub Actions, browser tests, AWS/S3 operations, production operations, and backup/restore drills were not run.
+- This is a focused source-level guard, not proof of complete reconciliation memory bounds. Finding accumulation and operational acceptance remain outstanding. Pilot remains **NOT READY**. See `docs/AI2_manual_progress_2026-12-14_cli_tenant_bound.md`.
