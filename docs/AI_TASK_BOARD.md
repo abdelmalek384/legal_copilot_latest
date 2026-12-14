@@ -131,3 +131,11 @@ Corrected regression commit `baa3763c7179950788f4c2c2f47c9e41b6635191`: only add
 - PR adapter has stricter fail-closed enforcement than current main: all five evidence flags must be strict integer 1, exactly six approved uses are required, and independent-copy hash must differ from capture hash. Keep these P0 guards during synchronization.
 - Corrected test commit `baa3763c7179950788f4c2c2f47c9e41b6635191` has no associated workflow run returned; fixture correction and identical-hash regression remain unexecuted. Prior 113/113 is historical only and not applicable to these new adapter tests.
 - Prioritize exact-head focused CI, safe branch synchronization, then full acceptance. #1903 remains 86%; overall historical 76.8%; no percentage change or readiness increase.
+
+
+## 2026-12-14 execution update
+
+- Exact PR-head focused CI now verifies 115/115 tests on `422ed2509aad613a3a52ee98e34f966e6072b1a2` (run `49089040352`, job `151001119393`, Python 3.12.16 / Ubuntu 26.04): 48 + 35 + 13 + 19; exit 0.
+- Full Tests remains blocked: 229 tests, 31 failures, 12 errors; frontend UX/accessibility contract fails. Non-database Arabic/English UX and browser acceptance also fail. CodeQL and dependency audit pass.
+- Main divergence is 89 ahead / 3 behind. Safe synchronization and full-suite rerun remain required. Local clone still fails DNS (exit 128); no local execution.
+- Keep #1903 at 86% and overall historical estimate 76.8% (0 pp); no readiness increase.
