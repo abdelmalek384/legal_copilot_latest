@@ -14,6 +14,8 @@ from database_runtime import DatabaseRuntime
 from original_file_reconciliation import TenantDatabase, reconcile_original_file_storage
 from tenant_catalog import TenantCatalogError, resolve_tenant_database
 
+_MAX_RECONCILIATION_TENANTS = 1_000
+
 
 def _read_only(path: Path) -> sqlite3.Connection:
     if path.is_symlink() or not path.is_file():
@@ -22,6 +24,29 @@ def _read_only(path: Path) -> sqlite3.Connection:
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA query_only=ON")
     return connection
+
+
+def _load_bounded_firm_ids(
+    connection: sqlite3.Connection, query: str, *, inventory_name: str
+) -> set[int]:
+    """Materialize at most the configured number of firm IDs from a trusted static query."""
+    cursor = connection.execute(query)
+    try:
+        rows = cursor.fetchmany(_MAX_RECONCILIATION_TENANTS + 1)
+    finally:
+        cursor.close()
+    if len(rows) > _MAX_RECONCILIATION_TENANTS:
+        raise RuntimeError(
+            f"{inventory_name} exceeds the reconciliation tenant limit "
+            f"({_MAX_RECONCILIATION_TENANTS}); no partial reconciliation was run"
+        )
+    firm_ids: set[int] = set()
+    for row in rows:
+        value = row[0]
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise RuntimeError(f"{inventory_name} contains an invalid firm ID")
+        firm_ids.add(value)
+    return firm_ids
 
 
 def main() -> int:
@@ -62,16 +87,16 @@ def main() -> int:
                 raise RuntimeError(f"Object storage must not contain the {label} database")
         control = _read_only(runtime.paths.control_plane)
         try:
-            active_firms = {
-                int(row["id"]) for row in control.execute(
-                    "SELECT id FROM firms WHERE status='active' ORDER BY id"
-                )
-            }
-            provisioned = {
-                int(row["firm_id"]) for row in control.execute(
-                    "SELECT firm_id FROM tenant_database_catalog WHERE status='provisioned'"
-                )
-            }
+            active_firms = _load_bounded_firm_ids(
+                control,
+                "SELECT id FROM firms WHERE status='active' ORDER BY id",
+                inventory_name="Active-firm inventory",
+            )
+            provisioned = _load_bounded_firm_ids(
+                control,
+                "SELECT firm_id FROM tenant_database_catalog WHERE status='provisioned' ORDER BY firm_id",
+                inventory_name="Provisioned-tenant inventory",
+            )
             missing = sorted(active_firms - provisioned)
             if missing:
                 raise RuntimeError(
