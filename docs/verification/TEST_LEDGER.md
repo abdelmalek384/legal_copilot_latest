@@ -198,3 +198,17 @@ Corrected regression commit `baa3763c7179950788f4c2c2f47c9e41b6635191`: only add
 | 2026-12-13 | Local checkout attempt (previously recorded) | `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` exited 128: DNS could not resolve github.com. | No local tests |
 
 Do not reuse the earlier 113/113 focused CI result as evidence for corrected commit `baa3763c...`. The earlier run `48954189417`, job `150568205822`, had one candidate-test fixture error; the schema correctly rejected approved-use rows on a denied-rights revision. The corrected fixture commit remains unexecuted.
+
+
+## 2026-12-14 exact-head CI ledger
+
+| Date | SHA / workflow | Command / environment | Result |
+|---|---|---|---|
+| 2026-12-13 (observed 2026-12-14) | PR #2068 head `422ed2509aad613a3a52ee98e34f966e6072b1a2`; run `49089040352`, job `151001119393` | Ubuntu 26.04, Python 3.12.16; `PYTHONPATH=. python tests/test_document_intelligence.py` (48), `PYTHONPATH=. python tests/test_research_inspector.py` (35), `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py` (13), `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` (19) | 115 passed; all four exit 0 |
+| 2026-12-13 (observed 2026-12-14) | Full Tests job `151001119740` | GitHub-hosted CI, same PR head | Failed at frontend UX/accessibility step 9; 229 tests, 31 failures, 12 errors; exit 1 |
+| 2026-12-13 (observed 2026-12-14) | Non-database job `151001119101` | GitHub-hosted CI, same PR head | Failed at frontend Arabic/English UX step 11; exit 1 |
+| 2026-12-13 (observed 2026-12-14) | Browser job `151001135329` | Chromium acceptance, synthetic disposable data | Failed; exit 1 |
+| 2026-12-13 (observed 2026-12-14) | CodeQL run `49089040349`; dependency audit `49089040358` | GitHub Actions | Both success |
+| 2026-12-14 | Local clone | `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` | Exit 128; `Could not resolve host: github.com`; no local tests |
+
+The focused run includes the corrected candidate-retrieval tests (19) and must not be conflated with aggregate release acceptance. Main `4cbfab8472bd433e6491b98d6290829dd8a01e5f`; PR branch is 89 ahead / 3 behind at this checkpoint.
