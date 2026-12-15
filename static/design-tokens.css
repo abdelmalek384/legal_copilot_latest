@@ -815,6 +815,51 @@ input::placeholder, textarea::placeholder { color: #9aa6b7; }
 }
 
 /* Final UX refinement: persistent navigation, clear page rhythm, and touch-friendly controls. */
+/* Cohesive Navy Sidebar matching Hero & Design Tokens */
+#side {
+  background: var(--navy, #14284B) !important;
+  color: #C9D4E8 !important;
+  border-inline-end: 1px solid #1E355E !important;
+}
+#side h1,
+#side .brand {
+  color: #ffffff !important;
+}
+#side .me,
+#side .me small,
+#side .me span {
+  color: #C9D4E8 !important;
+}
+#side .me button,
+#side .lang-switch button {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+#side .me button:hover,
+#side .lang-switch button:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+#side .primary-nav > button,
+#side .nav-more > summary,
+#side .nav-more-items > button {
+  background: transparent !important;
+  color: #C9D4E8 !important;
+}
+#side .primary-nav > button:hover,
+#side .nav-more > summary:hover,
+#side .nav-more-items > button:hover {
+  background: #243B66 !important;
+  color: #ffffff !important;
+}
+#side .primary-nav > button.on,
+#side .primary-nav > button[aria-current="page"],
+#side .nav-more-items > button.on,
+#side .nav-more-items > button[aria-current="page"] {
+  background: #ffffff !important;
+  color: var(--navy, #14284B) !important;
+  font-weight: 700;
+}
 @media (min-width: 801px) {
   #side {
     position: sticky;
@@ -924,6 +969,51 @@ input::placeholder, textarea::placeholder { color: #9aa6b7; }
 
 /* Research keyboard flow: controls -> question -> send -> conversation history.
    Visual placement remains RTL: history on the right, active workspace on the left. */
+/* Cohesive Navy Sidebar matching Hero & Design Tokens */
+#side {
+  background: var(--navy, #14284B) !important;
+  color: #C9D4E8 !important;
+  border-inline-end: 1px solid #1E355E !important;
+}
+#side h1,
+#side .brand {
+  color: #ffffff !important;
+}
+#side .me,
+#side .me small,
+#side .me span {
+  color: #C9D4E8 !important;
+}
+#side .me button,
+#side .lang-switch button {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+#side .me button:hover,
+#side .lang-switch button:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+#side .primary-nav > button,
+#side .nav-more > summary,
+#side .nav-more-items > button {
+  background: transparent !important;
+  color: #C9D4E8 !important;
+}
+#side .primary-nav > button:hover,
+#side .nav-more > summary:hover,
+#side .nav-more-items > button:hover {
+  background: #243B66 !important;
+  color: #ffffff !important;
+}
+#side .primary-nav > button.on,
+#side .primary-nav > button[aria-current="page"],
+#side .nav-more-items > button.on,
+#side .nav-more-items > button[aria-current="page"] {
+  background: #ffffff !important;
+  color: var(--navy, #14284B) !important;
+  font-weight: 700;
+}
 @media (min-width: 801px) {
   .research-layout > .research-main { grid-column: 2; grid-row: 1; }
   .research-layout > .research-list { grid-column: 1; grid-row: 1; }
@@ -2408,6 +2498,51 @@ html[lang="ar"] .stat b {
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 20px 40px -12px rgba(20, 40, 75, 0.22);
+}
+/* Cohesive Navy Sidebar matching Hero & Design Tokens */
+#side {
+  background: var(--navy, #14284B) !important;
+  color: #C9D4E8 !important;
+  border-inline-end: 1px solid #1E355E !important;
+}
+#side h1,
+#side .brand {
+  color: #ffffff !important;
+}
+#side .me,
+#side .me small,
+#side .me span {
+  color: #C9D4E8 !important;
+}
+#side .me button,
+#side .lang-switch button {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+#side .me button:hover,
+#side .lang-switch button:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+#side .primary-nav > button,
+#side .nav-more > summary,
+#side .nav-more-items > button {
+  background: transparent !important;
+  color: #C9D4E8 !important;
+}
+#side .primary-nav > button:hover,
+#side .nav-more > summary:hover,
+#side .nav-more-items > button:hover {
+  background: #243B66 !important;
+  color: #ffffff !important;
+}
+#side .primary-nav > button.on,
+#side .primary-nav > button[aria-current="page"],
+#side .nav-more-items > button.on,
+#side .nav-more-items > button[aria-current="page"] {
+  background: #ffffff !important;
+  color: var(--navy, #14284B) !important;
+  font-weight: 700;
 }
 @media (min-width: 801px) {
   #side .primary-nav > button,
