@@ -203,7 +203,7 @@ def reconcile_original_file_storage(
             finally:
                 cursor.close()
             if len(rows) > tenant_row_limit:
-                if remaining_metadata_rows <= _MAX_RECONCILIATION_METADATA_ROWS:
+                if remaining_metadata_rows < _MAX_RECONCILIATION_METADATA_ROWS:
                     raise ValueError(
                         "total metadata inventory exceeds reconciliation limit; "
                         "inventory is incomplete"
