@@ -2344,21 +2344,21 @@ html[lang="ar"] .stat b {
 .mut, .caption, .item-meta, #main .workspace-subtitle {
   color: #556173;
 }
-/* Premium UI/UX Refinement: Auth, Cards, Tables & Modals */
+/* Color-consistent refinement using existing design tokens */
 .auth-card {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 10px 30px -10px rgba(20, 40, 75, 0.1), 0 2px 6px rgba(20, 40, 75, 0.04);
 }
 .auth-card .auth-tabs {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: #F4F6FA;
+  border: 1px solid var(--line);
   padding: 4px;
   border-radius: 10px;
 }
 .auth-card .auth-tabs button {
   background: transparent;
-  color: #475569;
+  color: var(--mut);
   border: 0;
   border-radius: 7px;
   padding: 8px 10px;
@@ -2367,66 +2367,47 @@ html[lang="ar"] .stat b {
   box-shadow: none;
 }
 .auth-card .auth-tabs button:hover {
-  color: #16243b;
-  background: rgba(255, 255, 255, 0.55);
+  color: var(--tx);
+  background: rgba(255, 255, 255, 0.65);
 }
 .auth-card .auth-tabs button.active,
 .auth-card .auth-tabs button[aria-selected="true"] {
-  background: #ffffff;
-  color: #16243b;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.09);
+  background: #fff;
+  color: var(--pri);
+  box-shadow: 0 1px 3px #14284B18;
 }
 .auth-card .password-row {
   gap: 8px;
 }
 #main .card {
-  border-color: #e2e8f0;
+  border-color: var(--line);
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.02);
+  box-shadow: 0 1px 3px rgba(20, 40, 75, 0.04), 0 4px 12px rgba(20, 40, 75, 0.02);
 }
 #main table {
   border-collapse: separate;
   border-spacing: 0;
 }
 #main table thead th {
-  background: #f8fafc;
-  color: #475569;
+  background: #F4F6FA;
+  color: var(--mut);
   font-weight: 650;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--line);
 }
 #main table tbody td {
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--line);
 }
 #main table tbody tr:hover td {
-  background: #f8fafc;
+  background: #FAFBFD;
 }
 .modal-backdrop {
-  background: rgba(15, 23, 42, 0.45);
+  background: #14284B99;
   backdrop-filter: blur(2px);
 }
 .modal {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.18);
-}
-/* Sidebar contrast, wrapping, global search & calendar toolbar fixes */
-#side h1,
-#side h1 *,
-#side .brand,
-#side .brand * {
-  color: #16243b !important;
-}
-#side .me,
-#side .me small,
-#side .me span,
-#side .me a {
-  color: #334155 !important;
-}
-#side .me button,
-#side .me a[role="button"] {
-  color: #16243b !important;
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 20px 40px -12px rgba(20, 40, 75, 0.22);
 }
 @media (min-width: 801px) {
   #side .primary-nav > button,
