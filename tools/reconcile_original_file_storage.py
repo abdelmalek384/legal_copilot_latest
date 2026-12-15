@@ -45,6 +45,8 @@ def _load_bounded_firm_ids(
         value = row[0]
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise RuntimeError(f"{inventory_name} contains an invalid firm ID")
+        if value in firm_ids:
+            raise RuntimeError(f"{inventory_name} contains a duplicate firm ID")
         firm_ids.add(value)
     return firm_ids
 
