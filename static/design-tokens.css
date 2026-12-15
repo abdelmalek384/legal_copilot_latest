@@ -921,6 +921,16 @@ body {
   min-width: 44px;
   flex: 0 0 auto;
 }
+/* Accessible Form Borders (>= 3:1) & Navy Focus Ring */
+input,
+select,
+textarea {
+  border-color: #7E8FA8;
+}
+:where(button, input, select, textarea, a, [tabindex]):focus-visible {
+  outline: 2px solid #14284B !important;
+  outline-offset: 2px !important;
+}
 @media (min-width: 801px) {
   #side {
     position: sticky;
@@ -1135,6 +1145,16 @@ body {
   width: auto !important;
   min-width: 44px;
   flex: 0 0 auto;
+}
+/* Accessible Form Borders (>= 3:1) & Navy Focus Ring */
+input,
+select,
+textarea {
+  border-color: #7E8FA8;
+}
+:where(button, input, select, textarea, a, [tabindex]):focus-visible {
+  outline: 2px solid #14284B !important;
+  outline-offset: 2px !important;
 }
 @media (min-width: 801px) {
   .research-layout > .research-main { grid-column: 2; grid-row: 1; }
@@ -2726,6 +2746,16 @@ body {
   width: auto !important;
   min-width: 44px;
   flex: 0 0 auto;
+}
+/* Accessible Form Borders (>= 3:1) & Navy Focus Ring */
+input,
+select,
+textarea {
+  border-color: #7E8FA8;
+}
+:where(button, input, select, textarea, a, [tabindex]):focus-visible {
+  outline: 2px solid #14284B !important;
+  outline-offset: 2px !important;
 }
 @media (min-width: 801px) {
   #side .primary-nav > button,

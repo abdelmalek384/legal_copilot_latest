@@ -7,3 +7,4 @@
   - Module-level `HTML` now includes `static/design-tokens.css` (`HTML = index.html + "\n" + design-tokens.css`) so CSS contract assertions resolve against the consolidated stylesheet while preserving all security assertions (`innerHTML`, `safeHttpsUrl`, CSP, escaping).
 - `static/design-tokens.css`:
   - Scoped `min-height: 44px` tap targets to `button`, `a`, `input:not([type="checkbox"]):not([type="radio"])`, and `select` inside `@media (max-width: 800px)`, reverting broad desktop/textarea 44px overrides.
+  - Set form-field borders (`input`, `select`, `textarea`) to `#7E8FA8` (3.29:1 vs `#FFFFFF`) and `:focus-visible` ring to `2px solid #14284B` with `2px` offset (14.64:1 vs `#FFFFFF`), keeping the frozen navy/baby-blue/porcelain palette.
