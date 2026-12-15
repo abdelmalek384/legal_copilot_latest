@@ -95,7 +95,7 @@ A backup bundle must not be created while any tenant original-file metadata rema
    - Local staging: python tools/reconcile_original_file_storage.py --json
    - S3 staging: python tools/reconcile_s3_original_file_storage.py --json
 
-   Require a clean report with zero findings before creating the coordinated backup bundle.
+   Require a clean report with zero findings before creating the coordinated backup bundle. If the JSON report has `status: error` or `report_complete: false`, stop: the findings and checked counts are incomplete/unknown, although `mutations_performed: 0` is guaranteed for this read-only command. Do not treat an empty findings array as clean and do not rerun until the operator reviews the configured paths, database/catalog state, and object storage under quiescence.
 6. Record the dry-run report, apply report, post-recovery reconciliation report, operator, witness, and staging commit in the restricted evidence store. Redact object IDs if they are treated as sensitive by the deployment.
 
 This recovery command is not a substitute for the backup/restore drill. Production local-filesystem recovery is disabled; use the configured S3 backend for a production deployment. Never use direct SQL updates or manual object copies to bypass the recovery checks.

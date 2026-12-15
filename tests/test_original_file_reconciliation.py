@@ -357,5 +357,98 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), self.payload)
 
 
+class ReconciliationCliFailureTests(unittest.TestCase):
+    def _invoke(self, argv, env, runtime_failure=None):
+        import io
+        import sys
+        from contextlib import redirect_stdout, redirect_stderr
+        from unittest.mock import patch
+        import tools.reconcile_original_file_storage as cli
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.object(sys, "argv", argv), patch.dict(os.environ, env, clear=False):
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                if runtime_failure is None:
+                    code = cli.main()
+                else:
+                    with patch.object(cli.DatabaseRuntime, "from_env", side_effect=runtime_failure):
+                        code = cli.main()
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def _assert_incomplete_json(self, stdout, *, error_code, error_type):
+        import json
+
+        report = json.loads(stdout)
+        self.assertEqual(report["status"], "error")
+        self.assertFalse(report["report_complete"])
+        self.assertFalse(report["findings_complete"])
+        self.assertTrue(report["manual_review_required"])
+        self.assertIsNone(report["clean"])
+        self.assertIsNone(report["checked_databases"])
+        self.assertIsNone(report["checked_metadata_rows"])
+        self.assertIsNone(report["checked_objects"])
+        self.assertEqual(report["findings"], [])
+        self.assertEqual(report["mutations_performed"], 0)
+        self.assertEqual(report["error"]["code"], error_code)
+        self.assertEqual(report["error"]["type"], error_type)
+
+    def test_missing_object_root_emits_incomplete_json(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile", "--json"],
+            {"COPILOT_OBJECT_STORAGE_ROOT": "", "COPILOT_ENV": "development"},
+        )
+        self.assertEqual(code, 2)
+        self._assert_incomplete_json(
+            stdout, error_code="reconciliation_preflight_failed", error_type="ValueError"
+        )
+        self.assertIn("set COPILOT_OBJECT_STORAGE_ROOT", stderr)
+
+    def test_production_refusal_emits_incomplete_json(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile", "--object-root", "/synthetic/objects", "--json"],
+            {"COPILOT_ENV": "production", "COPILOT_OBJECT_STORAGE_BACKEND": "local"},
+        )
+        self.assertEqual(code, 2)
+        self._assert_incomplete_json(
+            stdout, error_code="reconciliation_preflight_failed", error_type="RuntimeError"
+        )
+        self.assertIn("disabled in production", stderr)
+
+    def test_backend_mismatch_emits_incomplete_json(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile", "--object-root", "/synthetic/objects", "--json"],
+            {"COPILOT_ENV": "development", "COPILOT_OBJECT_STORAGE_BACKEND": "s3"},
+        )
+        self.assertEqual(code, 2)
+        self._assert_incomplete_json(
+            stdout, error_code="reconciliation_preflight_failed", error_type="RuntimeError"
+        )
+        self.assertIn("local development storage backend", stderr)
+
+    def test_runtime_failure_emits_json_and_keeps_diagnostic_on_stderr(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile", "--object-root", "/synthetic/objects", "--json"],
+            {"COPILOT_ENV": "development", "COPILOT_OBJECT_STORAGE_BACKEND": "local"},
+            runtime_failure=OSError("synthetic read failure"),
+        )
+        self.assertEqual(code, 2)
+        self._assert_incomplete_json(
+            stdout, error_code="reconciliation_incomplete", error_type="OSError"
+        )
+        self.assertIn("synthetic read failure", stderr)
+
+    def test_runtime_failure_without_json_keeps_stdout_empty(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile", "--object-root", "/synthetic/objects"],
+            {"COPILOT_ENV": "development", "COPILOT_OBJECT_STORAGE_BACKEND": "local"},
+            runtime_failure=OSError("synthetic read failure"),
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(stdout, "")
+        self.assertIn("synthetic read failure", stderr)
+
+
+
+
 if __name__ == "__main__":
     unittest.main()
