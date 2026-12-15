@@ -2409,7 +2409,68 @@ html[lang="ar"] .stat b {
   border-radius: 14px;
   box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.18);
 }
+/* Sidebar contrast, wrapping, global search & calendar toolbar fixes */
+#side h1,
+#side h1 *,
+#side .brand,
+#side .brand * {
+  color: #16243b !important;
+}
+#side .me,
+#side .me small,
+#side .me span,
+#side .me a {
+  color: #334155 !important;
+}
+#side .me button,
+#side .me a[role="button"] {
+  color: #16243b !important;
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+}
+@media (min-width: 801px) {
+  #side .primary-nav > button,
+  #side .nav-more > summary,
+  #side .nav-more-items > button {
+    white-space: normal !important;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+  }
+}
+#main .workspace-global-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100% !important;
+}
+#main .workspace-global-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+#main .calendar-view-switch,
+#main .calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#main .calendar-view-switch button,
+#main .calendar-toolbar button {
+  white-space: nowrap;
+}
 @media (max-width: 800px) {
+  #side .nav-more[open] .nav-more-items {
+    position: fixed !important;
+    inset-inline: 12px !important;
+    top: 118px !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 55vh !important;
+    overflow-y: auto !important;
+    z-index: 1200 !important;
+    margin-top: 0 !important;
+  }
   button,
   a,
   input:not([type="checkbox"]):not([type="radio"]),
