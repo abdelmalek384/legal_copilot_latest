@@ -2,6 +2,7 @@
 import os
 import sqlite3
 import shutil
+import stat
 import tempfile
 import threading
 import unittest
