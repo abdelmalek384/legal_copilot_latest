@@ -19,6 +19,7 @@ _FIRM_DIR = re.compile(r"^firm-([1-9][0-9]*)$")
 _MAX_RECONCILIATION_OBJECT_BYTES = 15_000_000
 _MAX_RECONCILIATION_TENANT_DATABASES = 1_000
 _MAX_RECONCILIATION_METADATA_ROWS = 100_000
+_MAX_RECONCILIATION_TOTAL_METADATA_ROWS = 100_000
 
 
 class _ObjectSizeLimitExceeded(ValueError):
@@ -156,6 +157,7 @@ def reconcile_original_file_storage(
     findings: list[ReconciliationFinding] = []
     expected: dict[tuple[int, str, str], tuple[str, int, str]] = {}
     checked_rows = 0
+    remaining_metadata_rows = _MAX_RECONCILIATION_TOTAL_METADATA_ROWS
     checked_objects = 0
     seen_firms: set[int] = set()
     checked_databases = 0
@@ -189,17 +191,29 @@ def reconcile_original_file_storage(
                     "firm database has no original_file_objects table",
                 ))
                 continue
+            tenant_row_limit = min(
+                _MAX_RECONCILIATION_METADATA_ROWS, remaining_metadata_rows
+            )
             cursor = connection.execute(
                 "SELECT object_id,storage_backend,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason "
                 "FROM original_file_objects ORDER BY object_id"
             )
-            rows = cursor.fetchmany(_MAX_RECONCILIATION_METADATA_ROWS + 1)
-            if len(rows) > _MAX_RECONCILIATION_METADATA_ROWS:
+            try:
+                rows = cursor.fetchmany(tenant_row_limit + 1)
+            finally:
+                cursor.close()
+            if len(rows) > tenant_row_limit:
+                if remaining_metadata_rows <= _MAX_RECONCILIATION_METADATA_ROWS:
+                    raise ValueError(
+                        "total metadata inventory exceeds reconciliation limit; "
+                        "inventory is incomplete"
+                    )
                 raise ValueError(
                     f"tenant {tenant.firm_id} metadata inventory exceeds reconciliation limit; "
                     "inventory is incomplete"
                 )
             checked_rows += len(rows)
+            remaining_metadata_rows -= len(rows)
             for row in rows:
                 object_id = row["object_id"]
                 if row["storage_backend"] != "local":
