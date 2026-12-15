@@ -20,6 +20,8 @@ _MAX_RECONCILIATION_OBJECT_BYTES = 15_000_000
 _MAX_RECONCILIATION_TENANT_DATABASES = 1_000
 _MAX_RECONCILIATION_METADATA_ROWS = 100_000
 _MAX_RECONCILIATION_TOTAL_METADATA_ROWS = 100_000
+_MAX_RECONCILIATION_OBJECT_ENTRIES = 100_000
+_MAX_RECONCILIATION_FINDINGS = 10_000
 
 
 class _ObjectSizeLimitExceeded(ValueError):
@@ -155,6 +157,24 @@ def reconcile_original_file_storage(
         raise ValueError("object storage root must be an existing directory")
 
     findings: list[ReconciliationFinding] = []
+
+    def record_finding(finding: ReconciliationFinding) -> None:
+        if len(findings) >= _MAX_RECONCILIATION_FINDINGS:
+            raise ValueError(
+                "reconciliation findings exceed the hard limit; inventory is incomplete"
+            )
+        record_finding(finding)
+
+    scanned_entries = 0
+
+    def count_inventory_entry() -> None:
+        nonlocal scanned_entries
+        scanned_entries += 1
+        if scanned_entries > _MAX_RECONCILIATION_OBJECT_ENTRIES:
+            raise ValueError(
+                "object inventory exceeds reconciliation entry limit; inventory is incomplete"
+            )
+
     expected: dict[tuple[int, str, str], tuple[str, int, str]] = {}
     checked_rows = 0
     remaining_metadata_rows = _MAX_RECONCILIATION_TOTAL_METADATA_ROWS
@@ -177,7 +197,7 @@ def reconcile_original_file_storage(
                 "SELECT firm_id FROM tenant_database_binding WHERE singleton=1"
             ).fetchone()
             if binding is None or int(binding["firm_id"]) != tenant.firm_id:
-                findings.append(ReconciliationFinding(
+                record_finding(ReconciliationFinding(
                     "tenant_binding_mismatch", tenant.firm_id, None,
                     "database binding does not match the trusted catalog firm ID",
                 ))
@@ -186,7 +206,7 @@ def reconcile_original_file_storage(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )}
             if "original_file_objects" not in tables:
-                findings.append(ReconciliationFinding(
+                record_finding(ReconciliationFinding(
                     "missing_storage_schema", tenant.firm_id, None,
                     "firm database has no original_file_objects table",
                 ))
@@ -217,21 +237,21 @@ def reconcile_original_file_storage(
             for row in rows:
                 object_id = row["object_id"]
                 if row["storage_backend"] != "local":
-                    findings.append(ReconciliationFinding(
+                    record_finding(ReconciliationFinding(
                         "backend_mismatch", tenant.firm_id,
                         str(object_id) if isinstance(object_id, str) else None,
                         "metadata does not identify the local filesystem backend",
                     ))
                     continue
                 if not isinstance(object_id, str) or not _OBJECT_ID.fullmatch(object_id):
-                    findings.append(ReconciliationFinding(
+                    record_finding(ReconciliationFinding(
                         "invalid_object_id", tenant.firm_id, str(object_id),
                         "metadata contains a non-canonical opaque object ID",
                     ))
                     continue
                 if row["purged_at"] is not None:
                     if row["purged_by_user_id"] is None or not str(row["purge_reason"] or "").strip():
-                        findings.append(ReconciliationFinding(
+                        record_finding(ReconciliationFinding(
                             "invalid_purge_tombstone", tenant.firm_id, object_id,
                             "purged metadata is missing its actor or reason",
                         ))
@@ -240,7 +260,7 @@ def reconcile_original_file_storage(
                     continue
                 state = row["state"]
                 if state not in {"staged", "ready", "quarantined"}:
-                    findings.append(ReconciliationFinding(
+                    record_finding(ReconciliationFinding(
                         "invalid_object_state", tenant.firm_id, object_id,
                         "metadata contains an unsupported storage state",
                     ))
@@ -274,10 +294,11 @@ def reconcile_original_file_storage(
     try:
         with os.scandir(root_fd) as root_entries:
             for root_entry in root_entries:
+                count_inventory_entry()
                 root_name = root_entry.name
                 match = _FIRM_DIR.fullmatch(root_name)
                 if not match:
-                    findings.append(ReconciliationFinding(
+                    record_finding(ReconciliationFinding(
                         "unexpected_root_entry", None, None,
                         f"unexpected entry in object root: {root_name}",
                     ))
@@ -286,38 +307,39 @@ def reconcile_original_file_storage(
                 try:
                     firm_fd = os.open(root_name, directory_flags, dir_fd=root_fd)
                 except OSError:
-                    findings.append(ReconciliationFinding(
+                    record_finding(ReconciliationFinding(
                         "unsafe_firm_directory", firm_id, None,
                         "firm object namespace is not a real no-follow directory",
                     ))
                     continue
                 try:
                     if not stat.S_ISDIR(os.fstat(firm_fd).st_mode):
-                        findings.append(ReconciliationFinding(
+                        record_finding(ReconciliationFinding(
                             "unsafe_firm_directory", firm_id, None,
                             "firm object namespace is not a regular directory",
                         ))
                         continue
                     if firm_id not in seen_firms:
-                        findings.append(ReconciliationFinding(
+                        record_finding(ReconciliationFinding(
                             "unknown_firm_namespace", firm_id, None,
                             "object namespace has no supplied trusted tenant database",
                         ))
                     with os.scandir(firm_fd) as object_entries:
                         for object_entry in object_entries:
+                            count_inventory_entry()
                             object_name = object_entry.name
                             try:
                                 metadata_stat = os.stat(
                                     object_name, dir_fd=firm_fd, follow_symlinks=False
                                 )
                             except OSError:
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "unsafe_object_entry", firm_id, object_name,
                                     "object entry changed or could not be inspected safely",
                                 ))
                                 continue
                             if not stat.S_ISREG(metadata_stat.st_mode) or metadata_stat.st_nlink != 1:
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "unsafe_object_entry", firm_id, object_name,
                                     "object entry is a symlink, hardlink, or non-regular file",
                                 ))
@@ -325,7 +347,7 @@ def reconcile_original_file_storage(
                             suffix = ".blob" if object_name.endswith(".blob") else ".staged" if object_name.endswith(".staged") else None
                             object_id = object_name[:-len(suffix)] if suffix else object_name
                             if suffix is None or not _OBJECT_ID.fullmatch(object_id):
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "unexpected_object_file", firm_id, object_name,
                                     "object filename does not match the opaque storage format",
                                 ))
@@ -335,7 +357,7 @@ def reconcile_original_file_storage(
                             checked_objects += 1
                             metadata = expected.get(key)
                             if metadata is None:
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "orphaned_object", firm_id, object_id,
                                     "object file has no matching metadata in the firm's database",
                                 ))
@@ -347,34 +369,34 @@ def reconcile_original_file_storage(
                                     (metadata_stat.st_dev, metadata_stat.st_ino),
                                 )
                             except _ObjectSizeLimitExceeded:
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "object_size_limit_exceeded", firm_id, object_id,
                                     "stored object exceeds the hard reconciliation read ceiling",
                                 ))
                                 continue
                             except ValueError:
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "unreadable_object", firm_id, object_id,
                                     "object could not be read safely for integrity verification",
                                 ))
                                 continue
                             if actual_digest != digest or actual_size != size:
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "object_integrity_mismatch", firm_id, object_id,
                                     "stored bytes do not match metadata SHA-256 and byte size",
                                 ))
                             if suffix == ".staged" and state != "staged":
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "unexpected_staged_copy", firm_id, object_id,
                                     "staged bytes remain although metadata is not in staged state",
                                 ))
                             if suffix == ".staged" and state == "staged":
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "staged_upload_requires_review", firm_id, object_id,
                                     "staged bytes and staged metadata remain; verify whether upload finalization was interrupted",
                                 ))
                             if suffix == ".blob" and state == "staged":
-                                findings.append(ReconciliationFinding(
+                                record_finding(ReconciliationFinding(
                                     "finalized_object_state_not_committed", firm_id, object_id,
                                     "final blob exists but metadata still says staged; inspect upload crash window",
                                 ))
@@ -393,7 +415,7 @@ def reconcile_original_file_storage(
                 continue
         if suffix == "blob" and state == "staged" and (firm_id, object_id, "staged") in observed:
             continue
-        findings.append(ReconciliationFinding(
+        record_finding(ReconciliationFinding(
             "missing_object", firm_id, object_id,
             f"metadata state '{state}' has no expected {suffix} file",
         ))
