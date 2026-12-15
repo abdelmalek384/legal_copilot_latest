@@ -2344,6 +2344,71 @@ html[lang="ar"] .stat b {
 .mut, .caption, .item-meta, #main .workspace-subtitle {
   color: #556173;
 }
+/* Premium UI/UX Refinement: Auth, Cards, Tables & Modals */
+.auth-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.auth-card .auth-tabs {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 4px;
+  border-radius: 10px;
+}
+.auth-card .auth-tabs button {
+  background: transparent;
+  color: #475569;
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-weight: 600;
+  font-size: 13px;
+  box-shadow: none;
+}
+.auth-card .auth-tabs button:hover {
+  color: #16243b;
+  background: rgba(255, 255, 255, 0.55);
+}
+.auth-card .auth-tabs button.active,
+.auth-card .auth-tabs button[aria-selected="true"] {
+  background: #ffffff;
+  color: #16243b;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.09);
+}
+.auth-card .password-row {
+  gap: 8px;
+}
+#main .card {
+  border-color: #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.02);
+}
+#main table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+#main table thead th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 650;
+  border-bottom: 1px solid #e2e8f0;
+}
+#main table tbody td {
+  border-bottom: 1px solid #f1f5f9;
+}
+#main table tbody tr:hover td {
+  background: #f8fafc;
+}
+.modal-backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+.modal {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.18);
+}
 @media (max-width: 800px) {
   button,
   a,
