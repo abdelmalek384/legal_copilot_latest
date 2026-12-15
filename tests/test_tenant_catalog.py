@@ -61,6 +61,28 @@ class TenantCatalogTests(unittest.TestCase):
         self.catalog.close()
         self.temp.cleanup()
 
+    def test_macos_var_folders_alias_can_provision_and_resolve_tenant_database(self):
+        if os.name != "posix" or not Path("/private/var").is_dir():
+            self.skipTest("macOS /private/var alias is not available")
+        var_alias = Path("/var")
+        try:
+            mode = os.lstat(var_alias).st_mode
+        except OSError as exc:
+            self.skipTest(f"Cannot inspect /var alias: {exc}")
+        if not stat.S_ISLNK(mode) or var_alias.resolve() != Path("/private/var"):
+            self.skipTest("/var is not the exact macOS /private/var system alias")
+        canonical_temp = Path(self.temp.name).resolve()
+        if not canonical_temp.is_relative_to(Path("/private/var")):
+            self.skipTest("Temporary test directory is not under /private/var")
+        alias_root = var_alias.joinpath(*canonical_temp.parts[3:], "tenants")
+        provisioned = provision_tenant_database(
+            self.catalog, 3, alias_root, self.initialize_tenant
+        )
+        resolved = resolve_tenant_database(self.catalog, 3, alias_root)
+        self.assertEqual(resolved, provisioned)
+        self.assertTrue(resolved.is_file())
+        self.assertTrue(resolved.is_relative_to(Path("/private/var")))
+
     @staticmethod
     def initialize_tenant(db):
         db.execute("CREATE TABLE tenant_marker (value TEXT NOT NULL)")
