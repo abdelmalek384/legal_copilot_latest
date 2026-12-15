@@ -860,6 +860,24 @@ input::placeholder, textarea::placeholder { color: #9aa6b7; }
   color: var(--navy, #14284B) !important;
   font-weight: 700;
 }
+/* Harmonized Navy + Baby Blue + Porcelain Canvas */
+:root {
+  --bg: #F5F8FC;
+  --line: #DCE6F5;
+  --pri: #1D4ED8;
+  --pri-l: #EAF1FF;
+  --navy: #14284B;
+}
+body {
+  background: #F5F8FC !important;
+}
+#main .research-scope-tab:not(.active):not([aria-pressed="true"]) {
+  background: transparent !important;
+  color: #14284B !important;
+}
+#main .research-scope-tab:not(.active):not([aria-pressed="true"]):hover {
+  background: rgba(255, 255, 255, 0.65) !important;
+}
 /* Navy + Baby Blue Palette & Legal Research Composer Fix */
 #side .nav-more[open] > summary {
   background: #243B66 !important;
@@ -1056,6 +1074,24 @@ input::placeholder, textarea::placeholder { color: #9aa6b7; }
   background: #ffffff !important;
   color: var(--navy, #14284B) !important;
   font-weight: 700;
+}
+/* Harmonized Navy + Baby Blue + Porcelain Canvas */
+:root {
+  --bg: #F5F8FC;
+  --line: #DCE6F5;
+  --pri: #1D4ED8;
+  --pri-l: #EAF1FF;
+  --navy: #14284B;
+}
+body {
+  background: #F5F8FC !important;
+}
+#main .research-scope-tab:not(.active):not([aria-pressed="true"]) {
+  background: transparent !important;
+  color: #14284B !important;
+}
+#main .research-scope-tab:not(.active):not([aria-pressed="true"]):hover {
+  background: rgba(255, 255, 255, 0.65) !important;
 }
 /* Navy + Baby Blue Palette & Legal Research Composer Fix */
 #side .nav-more[open] > summary {
@@ -2629,6 +2665,24 @@ html[lang="ar"] .stat b {
   background: #ffffff !important;
   color: var(--navy, #14284B) !important;
   font-weight: 700;
+}
+/* Harmonized Navy + Baby Blue + Porcelain Canvas */
+:root {
+  --bg: #F5F8FC;
+  --line: #DCE6F5;
+  --pri: #1D4ED8;
+  --pri-l: #EAF1FF;
+  --navy: #14284B;
+}
+body {
+  background: #F5F8FC !important;
+}
+#main .research-scope-tab:not(.active):not([aria-pressed="true"]) {
+  background: transparent !important;
+  color: #14284B !important;
+}
+#main .research-scope-tab:not(.active):not([aria-pressed="true"]):hover {
+  background: rgba(255, 255, 255, 0.65) !important;
 }
 /* Navy + Baby Blue Palette & Legal Research Composer Fix */
 #side .nav-more[open] > summary {
