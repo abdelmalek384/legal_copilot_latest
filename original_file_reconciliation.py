@@ -24,6 +24,11 @@ _MAX_RECONCILIATION_TOTAL_METADATA_ROWS = 100_000
 _MAX_RECONCILIATION_OBJECT_ENTRIES = 100_000
 _MAX_RECONCILIATION_FINDINGS = 10_000
 
+# Cache capability detection before tests or callers instrument os.open/os.stat.
+# Runtime monkeypatching must not make a supported OS primitive appear unavailable.
+_HAS_OPEN_DIR_FD = os.open in getattr(os, "supports_dir_fd", set())
+_HAS_STAT_FOLLOW_SYMLINKS = os.stat in getattr(os, "supports_follow_symlinks", set())
+
 
 class _ObjectSizeLimitExceeded(ValueError):
     """An object exceeded the hard reconciliation read ceiling."""
@@ -72,8 +77,8 @@ def _open_directory_chain(path: Path) -> int:
     if (
         not getattr(os, "O_DIRECTORY", 0)
         or not getattr(os, "O_NOFOLLOW", 0)
-        or os.open not in getattr(os, "supports_dir_fd", set())
-        or os.stat not in getattr(os, "supports_follow_symlinks", set())
+        or not _HAS_OPEN_DIR_FD
+        or not _HAS_STAT_FOLLOW_SYMLINKS
     ):
         raise ValueError("reconciliation requires no-follow directory-descriptor operations")
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
