@@ -428,7 +428,15 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         import original_file_reconciliation as reconciliation
 
         empty_db = self.root / "tenant-empty.sqlite3"
-        sqlite3.connect(empty_db).close()
+        connection = sqlite3.connect(empty_db)
+        connection.execute(
+            "CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,7)"
+        )
+        connection.commit()
+        connection.close()
         with patch.object(reconciliation, "_MAX_RECONCILIATION_FINDINGS", 0):
             with self.assertRaisesRegex(ValueError, "findings exceed the hard limit"):
                 reconcile_original_file_storage(
