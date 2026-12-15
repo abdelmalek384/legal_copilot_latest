@@ -382,5 +382,46 @@ class OriginalFileReconciliationTests(unittest.TestCase):
                 self._reconcile()
 
 
+    def test_reconciliation_caps_metadata_rows_across_all_tenant_databases(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        self._create_database(rows=[(self.object_id, self.payload, "ready")])
+        second_db = self.root / "tenant-8.sqlite3"
+        connection = sqlite3.connect(second_db)
+        connection.executescript("""
+            CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
+            CREATE TABLE original_file_objects(
+                object_id TEXT PRIMARY KEY,
+                storage_backend TEXT NOT NULL DEFAULT 'local',
+                sha256 TEXT NOT NULL,
+                byte_size INTEGER NOT NULL,
+                state TEXT NOT NULL,
+                purged_at TEXT,
+                purged_by_user_id INTEGER,
+                purge_reason TEXT
+            );
+        """)
+        connection.execute(
+            "INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,8)"
+        )
+        connection.execute(
+            "INSERT INTO original_file_objects(object_id,sha256,byte_size,state) VALUES(?,?,?,?)",
+            ("b" * 32, hashlib.sha256(self.payload).hexdigest(), len(self.payload), "ready"),
+        )
+        connection.commit()
+        connection.close()
+
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_TOTAL_METADATA_ROWS", 1):
+            with self.assertRaisesRegex(ValueError, "total metadata inventory exceeds"):
+                reconcile_original_file_storage(
+                    self.objects,
+                    [
+                        TenantDatabase(firm_id=7, path=self.db),
+                        TenantDatabase(firm_id=8, path=second_db),
+                    ],
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
