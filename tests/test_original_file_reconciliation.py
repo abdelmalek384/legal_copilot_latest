@@ -423,5 +423,30 @@ class OriginalFileReconciliationTests(unittest.TestCase):
                 )
 
 
+    def test_reconciliation_fails_closed_when_finding_limit_is_exceeded(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        empty_db = self.root / "tenant-empty.sqlite3"
+        sqlite3.connect(empty_db).close()
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_FINDINGS", 0):
+            with self.assertRaisesRegex(ValueError, "findings exceed the hard limit"):
+                reconcile_original_file_storage(
+                    self.objects, [TenantDatabase(firm_id=7, path=empty_db)]
+                )
+
+    def test_reconciliation_fails_closed_when_object_inventory_limit_is_exceeded(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        self._create_database()
+        directory = self.objects / "firm-7"
+        directory.mkdir()
+        (directory / f"{self.object_id}.blob").write_bytes(self.payload)
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_OBJECT_ENTRIES", 0):
+            with self.assertRaisesRegex(ValueError, "object inventory exceeds"):
+                self._reconcile()
+
+
 if __name__ == "__main__":
     unittest.main()
