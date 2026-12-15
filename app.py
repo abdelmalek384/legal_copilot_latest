@@ -9055,13 +9055,7 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
     ascii_name = "".join(
         ch if 32 <= ord(ch) < 127 else "_" for ch in safe_name
     ).strip(" .") or "document"
-    encoded_name = quote(safe_name, safe="!#    safe_name = _sanitize_uploaded_filename(row["name"])
-    return Response(
-        content=data,
-        media_type="application/octet-stream",
-        headers={"Content-Disposition": 'attachment; filename="' + safe_name + '"',
-                 "Cache-Control": "no-store", "Pragma": "no-cache"},
-    )+-.^_|~")
+    encoded_name = quote(safe_name, safe="!#&+-.^_|~")
     content_disposition = (
         f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{encoded_name}'
     )
