@@ -11,7 +11,9 @@ from pathlib import Path
 
 from schema_profiles import apply_profile_migrations
 from tenant_catalog import initialize_catalog, provision_tenant_database, resolve_tenant_database
-from tenant_storage import TenantConnectionError, TenantSQLiteConnectionRouter
+from tenant_storage import (
+    TenantConnectionError, TenantSQLiteConnectionRouter, _path_has_symlink_component,
+)
 
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 
@@ -58,6 +60,22 @@ class TenantSQLiteConnectionRouterTests(unittest.TestCase):
     def tearDown(self):
         self.router.close_current_thread()
         self.temp.cleanup()
+
+    def test_macos_var_folders_system_alias_is_not_treated_as_untrusted_symlink(self):
+        if os.name != "posix" or not Path("/private/var").is_dir():
+            self.skipTest("macOS /private/var alias is not available")
+        var_alias = Path("/var")
+        try:
+            mode = os.lstat(var_alias).st_mode
+        except OSError as exc:
+            self.skipTest(f"Cannot inspect /var alias: {exc}")
+        if not stat.S_ISLNK(mode) or var_alias.resolve() != Path("/private/var"):
+            self.skipTest("/var is not the exact macOS /private/var system alias")
+        canonical_temp = Path(self.temp.name).resolve()
+        if not canonical_temp.is_relative_to(Path("/private/var")):
+            self.skipTest("Temporary test directory is not under /private/var")
+        alias_path = var_alias.joinpath(*canonical_temp.parts[3:])
+        self.assertFalse(_path_has_symlink_component(alias_path))
 
     def _init_catalog(self):
         with self._catalog() as db:
