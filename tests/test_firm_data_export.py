@@ -99,7 +99,7 @@ class FirmDataExportTests(InvoiceTestSupport, unittest.TestCase):
         self.assertTrue(disposition.isascii())
         self.assertIn('filename="', disposition)
         self.assertIn(
-            "filename*=UTF-8''" + quote(arabic_name, safe="!#    def test_cross_firm_original_download_is_not_found_and_not_audited(self):+-.^_|~"),
+            "filename*=UTF-8''" + quote(arabic_name, safe="!#&+-.^_|~"),
             disposition,
         )
 
