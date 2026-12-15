@@ -84,6 +84,25 @@ class FirmDataExportTests(InvoiceTestSupport, unittest.TestCase):
         self.assertNotIn("\n", disposition)
         self.assertNotIn("/", disposition)
 
+    def test_original_download_supports_utf8_filename_parameter(self):
+        from urllib.parse import quote
+
+        arabic_name = "مستند-أصلي.pdf"
+        _, _, document_id, _ = self._seed_original_for_download(
+            document_name=arabic_name
+        )
+        response = self.client_a.get(
+            f"/cases/{self.case_id}/docs/{document_id}/original"
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        disposition = response.headers.get("content-disposition", "")
+        self.assertTrue(disposition.isascii())
+        self.assertIn('filename="', disposition)
+        self.assertIn(
+            "filename*=UTF-8''" + quote(arabic_name, safe="!#    def test_cross_firm_original_download_is_not_found_and_not_audited(self):+-.^_|~"),
+            disposition,
+        )
+
     def test_cross_firm_original_download_is_not_found_and_not_audited(self):
         tenant, _, document_id, _ = self._seed_original_for_download()
         response = self.client_b.get(
