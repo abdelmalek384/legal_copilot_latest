@@ -36,6 +36,15 @@ class ReconciliationTenantInventoryTests(unittest.TestCase):
                     inventory_name="Active-firm inventory",
                 )
 
+    def test_duplicate_firm_ids_are_rejected_instead_of_collapsed_by_set(self):
+        query = "SELECT id FROM firms WHERE id=1 UNION ALL SELECT id FROM firms WHERE id=1"
+        with self.assertRaisesRegex(RuntimeError, "duplicate firm ID"):
+            reconciliation._load_bounded_firm_ids(
+                self.connection,
+                query,
+                inventory_name="Provisioned-tenant inventory",
+            )
+
     def test_invalid_firm_id_is_rejected(self):
         self.connection.execute("INSERT INTO firms(id, status) VALUES (0, 'active')")
         with patch.object(reconciliation, "_MAX_RECONCILIATION_TENANTS", 3):
