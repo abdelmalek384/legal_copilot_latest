@@ -17,6 +17,7 @@ from typing import Iterable, Mapping
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
 _FIRM_DIR = re.compile(r"^firm-([1-9][0-9]*)$")
 _MAX_RECONCILIATION_OBJECT_BYTES = 15_000_000
+_MAX_RECONCILIATION_TOTAL_OBJECT_BYTES = 1_000_000_000
 _MAX_RECONCILIATION_TENANT_DATABASES = 1_000
 _MAX_RECONCILIATION_METADATA_ROWS = 100_000
 _MAX_RECONCILIATION_TOTAL_METADATA_ROWS = 100_000
@@ -89,7 +90,7 @@ def _open_directory_chain(path: Path) -> int:
 
 
 def _hash_file_at(
-    directory_fd: int, name: str, expected_identity: tuple[int, int]
+    directory_fd: int, name: str, expected_identity: tuple[int, int], *, max_bytes: int = _MAX_RECONCILIATION_OBJECT_BYTES
 ) -> tuple[str, int]:
     """Hash one regular, single-link object whose namespace identity remains stable."""
     digest = hashlib.sha256()
@@ -107,18 +108,19 @@ def _hash_file_at(
             or (metadata.st_dev, metadata.st_ino) != expected_identity
         ):
             raise ValueError("object changed between inventory check and open")
-        if metadata.st_size > _MAX_RECONCILIATION_OBJECT_BYTES:
+        byte_limit = min(_MAX_RECONCILIATION_OBJECT_BYTES, max_bytes)
+        if metadata.st_size > byte_limit:
             raise _ObjectSizeLimitExceeded("object exceeds reconciliation size limit")
         handle = os.fdopen(descriptor, "rb", closefd=True)
         descriptor = None
         with handle:
             while True:
-                read_size = min(1024 * 1024, _MAX_RECONCILIATION_OBJECT_BYTES - size + 1)
+                read_size = min(1024 * 1024, byte_limit - size + 1)
                 block = handle.read(read_size)
                 if not block:
                     break
                 size += len(block)
-                if size > _MAX_RECONCILIATION_OBJECT_BYTES:
+                if size > byte_limit:
                     raise _ObjectSizeLimitExceeded("object exceeds reconciliation size limit")
                 digest.update(block)
             current = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
@@ -179,6 +181,7 @@ def reconcile_original_file_storage(
     checked_rows = 0
     remaining_metadata_rows = _MAX_RECONCILIATION_TOTAL_METADATA_ROWS
     checked_objects = 0
+    remaining_object_bytes = _MAX_RECONCILIATION_TOTAL_OBJECT_BYTES
     seen_firms: set[int] = set()
     checked_databases = 0
 
@@ -367,8 +370,13 @@ def reconcile_original_file_storage(
                                 actual_digest, actual_size = _hash_file_at(
                                     firm_fd, object_name,
                                     (metadata_stat.st_dev, metadata_stat.st_ino),
+                                    max_bytes=remaining_object_bytes,
                                 )
                             except _ObjectSizeLimitExceeded:
+                                if remaining_object_bytes < _MAX_RECONCILIATION_OBJECT_BYTES:
+                                    raise ValueError(
+                                        "total object bytes exceed reconciliation read limit; inventory is incomplete"
+                                    )
                                 record_finding(ReconciliationFinding(
                                     "object_size_limit_exceeded", firm_id, object_id,
                                     "stored object exceeds the hard reconciliation read ceiling",
@@ -380,6 +388,7 @@ def reconcile_original_file_storage(
                                     "object could not be read safely for integrity verification",
                                 ))
                                 continue
+                            remaining_object_bytes -= actual_size
                             if actual_digest != digest or actual_size != size:
                                 record_finding(ReconciliationFinding(
                                     "object_integrity_mismatch", firm_id, object_id,
