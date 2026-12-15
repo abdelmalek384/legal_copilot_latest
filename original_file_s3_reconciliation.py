@@ -6,7 +6,9 @@ import sqlite3
 from pathlib import Path
 from typing import Iterable
 
-from original_file_reconciliation import ReconciliationFinding, ReconciliationReport, TenantDatabase
+from original_file_reconciliation import (
+    ReconciliationFinding, ReconciliationReport, TenantDatabase, _FindingCollector,
+)
 from original_file_storage import ObjectStorageError
 from s3_original_file_storage import S3PrivateObjectStore
 
@@ -27,7 +29,7 @@ def reconcile_s3_original_file_storage(
     store: S3PrivateObjectStore, tenant_databases: Iterable[TenantDatabase]
 ) -> ReconciliationReport:
     """Compare every S3 object under firms/ with trusted firm DB metadata; never mutate."""
-    findings: list[ReconciliationFinding] = []
+    findings = _FindingCollector()
     expected: dict[tuple[int, str], tuple[str, int, str, str | None]] = {}
     checked_rows = 0
     checked_objects = 0
@@ -134,4 +136,7 @@ def reconcile_s3_original_file_storage(
             findings.append(ReconciliationFinding("missing_object", firm_id, object_id, "metadata references a finalized object that is absent from S3 inventory"))
         elif state == "staged" and not staged and not final:
             findings.append(ReconciliationFinding("missing_staged_object", firm_id, object_id, "staged metadata has no staged or finalized S3 object"))
-    return ReconciliationReport(len(databases), checked_rows, checked_objects, tuple(findings))
+    return ReconciliationReport(
+        len(databases), checked_rows, checked_objects, tuple(findings),
+        findings_truncated=findings.truncated,
+    )
