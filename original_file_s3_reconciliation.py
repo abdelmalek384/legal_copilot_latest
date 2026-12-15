@@ -6,6 +6,8 @@ import sqlite3
 from pathlib import Path
 from typing import Iterable
 
+from original_file_reconciliation import _bounded_tenant_databases
+
 from original_file_reconciliation import ReconciliationFinding, ReconciliationReport, TenantDatabase
 from original_file_storage import ObjectStorageError
 from s3_original_file_storage import S3PrivateObjectStore
@@ -31,7 +33,7 @@ def reconcile_s3_original_file_storage(
     expected: dict[tuple[int, str], tuple[str, int, str, str | None]] = {}
     checked_rows = 0
     checked_objects = 0
-    databases = list(tenant_databases)
+    databases = _bounded_tenant_databases(tenant_databases)
     seen_firms: set[int] = set()
 
     for tenant in databases:
