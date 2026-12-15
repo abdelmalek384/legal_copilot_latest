@@ -356,6 +356,15 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         self.assertIn("unsafe_object_entry", {finding.code for finding in report.findings})
         self.assertEqual(outside.read_bytes(), self.payload)
 
+    def test_metadata_inventory_fails_closed_above_hard_row_limit(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        self._create_database(rows=[(self.object_id, self.payload, "ready"), ("b" * 32, self.payload, "ready")])
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_METADATA_ROWS", 1):
+            with self.assertRaisesRegex(ValueError, "metadata row limit exceeded"):
+                self._reconcile()
+
 
 if __name__ == "__main__":
     unittest.main()
