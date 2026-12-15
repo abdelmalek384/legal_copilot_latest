@@ -193,3 +193,11 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+
+## AI-2 reconciliation resource bounds — 2026-12-13
+
+- Added a 1,000-tenant iterable ceiling and 100,000-row per-tenant metadata ceiling to current-main local reconciliation in a focused draft change. SQLite uses fetchmany(limit + 1); overflow raises an explicit incomplete-inventory error before partial rows are processed.
+- Added synthetic regressions for tenant iterator, per-tenant and aggregate metadata, object-entry, finding-count, and aggregate object-byte overflow. Exact repository tests remain unexecuted pending owner validation on the current head. No GitHub Actions were used.
+- The local reconciliation library now bounds tenant databases (1,000), metadata rows (100,000 total), object directory entries (100,000), retained findings (10,000), and bytes hashed (1,000,000,000 total; 15,000,000 per object). CLI-side catalog materialization and S3 inventory remain separate limits. Related draft PRs are unmerged and are not counted as mainline acceptance.
+- Pilot remains NOT READY.

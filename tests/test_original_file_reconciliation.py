@@ -357,5 +357,118 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), self.payload)
 
 
+    def test_reconciliation_rejects_oversized_tenant_iterator_before_extra_database(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+        consumed = []
+        def tenants():
+            for firm_id in (7, 8):
+                consumed.append(firm_id)
+                yield TenantDatabase(firm_id=firm_id, path=self.db)
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_TENANT_DATABASES", 1):
+            with self.assertRaisesRegex(ValueError, "tenant database inventory exceeds"):
+                reconcile_original_file_storage(self.objects, tenants())
+        self.assertEqual(consumed, [7, 8])
+
+    def test_reconciliation_rejects_oversized_metadata_before_processing_partial_rows(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+        self._create_database(rows=[
+            (self.object_id, self.payload, "ready"),
+            ("b" * 32, self.payload, "ready"),
+        ])
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_METADATA_ROWS", 1):
+            with self.assertRaisesRegex(ValueError, "metadata inventory exceeds"):
+                self._reconcile()
+
+
+    def test_reconciliation_caps_metadata_rows_across_all_tenant_databases(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        self._create_database(rows=[(self.object_id, self.payload, "ready")])
+        second_db = self.root / "tenant-8.sqlite3"
+        connection = sqlite3.connect(second_db)
+        connection.executescript("""
+            CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
+            CREATE TABLE original_file_objects(
+                object_id TEXT PRIMARY KEY,
+                storage_backend TEXT NOT NULL DEFAULT 'local',
+                sha256 TEXT NOT NULL,
+                byte_size INTEGER NOT NULL,
+                state TEXT NOT NULL,
+                purged_at TEXT,
+                purged_by_user_id INTEGER,
+                purge_reason TEXT
+            );
+        """)
+        connection.execute(
+            "INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,8)"
+        )
+        connection.execute(
+            "INSERT INTO original_file_objects(object_id,sha256,byte_size,state) VALUES(?,?,?,?)",
+            ("b" * 32, hashlib.sha256(self.payload).hexdigest(), len(self.payload), "ready"),
+        )
+        connection.commit()
+        connection.close()
+
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_TOTAL_METADATA_ROWS", 1):
+            with self.assertRaisesRegex(ValueError, "total metadata inventory exceeds"):
+                reconcile_original_file_storage(
+                    self.objects,
+                    [
+                        TenantDatabase(firm_id=7, path=self.db),
+                        TenantDatabase(firm_id=8, path=second_db),
+                    ],
+                )
+
+
+    def test_reconciliation_fails_closed_when_finding_limit_is_exceeded(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        empty_db = self.root / "tenant-empty.sqlite3"
+        connection = sqlite3.connect(empty_db)
+        connection.execute(
+            "CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,7)"
+        )
+        connection.commit()
+        connection.close()
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_FINDINGS", 0):
+            with self.assertRaisesRegex(ValueError, "findings exceed the hard limit"):
+                reconcile_original_file_storage(
+                    self.objects, [TenantDatabase(firm_id=7, path=empty_db)]
+                )
+
+    def test_reconciliation_fails_closed_when_object_inventory_limit_is_exceeded(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        self._create_database()
+        directory = self.objects / "firm-7"
+        directory.mkdir()
+        (directory / f"{self.object_id}.blob").write_bytes(self.payload)
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_OBJECT_ENTRIES", 0):
+            with self.assertRaisesRegex(ValueError, "object inventory exceeds"):
+                self._reconcile()
+
+
+    def test_reconciliation_enforces_total_object_byte_read_limit(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        self._create_database(rows=[(self.object_id, self.payload, "ready")])
+        directory = self.objects / "firm-7"
+        directory.mkdir()
+        (directory / f"{self.object_id}.blob").write_bytes(self.payload)
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_TOTAL_OBJECT_BYTES", len(self.payload) - 1):
+            with self.assertRaisesRegex(ValueError, "total object bytes exceed"):
+                self._reconcile()
+
+
+
 if __name__ == "__main__":
     unittest.main()
