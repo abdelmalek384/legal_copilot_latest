@@ -8,3 +8,4 @@
 - `static/design-tokens.css`:
   - Scoped `min-height: 44px` tap targets to `button`, `a`, `input:not([type="checkbox"]):not([type="radio"])`, and `select` inside `@media (max-width: 800px)`, reverting broad desktop/textarea 44px overrides.
   - Set form-field borders (`input`, `select`, `textarea`) to `#7E8FA8` (3.29:1 vs `#FFFFFF`) and `:focus-visible` ring to `2px solid #14284B` with `2px` offset (14.64:1 vs `#FFFFFF`), keeping the frozen navy/baby-blue/porcelain palette.
+- UI follow-up on `ui-work`: preserve the sidebar's internal scroll position across shell re-renders, initialize Settings with only the Profile panel visible, and hide the actual `.nav-scroll-hint` element on mobile; browser verification unavailable and no tests run.

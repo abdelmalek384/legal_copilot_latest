@@ -2915,3 +2915,8 @@ textarea {
     width: 100%;
   }
 }
+
+/* Hide the actual navigation overflow hint on narrow layouts. */
+@media (max-width: 800px) {
+  #side nav .nav-scroll-hint { display: none !important; }
+}
