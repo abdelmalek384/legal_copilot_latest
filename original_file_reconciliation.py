@@ -163,7 +163,7 @@ def reconcile_original_file_storage(
             raise ValueError(
                 "reconciliation findings exceed the hard limit; inventory is incomplete"
             )
-        record_finding(finding)
+        findings.append(finding)
 
     scanned_entries = 0
 
