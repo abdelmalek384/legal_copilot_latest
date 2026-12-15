@@ -637,6 +637,13 @@ input::placeholder, textarea::placeholder { color: #9aa6b7; }
 .mut { color: var(--ui-muted); }
 #toast { z-index: 3000; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; box-shadow: 0 12px 30px rgba(10,25,50,.20); }
 @media (max-width: 800px) {
+  .nav-swipe-hint,
+  [class*="swipe-hint"] {
+    display: none !important;
+  }
+  #main .workspace-global-search input {
+    text-overflow: ellipsis;
+  }
   #side {
     width: 100%;
     padding: 8px 10px;
@@ -776,6 +783,13 @@ input::placeholder, textarea::placeholder { color: #9aa6b7; }
   box-shadow: none;
 }
 @media (max-width: 800px) {
+  .nav-swipe-hint,
+  [class*="swipe-hint"] {
+    display: none !important;
+  }
+  #main .workspace-global-search input {
+    text-overflow: ellipsis;
+  }
   .filter-bar { align-items: stretch; padding: 10px; }
   .filter-bar input, .filter-bar select { flex-basis: 100%; width: 100%; }
   #main table { display: block; overflow-x: auto; white-space: nowrap; }
@@ -806,6 +820,13 @@ input::placeholder, textarea::placeholder { color: #9aa6b7; }
   #main > .workspace-section-title + .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 800px) {
+  .nav-swipe-hint,
+  [class*="swipe-hint"] {
+    display: none !important;
+  }
+  #main .workspace-global-search input {
+    text-overflow: ellipsis;
+  }
   #main > .workspace-hero + .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #main > .cols { grid-template-columns: minmax(0, 1fr); }
 }
@@ -908,18 +929,29 @@ body {
   border-color: #14284B !important;
 }
 #main .research-composer {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto auto !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
   gap: 8px !important;
-  align-items: end !important;
+  align-items: center !important;
 }
 #main .research-composer textarea {
-  grid-column: 1 / -1;
+  flex: 1 1 100% !important;
+  width: 100% !important;
 }
 #main .research-composer button {
   width: auto !important;
   min-width: 44px;
-  flex: 0 0 auto;
+  flex: 0 0 auto !important;
+}
+@media (min-width: 801px) {
+  #side {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    align-self: flex-start;
+  }
 }
 /* Accessible Form Borders (>= 3:1) & Navy Focus Ring */
 input,
@@ -1018,6 +1050,13 @@ textarea {
 }
 .skip-link:focus { transform: translateY(0); }
 @media (max-width: 800px) {
+  .nav-swipe-hint,
+  [class*="swipe-hint"] {
+    display: none !important;
+  }
+  #main .workspace-global-search input {
+    text-overflow: ellipsis;
+  }
   #side { min-height: 0; }
   #side .lang-switch { flex: 0 0 auto; margin: 0 4px; }
   #side .lang-switch button { width: auto; min-width: 78px; min-height: 44px; padding-inline: 10px; }
@@ -1133,18 +1172,29 @@ body {
   border-color: #14284B !important;
 }
 #main .research-composer {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto auto !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
   gap: 8px !important;
-  align-items: end !important;
+  align-items: center !important;
 }
 #main .research-composer textarea {
-  grid-column: 1 / -1;
+  flex: 1 1 100% !important;
+  width: 100% !important;
 }
 #main .research-composer button {
   width: auto !important;
   min-width: 44px;
-  flex: 0 0 auto;
+  flex: 0 0 auto !important;
+}
+@media (min-width: 801px) {
+  #side {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    align-self: flex-start;
+  }
 }
 /* Accessible Form Borders (>= 3:1) & Navy Focus Ring */
 input,
@@ -1175,6 +1225,13 @@ textarea {
 .research-conversation { min-width: 0; text-align: start; }
 .research-delete { min-width: 40px; min-height: 40px; }
 @media (max-width: 800px) {
+  .nav-swipe-hint,
+  [class*="swipe-hint"] {
+    display: none !important;
+  }
+  #main .workspace-global-search input {
+    text-overflow: ellipsis;
+  }
   .research-layout > .research-main,
   .research-layout > .research-list { grid-column: 1; }
   .research-layout > .research-main { grid-row: 1; }
@@ -2455,6 +2512,13 @@ html[lang="en"] #main>h2,html[lang="en"] .page-title{font-family:Georgia,"Times 
   }
 }
 @media (max-width: 800px) {
+  .nav-swipe-hint,
+  [class*="swipe-hint"] {
+    display: none !important;
+  }
+  #main .workspace-global-search input {
+    text-overflow: ellipsis;
+  }
   #main .research-layout {
     grid-template-columns: minmax(0, 1fr) !important;
   }
@@ -2734,18 +2798,29 @@ body {
   border-color: #14284B !important;
 }
 #main .research-composer {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto auto !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
   gap: 8px !important;
-  align-items: end !important;
+  align-items: center !important;
 }
 #main .research-composer textarea {
-  grid-column: 1 / -1;
+  flex: 1 1 100% !important;
+  width: 100% !important;
 }
 #main .research-composer button {
   width: auto !important;
   min-width: 44px;
-  flex: 0 0 auto;
+  flex: 0 0 auto !important;
+}
+@media (min-width: 801px) {
+  #side {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    align-self: flex-start;
+  }
 }
 /* Accessible Form Borders (>= 3:1) & Navy Focus Ring */
 input,
@@ -2789,6 +2864,13 @@ textarea {
   white-space: nowrap;
 }
 @media (max-width: 800px) {
+  .nav-swipe-hint,
+  [class*="swipe-hint"] {
+    display: none !important;
+  }
+  #main .workspace-global-search input {
+    text-overflow: ellipsis;
+  }
   #side .nav-more[open] .nav-more-items {
     position: fixed !important;
     inset-inline: 12px !important;
