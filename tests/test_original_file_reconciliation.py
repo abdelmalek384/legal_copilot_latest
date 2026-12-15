@@ -461,6 +461,9 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         import original_file_reconciliation as reconciliation
 
         self._create_database(rows=[(self.object_id, self.payload, "ready")])
+        directory = self.objects / "firm-7"
+        directory.mkdir()
+        (directory / f"{self.object_id}.blob").write_bytes(self.payload)
         with patch.object(reconciliation, "_MAX_RECONCILIATION_TOTAL_OBJECT_BYTES", len(self.payload) - 1):
             with self.assertRaisesRegex(ValueError, "total object bytes exceed"):
                 self._reconcile()
