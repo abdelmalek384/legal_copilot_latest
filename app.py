@@ -9049,10 +9049,20 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
         )
         raise HTTPException(503, "download was not released because audit logging failed") from exc
     safe_name = _sanitize_uploaded_filename(row["name"])
+    # Keep the legacy ASCII filename parameter for clients that do not support
+    # RFC 5987, and provide the complete UTF-8 name without putting non-ASCII
+    # bytes directly into Starlette's Latin-1-encoded raw header value.
+    ascii_name = "".join(
+        ch if 32 <= ord(ch) < 127 else "_" for ch in safe_name
+    ).strip(" .") or "document"
+    encoded_name = quote(safe_name, safe="!#&+-.^_|~")
+    content_disposition = (
+        f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{encoded_name}'
+    )
     return Response(
         content=data,
         media_type="application/octet-stream",
-        headers={"Content-Disposition": 'attachment; filename="' + safe_name + '"',
+        headers={"Content-Disposition": content_disposition,
                  "Cache-Control": "no-store", "Pragma": "no-cache"},
     )
 
