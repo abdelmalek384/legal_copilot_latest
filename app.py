@@ -6964,7 +6964,7 @@ def export_calendar(u: dict = Depends(user)):
 
     tasks = c.execute(
         "SELECT t.id,t.title,t.due,t.case_id,cs.title AS case_title FROM tasks t "
-        "JOIN cases cs ON cs.id=t.case_id WHERE t.assignee=? AND t.status='open' "
+        "JOIN cases cs ON cs.id=t.case_id WHERE t.assignee=? "
         "AND cs.status='open' AND cs.firm_id=? AND t.due>=? AND t.due<=? "
         "AND (?='admin' OR t.case_id IN (SELECT case_id FROM members WHERE user_id=?)) "
         "ORDER BY t.due,t.id LIMIT 500",
