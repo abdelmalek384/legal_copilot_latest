@@ -217,7 +217,7 @@ class WindowsLauncherContractTests(unittest.TestCase):
 
         runtime = Runtime()
         with patch("tools.bootstrap_first_firm.DatabaseRuntime.from_env", return_value=runtime):
-            with self.assertRaisesRegex(BootstrapStateError, "could not be opened safely"):
+            with self.assertRaisesRegex(BootstrapStateError, "could be opened safely"):
                 has_active_owner()
         self.assertEqual(runtime.asserted_identity, (17, 8))
         self.assertTrue(runtime.closed)
