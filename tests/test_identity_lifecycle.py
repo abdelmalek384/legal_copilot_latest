@@ -1,4 +1,5 @@
 import os
+import json
 import re
 import tempfile
 import unittest
@@ -97,8 +98,9 @@ class IdentityLifecycleTests(unittest.TestCase):
             capture = 'new URLSearchParams(location.hash.slice(1)).get("token")||"";'
             self.assertIn(capture, page)
             self.assertLess(page.index(capture), page.index(clear_history))
-        self.assertIn('JSON.stringify({token,name:', router_source)
-        self.assertIn('JSON.stringify({token,new_password:', router_source)
+        self.assertIn('body:JSON.stringify(data)', router_source)
+        self.assertIn('{token,name:', router_source)
+        self.assertIn('{token,new_password:', router_source)
 
     def test_public_identity_pages_are_registered_from_identity_router(self):
         app_source = (ROOT / "app.py").read_text(encoding="utf-8")
@@ -576,7 +578,8 @@ class IdentityLifecycleTests(unittest.TestCase):
         ).fetchone()
         self.assertIsNotNone(event)
         self.assertEqual(event["firm_id"], self.firm_a)
-        self.assertIn('"session_revoked":true', event["detail_json"])
+        detail = json.loads(event["detail_json"])
+        self.assertTrue(detail["session_revoked"])
 
     def test_logout_audit_failure_does_not_restore_session_or_block_logout(self):
         login = self._login(self.client, "invitation-owner@example.test", self.password)
