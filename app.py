@@ -6986,7 +6986,7 @@ def export_calendar(u: dict = Depends(user)):
         events.extend(_ics_event("deadline", item["id"], u["firm_id"], item["case_id"], item["due"],
                                  "Legal deadline: " + item["title"], "Case: " + item["case_title"]))
 
-    hearings = upcoming(c, u, days=90)
+    hearings = upcoming(c, u, days=14)
     for item in hearings[:500]:
         case_id = item.get("case_id")
         if case_id is None:
