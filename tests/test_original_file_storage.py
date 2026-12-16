@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+import sys
 from unittest.mock import patch
 from pathlib import Path
 
@@ -16,6 +17,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_stage_finalize_and_verify_bytes(self):
         payload = b"confidential matter original\x00bytes"
         staged = self.store.stage(7, payload)
@@ -44,6 +46,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
                                            expected_sha256="0" * 64,
                                            expected_size=len(payload)))
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_finalize_rolls_back_final_link_when_staging_unlink_fails(self):
         staged = self.store.stage(7, b"keep staged until publication completes")
         namespace = self.root / "firm-7"
@@ -73,12 +76,14 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         with self.store.open(7, staged.object_id) as handle:
             self.assertEqual(handle.read(), b"keep staged until publication completes")
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_firm_namespaces_are_isolated(self):
         staged = self.store.stage(7, b"firm seven")
         self.store.finalize(7, staged.object_id)
         with self.assertRaises(ObjectStorageError):
             self.store.open(8, staged.object_id)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_rejects_invalid_firm_and_object_ids(self):
         for firm_id in (0, -1, True, "7"):
             with self.assertRaises(ValueError):
@@ -87,11 +92,13 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.store.open(7, object_id)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_rejects_oversize_payload_before_writing(self):
         with self.assertRaises(ObjectStorageError):
             self.store.stage(7, b"x" * 1025)
         self.assertEqual(list((self.root / "firm-7").glob("*")) if (self.root / "firm-7").exists() else [], [])
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_does_not_overwrite_existing_final_object(self):
         first = self.store.stage(7, b"first")
         self.store.finalize(7, first.object_id)
@@ -103,6 +110,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
             self.assertEqual(handle.read(), b"first")
 
     @unittest.skipUnless(os.name == "posix", "POSIX symlinks are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_finalize_rejects_staged_path_replaced_by_symlink(self):
         staged = self.store.stage(7, b"trusted original")
         namespace = self.root / "firm-7"
@@ -126,6 +134,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), b"outside data")
 
     @unittest.skipUnless(os.name == "posix", "POSIX directory symlinks are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_stage_is_not_redirected_by_firm_directory_symlink_swap(self):
         existing = self.store.stage(7, b"preserve staged object")
         namespace = self.root / "firm-7"
@@ -167,6 +176,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         )
 
     @unittest.skipUnless(os.name == "posix", "POSIX hard links are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_finalize_rejects_staged_object_with_external_hardlink(self):
         staged = self.store.stage(7, b"trusted original")
         staged_path = self.root / "firm-7" / (staged.object_id + ".staged")
@@ -182,6 +192,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         self.assertEqual(staged_path.read_bytes(), b"trusted original")
 
     @unittest.skipUnless(os.name == "posix", "POSIX hard links are required")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_open_rejects_final_object_over_size_limit(self):
         staged = self.store.stage(7, b"small payload")
         self.store.finalize(7, staged.object_id)
@@ -192,6 +203,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ObjectStorageError, "exceeds configured size limit"):
             self.store.open(7, staged.object_id)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_open_and_verify_reject_final_object_with_external_hardlink(self):
         staged = self.store.stage(7, b"private original")
         self.store.finalize(7, staged.object_id)
@@ -208,6 +220,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         ))
         self.assertEqual(outside.read_bytes(), b"private original")
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_store_rejects_replaced_root_directory(self):
         staged = self.store.stage(7, b"pinned-root data")
         parked = self.root.with_name("private-objects-parked")
@@ -223,6 +236,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         )
         self.assertEqual(list(self.root.iterdir()), [])
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_rejects_symlinked_firm_namespace(self):
         if not hasattr(os, "symlink"):
             self.skipTest("symlinks unavailable")
@@ -233,6 +247,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         with self.assertRaises(ObjectStorageError):
             self.store.stage(9, b"must not escape")
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_delete_removes_staged_or_final_object(self):
         staged = self.store.stage(7, b"delete me")
         self.assertTrue(self.store.delete(7, staged.object_id))
@@ -243,6 +258,7 @@ class LocalPrivateObjectStoreTests(unittest.TestCase):
         self.assertFalse((self.root / "firm-7" / (final.object_id + ".blob")).exists())
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission check")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_storage_permissions_are_private(self):
         self.assertEqual(self.root.stat().st_mode & 0o777, 0o700)
         staged = self.store.stage(7, b"private")

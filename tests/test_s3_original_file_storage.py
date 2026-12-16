@@ -4,6 +4,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
 from original_file_storage import ObjectStorageError
@@ -403,11 +404,16 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
             def __init__(self, value):
                 super().__init__(value)
                 self.bytes_read = 0
+                self.close_calls = 0
 
             def read(self, size=-1):
                 block = super().read(size)
                 self.bytes_read += len(block)
                 return block
+
+            def close(self):
+                self.close_calls += 1
+                super().close()
 
         body = TrackingBody(b"x" * (self.store.max_bytes * 5))
         with patch.object(
@@ -897,6 +903,7 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
             self.assertIn("invalid_purge_tombstone", codes)
             self.assertIn("invalid_metadata_binding", codes)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_encrypted_backup_staging_copies_verified_s3_originals(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
