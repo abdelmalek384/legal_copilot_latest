@@ -1582,10 +1582,24 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
             def __getattr__(self, name):
                 return getattr(self.connection, name)
 
-        with patch.object(app, "conn", return_value=AuditFailingConnection(firm_db)):
-            audit_failure = self.client.get(
-                f"/cases/{case_id}/docs/{document_id}/original"
-            )
+        catalog = self.runtime.control_connection()
+        tenant_filename = catalog.execute(
+            "SELECT database_file FROM tenant_database_catalog WHERE firm_id=?",
+            (self.firm_a,),
+        ).fetchone()["database_file"]
+        failure_db = sqlite3.connect(
+            str(self.runtime.paths.tenant_root / tenant_filename),
+            check_same_thread=False,
+        )
+        failure_db.row_factory = sqlite3.Row
+        self.runtime._configure_firm_connection(failure_db, self.firm_a)
+        try:
+            with patch.object(app, "conn", return_value=AuditFailingConnection(failure_db)):
+                audit_failure = self.client.get(
+                    f"/cases/{case_id}/docs/{document_id}/original"
+                )
+        finally:
+            failure_db.close()
         self.assertEqual(audit_failure.status_code, 503, audit_failure.text)
         self.assertEqual(audit_failure.headers["cache-control"], "no-store")
         self.assertEqual(audit_failure.headers["pragma"], "no-cache")

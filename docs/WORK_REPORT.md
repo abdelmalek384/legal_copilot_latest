@@ -7,3 +7,4 @@
 | test_windows_launcher_contract.py | PILOT: corrected test regex to match the launcher’s existing safe-failure wording | committed |
 | test_app_separate_database_runtime.py | PILOT: limited calendar hearing exports to the 14-day Cairo window | committed |
 | test_app_separate_database_runtime.py | TEST: aligned calendar 90-day hearing coverage and completed-task export expectations | committed |
+| test_app_separate_database_runtime.py | TEST: use a cross-thread-safe tenant connection for the injected audit-failure request; isolated test reaches a separate lifecycle-event ordering failure | committed |
