@@ -17,6 +17,23 @@ from s3_original_file_storage import S3PrivateObjectStore
 from tenant_catalog import TenantCatalogError, resolve_tenant_database
 
 
+_MAX_RECONCILIATION_TENANTS = 1_000
+
+
+def _load_bounded_firm_ids(connection: sqlite3.Connection, query: str, *, inventory_name: str) -> set[int]:
+    """Load a trusted firm-ID catalog with a limit+1 sentinel and fail closed."""
+    rows = connection.execute(query).fetchmany(_MAX_RECONCILIATION_TENANTS + 1)
+    if len(rows) > _MAX_RECONCILIATION_TENANTS:
+        raise RuntimeError(f"{inventory_name} exceeds the reconciliation tenant limit")
+    firm_ids: set[int] = set()
+    for row in rows:
+        value = row[0]
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise RuntimeError(f"{inventory_name} contains an invalid firm ID")
+        firm_ids.add(value)
+    return firm_ids
+
+
 def _read_only(path: Path) -> sqlite3.Connection:
     if path.is_symlink() or not path.is_file():
         raise RuntimeError("Configured control-plane database is missing or unsafe")
@@ -51,16 +68,16 @@ def main() -> int:
         runtime = DatabaseRuntime.from_env()
         control = _read_only(runtime.paths.control_plane)
         try:
-            active_firms = {
-                int(row["id"]) for row in control.execute(
-                    "SELECT id FROM firms WHERE status='active' ORDER BY id"
-                )
-            }
-            provisioned = {
-                int(row["firm_id"]) for row in control.execute(
-                    "SELECT firm_id FROM tenant_database_catalog WHERE status='provisioned'"
-                )
-            }
+            active_firms = _load_bounded_firm_ids(
+                control,
+                "SELECT id FROM firms WHERE status='active' ORDER BY id",
+                inventory_name="Active-firm inventory",
+            )
+            provisioned = _load_bounded_firm_ids(
+                control,
+                "SELECT firm_id FROM tenant_database_catalog WHERE status='provisioned' ORDER BY firm_id",
+                inventory_name="Provisioned-tenant inventory",
+            )
             missing = sorted(active_firms - provisioned)
             if missing:
                 raise RuntimeError("Active firms lack provisioned tenant catalog entries")

@@ -210,3 +210,14 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Added three synthetic helper regressions for within-limit inventory, overflow, and invalid IDs.
 - Exact repository tests were not run; no local checkout/runtime was available. GitHub Actions, browser tests, AWS/S3 operations, production operations, and backup/restore drills were not run.
 - This is a focused source-level guard, not proof of complete reconciliation memory bounds. Finding accumulation and operational acceptance remain outstanding. Pilot remains **NOT READY**. See `docs/AI2_manual_progress_2026-12-14_cli_tenant_bound.md`.
+
+
+## 2026-12-15 — S3 reconciliation CLI catalog bound
+
+- The S3 reconciliation CLI previously materialized all active-firm and provisioned-tenant IDs without a catalog ceiling.
+- Added a 1,000-ID ceiling per inventory using SQLite cursor fetchmany(limit + 1); overflow fails closed before tenant database path resolution or S3 scanning.
+- Reject boolean, non-integer, zero and negative firm identifiers. The operation remains read-only.
+- Added synthetic boundary regressions for at-limit acceptance, overflow rejection and invalid IDs.
+- Repository test module and AWS/S3 acceptance are not run in this environment. GitHub Actions are not used. No live AWS calls or production data were used.
+- This addresses the separate S3 operator entry point; it does not duplicate the local CLI bound in PR #2106.
+- Pilot remains NOT READY pending exact-head regression, tenant-isolation, bilingual/browser, document-integrity, deployment, backup/restore and independent-review evidence.
