@@ -6964,7 +6964,7 @@ def export_calendar(u: dict = Depends(user)):
 
     tasks = c.execute(
         "SELECT t.id,t.title,t.due,t.case_id,cs.title AS case_title FROM tasks t "
-        "JOIN cases cs ON cs.id=t.case_id WHERE t.assignee=? "
+        "JOIN cases cs ON cs.id=t.case_id WHERE t.assignee=? AND t.status='open' "
         "AND cs.status='open' AND cs.firm_id=? AND t.due>=? AND t.due<=? "
         "AND (?='admin' OR t.case_id IN (SELECT case_id FROM members WHERE user_id=?)) "
         "ORDER BY t.due,t.id LIMIT 500",
@@ -6986,7 +6986,7 @@ def export_calendar(u: dict = Depends(user)):
         events.extend(_ics_event("deadline", item["id"], u["firm_id"], item["case_id"], item["due"],
                                  "Legal deadline: " + item["title"], "Case: " + item["case_title"]))
 
-    hearings = upcoming(c, u, days=14)
+    hearings = upcoming(c, u, days=90)
     for item in hearings[:500]:
         case_id = item.get("case_id")
         if case_id is None:
