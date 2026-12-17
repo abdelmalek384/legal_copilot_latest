@@ -178,6 +178,11 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         )
         self.db.commit()
         self.assertEqual(self._search(), [])
+        # Retrieval rejection is not enough: direct adapter callers must also
+        # receive no packet when the latest revision has fewer than six uses.
+        self.assertIsNone(app.load_source_match_evidence(
+            self.db, 101, "SYNTHETIC-SOURCE-1"
+        ))
 
     def test_failed_or_lawyer_review_event_blocks_candidate(self):
         self.db.execute(
