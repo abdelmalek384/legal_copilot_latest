@@ -236,3 +236,12 @@ The focused run includes the corrected candidate-retrieval tests (19) and must n
 - PR #2050 rechecked: merged; description states tests not run at PR authoring. Historical hosted CI was separately recorded in earlier ledger entries; do not describe the PR description as test evidence. No reopening warranted.
 - Local checkout still unavailable: prior `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` failed exit 128, DNS `Could not resolve host: github.com`. No local tests executed. No application-code change made this run; no test or completion claim beyond the hosted CI above.
 - Estimates unchanged: #1903 86% provisional (0 pp); frontend 72%, security 80%, legal/compliance 43%, business readiness 28%; overall 76.8% historical/unrecalculated (0 pp). Pilot NOT READY. Independent review, safe branch synchronization, full UX/browser acceptance, owner-operated fictional-data pilot, explicit source rights and lawyer review remain outstanding. No production, `verified_corpus`, lawyer-verification, or Law 14/2025 gate relaxation.
+
+
+## 2026-12-17 direct adapter gate regression — pending CI
+
+- Important branch distinction from live read-back: the PR #2068 head is `issue-1903-exact-version-retrieval-20261202`, not the similarly named `issue-1903-source-matched-candidate-retrieval` branch. The actual PR adapter already requires all five gates to equal 1 and the exact six-use set; an earlier comparison against main/stale branch had incorrectly suggested this code was absent on the PR head.
+- Added a narrowly scoped synthetic test on the actual PR head: `test_adapter_rejects_each_nonaffirmative_evidence_gate_directly`. It creates a later revision with one of the five flags denied (including schema-valid no-use rows when reuse is denied) and asserts direct `load_source_match_evidence()` returns None.
+- Test commit: `7bce4ac359129b6cc9d338474d811f4865cfa732`. GitHub Actions lookup for this SHA returned no `pull_request` runs at 2026-12-17 10:18 +0200. No local checkout/runtime; no tests executed. The prior 115/115 result belongs to an earlier SHA and does not verify this regression.
+- Main tip `a402efba880c7c0a031c5c992a4a8c9931ddf329`; compare main...PR #2068 remains 101 ahead / 5 behind, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. No rebase/merge.
+- #2068 and #2069 remain draft/unmerged; #2050 remains merged. #1903 remains 86% provisional (0 pp); overall historical 76.8% (0 pp). Pilot NOT READY. No production or `verified_corpus` relaxation.
