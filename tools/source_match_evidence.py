@@ -160,7 +160,7 @@ def load_source_match_evidence(connection, version_id, source_id):
         "publication_and_effective_dates_verified", "reuse_rights_allowed",
     ):
         value = record.get(flag)
-        if type(value) is not int or value not in (0, 1):
+        if type(value) is not int or value != 1:
             return None
 
     uses_cursor = connection.execute(
@@ -177,11 +177,13 @@ def load_source_match_evidence(connection, version_id, source_id):
         "collection", "storage", "text_extraction", "indexing",
         "commercial_product_use", "excerpt_display",
     }
-    if (any(not isinstance(value, str) or value not in allowed_uses for value in approved_uses)
-            or len(approved_uses) != len(set(approved_uses))
-            or (approved_uses and not bool(record.get("reuse_rights_allowed")))):
-        # Defend the read boundary as well as the insert trigger: legacy or
-        # manually altered databases must never expose uses without affirmative rights.
+    if (
+        set(approved_uses) != allowed_uses
+        or len(approved_uses) != len(allowed_uses)
+        or any(not isinstance(value, str) for value in approved_uses)
+    ):
+        # The adapter is an independent trust boundary: a partial permission
+        # list must never be promoted into a source-matched evidence packet.
         return None
 
     return {
