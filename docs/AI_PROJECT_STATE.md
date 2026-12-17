@@ -168,3 +168,12 @@ Current main is `4cbfab8472bd433e6491b98d6290829dd8a01e5f`; comparison to PR bra
 - PR #2050 rechecked: merged; description states tests not run at PR authoring. Historical hosted CI was separately recorded in earlier ledger entries; do not describe the PR description as test evidence. No reopening warranted.
 - Local checkout still unavailable: prior `git clone --depth=1 https://github.com/abdelmalek384/legal_copilot_latest.git /tmp/legal_copilot_latest` failed exit 128, DNS `Could not resolve host: github.com`. No local tests executed. No application-code change made this run; no test or completion claim beyond the hosted CI above.
 - Estimates unchanged: #1903 86% provisional (0 pp); frontend 72%, security 80%, legal/compliance 43%, business readiness 28%; overall 76.8% historical/unrecalculated (0 pp). Pilot NOT READY. Independent review, safe branch synchronization, full UX/browser acceptance, owner-operated fictional-data pilot, explicit source rights and lawyer review remain outstanding. No production, `verified_corpus`, lawyer-verification, or Law 14/2025 gate relaxation.
+
+
+## 2026-12-17 direct adapter regression update
+
+Live inspection distinguished the actual PR #2068 head branch (`issue-1903-exact-version-retrieval-20261202`) from a similarly named stale branch. The actual PR adapter already enforces strict affirmative evidence flags and exact six-use equality; the earlier apparent gap was a stale-branch/main comparison, not the current PR implementation.
+
+Added a direct-adapter synthetic regression on the actual PR branch: `test_adapter_rejects_each_nonaffirmative_evidence_gate_directly`, covering each of the five flags and asserting `load_source_match_evidence()` returns no packet when any gate is denied. Commit: `7bce4ac359129b6cc9d338474d811f4865cfa732`.
+
+Verification is pending: Actions lookup for this exact SHA returned no `pull_request` runs as of 2026-12-17 10:18 +0200. No local tests were run. Previous 115/115 evidence is from an earlier SHA. Main is `a402efba880c7c0a031c5c992a4a8c9931ddf329`; PR comparison remains 101 ahead / 5 behind, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. No rebase/merge. #1903 remains 86% (0 pp), overall historical 76.8% (0 pp); pilot NOT READY. No production or `verified_corpus` relaxation.
