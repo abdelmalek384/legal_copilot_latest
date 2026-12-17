@@ -2527,3 +2527,17 @@ Percentages are scoped to the described implementation or acceptance phase. They
 ## 2026-12-01 pending positive ask integration test
 - Added a positive synthetic `ask()` integration regression at commit `f7a9fa4735df462102fca2f5ac30970094b101ca`; it checks the explicit source-matched trust label and unverified/non-operative flags. Latest-head workflow association is not visible, so this test is pending and not counted.
 - No percentage increase for this addition until test execution evidence is available.
+
+
+## 2026-12-17 P0 adapter gate correction
+
+Live code inspection found that the adapter-level guarantees recorded previously were overstated: `load_source_match_evidence()` validated flag types/ranges but did not require each evidence flag to equal 1, and it permitted a partial or empty approved-use list. Candidate retrieval had downstream checks, but direct adapter callers could still receive an incomplete packet.
+
+Changes on the existing `issue-1903-source-matched-candidate-retrieval` branch:
+- `4b4383cc201da0620007d31485ac1dac88f5154f`: require strict integer 1 for all five evidence flags and exact equality with the six-use permission set.
+- `83fb26c68f1b15acf9468cc142ba5e9ef31bbc3b`: direct-adapter regression for a latest incomplete-use revision.
+- `0bc0687a75ad911311534c8ff88feb1408108764`: direct-adapter synthetic regressions for each failed evidence flag.
+
+Verification: no local test command could be run. GitHub Actions lookup for commit `0bc0687a75ad911311534c8ff88feb1408108764` returned no runs for push or pull_request at 2026-12-17 10:16 +0200. Do not count these regressions as executed. Previous 115/115 hosted result belongs to an earlier head and does not verify these changes.
+
+Main is `a402efba880c7c0a031c5c992a4a8c9931ddf329`; PR comparison is 101 ahead / 5 behind, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. No unsafe synchronization or merge. PR #2068 remains draft/unmerged. PR #2069 remains draft/unmerged. PR #2050 remains merged. #1903 stays 86% (0 pp); overall historical 76.8% (0 pp). Pilot NOT READY. No production or `verified_corpus` relaxation.
