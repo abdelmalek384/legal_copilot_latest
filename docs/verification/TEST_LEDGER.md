@@ -74,3 +74,15 @@ Branch synchronization was attempted through GitHub ref API but not completed; c
 
 
 | 2026-12-01 | PR #2051 commit `f7a9fa4735df462102fca2f5ac30970094b101ca` | Added a positive synthetic `ask()` integration regression asserting the explicit `source_matched` trust-tier label and `verified=0`/`in_force=0` output; workflow run not yet visible. | Not yet executed at this commit. | CI pending |
+
+
+## 2026-12-17 P0 adapter gate correction — not yet executed
+
+- Live inspection found a mismatch between the documented adapter guarantees and `tools/source_match_evidence.py`: the adapter accepted zero-valued evidence flags and a partial/empty approved-use list, relying on downstream candidate filtering. This violated the direct adapter fail-closed contract.
+- Commit `4b4383cc201da0620007d31485ac1dac88f5154f`: adapter now requires all five evidence flags to be strict integer 1 and the approved-use set to equal all six allowed uses exactly (no missing, duplicate, or extra use).
+- Commit `83fb26c68f1b15acf9468cc142ba5e9ef31bbc3b`: added a direct-adapter assertion for a superseding incomplete-rights revision.
+- Commit `0bc0687a75ad911311534c8ff88feb1408108764`: added synthetic direct-adapter regressions for each of the five evidence flags, including schema-valid handling when reuse rights are denied.
+- Commands executed locally: none. Local checkout/runtime remains unavailable; no test result is claimed. GitHub Actions lookup for this exact commit returned no runs for both `push` and `pull_request` at 2026-12-17 10:16 +0200. CI status is therefore NOT RUN / NOT OBSERVED, not passed.
+- Environment: GitHub repository Contents API only; no local Python runtime. The prior recorded clone failure remains DNS resolution for github.com (exit 128).
+- Current main `a402efba880c7c0a031c5c992a4a8c9931ddf329`; compare main...PR branch `refs/pull/2068/head`: 101 ahead / 5 behind, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. No rebase/merge performed.
+- PR #2068 remains draft/open/unmerged; PR #2069 remains draft/open/unmerged; PR #2050 is merged. #1903 remains 86% provisional (0 pp); overall historical estimate 76.8% (0 pp). Pilot NOT READY. No production, `verified_corpus`, lawyer-review, or Law 14/2025 relaxation.
