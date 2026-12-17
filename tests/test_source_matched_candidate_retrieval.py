@@ -276,6 +276,47 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
             self.db, 101, "SYNTHETIC-SOURCE-1"
         ))
 
+    def test_adapter_rejects_each_nonaffirmative_evidence_gate_directly(self):
+        flags = (
+            "validator_passed", "article_inventory_complete",
+            "differences_resolved_against_primary",
+            "publication_and_effective_dates_verified", "reuse_rights_allowed",
+        )
+        for revision, failed_flag in enumerate(flags, start=2):
+            with self.subTest(failed_flag=failed_flag):
+                values = {flag: 1 for flag in flags}
+                values[failed_flag] = 0
+                self.db.execute(
+                    "INSERT INTO legal_source_match_evidence("
+                    "version_id,source_id,evidence_revision,validator_passed,original_capture_sha256,"
+                    "independent_copy_source_id,independent_copy_sha256,publication_date,effective_date,"
+                    "reuse_rights_evidence,reuse_rights_evidence_url,article_inventory_complete,"
+                    "differences_resolved_against_primary,publication_and_effective_dates_verified,"
+                    "reuse_rights_allowed,recorded_by"
+                    ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (101, "SYNTHETIC-SOURCE-1", revision, values["validator_passed"],
+                     ORIGINAL_HASH, "SYNTHETIC-INDEPENDENT-COPY", COPY_HASH,
+                     "2025-05-03", "2025-09-01", "Synthetic rights evidence",
+                     "https://example.test/rights", values["article_inventory_complete"],
+                     values["differences_resolved_against_primary"],
+                     values["publication_and_effective_dates_verified"],
+                     values["reuse_rights_allowed"], "synthetic-test"),
+                )
+                evidence_id = self.db.execute(
+                    "SELECT evidence_id FROM legal_source_match_evidence "
+                    "WHERE version_id=101 AND evidence_revision=?", (revision,)
+                ).fetchone()[0]
+                if values["reuse_rights_allowed"] == 1:
+                    for use in APPROVED_USES:
+                        self.db.execute(
+                            "INSERT INTO legal_source_match_evidence_uses(evidence_id,approved_use) "
+                            "VALUES(?,?)", (evidence_id, use),
+                        )
+                self.db.commit()
+                self.assertIsNone(app.load_source_match_evidence(
+                    self.db, 101, "SYNTHETIC-SOURCE-1"
+                ))
+
     def test_failed_or_lawyer_review_event_blocks_candidate(self):
         self.db.execute(
             "INSERT INTO legal_review_events(version_id,reviewer,review_type,outcome,notes,evidence_url) "
