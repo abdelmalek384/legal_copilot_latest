@@ -137,6 +137,8 @@ def load_source_match_evidence(connection, version_id, source_id):
         or registry_hash.lower() != capture_hash.lower()
         or not isinstance(independent_hash, str)
         or not SHA256_PATTERN.fullmatch(independent_hash)
+        # An independent copy must be independently sourced and byte-distinct.
+        or independent_hash.lower() == capture_hash.lower()
         or not isinstance(independent_source_id, str)
         or not SOURCE_ID_PATTERN.fullmatch(independent_source_id)
         or independent_source_id == source_id
@@ -163,6 +165,16 @@ def load_source_match_evidence(connection, version_id, source_id):
         if type(value) is not int or value not in (0, 1):
             return None
 
+    # This adapter is a trust boundary, not merely a transport layer. A packet
+    # with any failed evidence gate must not be exposed to downstream callers.
+    required_pass_flags = (
+        "validator_passed", "article_inventory_complete",
+        "differences_resolved_against_primary",
+        "publication_and_effective_dates_verified", "reuse_rights_allowed",
+    )
+    if any(record.get(flag) != 1 for flag in required_pass_flags):
+        return None
+
     uses_cursor = connection.execute(
         """
         SELECT approved_use
@@ -179,9 +191,11 @@ def load_source_match_evidence(connection, version_id, source_id):
     }
     if (any(not isinstance(value, str) or value not in allowed_uses for value in approved_uses)
             or len(approved_uses) != len(set(approved_uses))
-            or (approved_uses and not bool(record.get("reuse_rights_allowed")))):
-        # Defend the read boundary as well as the insert trigger: legacy or
-        # manually altered databases must never expose uses without affirmative rights.
+            or set(approved_uses) != allowed_uses
+            or record.get("reuse_rights_allowed") != 1):
+        # The adapter itself is a trust boundary: never hand an incomplete
+        # rights packet to downstream callers, even if a caller forgets to
+        # repeat the answer-tier completeness check.
         return None
 
     return {
