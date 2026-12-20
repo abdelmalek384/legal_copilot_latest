@@ -13,6 +13,7 @@ import re
 import shutil
 import sqlite3
 import stat
+import sys
 import tempfile
 import time
 import unicodedata
@@ -1123,19 +1124,25 @@ def _publish_restore_directory_no_replace(
             import ctypes
 
             libc = ctypes.CDLL(None, use_errno=True)
-            renameat2 = getattr(libc, "renameat2", None)
-            if renameat2 is None:
+            if sys.platform == "darwin":
+                primitive = "renameatx_np"
+                flags = 0x00000004  # Darwin RENAME_EXCL
+            else:
+                primitive = "renameat2"
+                flags = 1  # Linux RENAME_NOREPLACE
+            rename_exclusive = getattr(libc, primitive, None)
+            if rename_exclusive is None:
                 raise DatabaseBundleError(
-                    "Atomic no-overwrite restore publication requires renameat2 support"
+                    f"Atomic no-overwrite restore publication requires {primitive} support"
                 )
-            renameat2.argtypes = [
+            rename_exclusive.argtypes = [
                 ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint
             ]
-            renameat2.restype = ctypes.c_int
-            result = renameat2(
+            rename_exclusive.restype = ctypes.c_int
+            result = rename_exclusive(
                 parent_fd, os.fsencode(relative_source.as_posix()),
                 parent_fd, os.fsencode(destination.name),
-                1,  # RENAME_NOREPLACE: never replace a raced-in file or directory.
+                flags,
             )
             if result != 0:
                 error_number = ctypes.get_errno()
