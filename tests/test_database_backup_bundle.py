@@ -692,7 +692,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         destination = self.root / "restore-no-renameat2"
         fake_libc = type("FakeLibCWithoutRenameAt2", (), {})()
 
-        with patch("ctypes.CDLL", return_value=fake_libc):
+        with patch("database_backup.sys.platform", "linux"), patch("ctypes.CDLL", return_value=fake_libc):
             with self.assertRaisesRegex(DatabaseBundleError, "requires renameat2 support"):
                 database_backup._publish_restore_directory_no_replace(
                     staged, destination, self.root
