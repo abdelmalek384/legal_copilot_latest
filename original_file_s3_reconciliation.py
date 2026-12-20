@@ -11,7 +11,7 @@ from original_file_storage import ObjectStorageError
 from s3_original_file_storage import S3PrivateObjectStore
 
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
-_KEY = re.compile(r"^firms/([1-9][0-9]*)/originals/([0-9a-f]{32})\\.(staged|blob)$")
+_KEY = re.compile(r"^firms/([1-9][0-9]*)/originals/([0-9a-f]{32})\.(staged|blob)$")
 _MAX_TENANT_DATABASES = 1_000
 _MAX_METADATA_ROWS_PER_TENANT = 100_000
 _MAX_TOTAL_METADATA_ROWS = 100_000
