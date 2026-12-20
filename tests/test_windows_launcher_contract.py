@@ -46,6 +46,14 @@ class WindowsLauncherContractTests(unittest.TestCase):
             self.assertIn(variable, script)
         self.assertIn("DatabaseRuntime.from_env().initialize()", script)
 
+    def test_launchers_leave_tenant_root_creation_to_validating_runtime(self):
+        mac = (ROOT / "start_mac.command").read_text(encoding="utf-8")
+        windows = (ROOT / "start_windows.bat").read_text(encoding="utf-8")
+        self.assertNotIn("mkdir", mac.lower())
+        self.assertNotIn("mkdir", windows.lower())
+        self.assertIn("DatabaseRuntime.from_env().initialize()", mac)
+        self.assertIn("DatabaseRuntime.from_env().initialize()", windows)
+
     def test_mac_launcher_validates_port_as_decimal_without_bash_octal_arithmetic(self):
         script = (ROOT / "start_mac.command").read_text(encoding="utf-8")
         self.assertIn('export COPILOT_PORT="${COPILOT_PORT:-8000}"', script)

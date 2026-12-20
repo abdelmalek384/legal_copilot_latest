@@ -48,11 +48,9 @@ if errorlevel 1 goto :failed
 python scripts\fictional_demo_check.py
 if errorlevel 1 goto :failed
 
-if not exist "data\tenants" mkdir "data\tenants"
 if not defined COPILOT_CONTROL_DB set "COPILOT_CONTROL_DB=%CD%\data\control_plane.sqlite3"
 if not defined COPILOT_TENANT_DB_ROOT set "COPILOT_TENANT_DB_ROOT=%CD%\data\tenants"
 if not defined COPILOT_CORPUS_DB set "COPILOT_CORPUS_DB=%CD%\data\legal_corpus.sqlite3"
-
 python -c "from database_runtime import DatabaseRuntime; DatabaseRuntime.from_env().initialize()"
 if errorlevel 1 goto :failed
 
