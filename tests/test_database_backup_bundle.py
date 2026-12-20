@@ -610,6 +610,47 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(report["active_firm_routing_checks"], 2)
         self.assertFalse(report["plaintext_retained"])
 
+    @unittest.skipUnless(sys.platform == "darwin", "requires native Darwin renameatx_np")
+    def test_macos_restore_publication_is_exclusive(self):
+        from database_backup import _publish_restore_directory_no_replace
+
+        staged = self.root / "darwin-stage"
+        staged.mkdir()
+        (staged / "marker").write_text("restored", encoding="utf-8")
+        destination = self.root / "darwin-target"
+        destination.mkdir()
+        (destination / "marker").write_text("existing", encoding="utf-8")
+        with self.assertRaisesRegex(DatabaseBundleError, "appeared during publication"):
+            _publish_restore_directory_no_replace(staged, destination, self.root)
+        self.assertEqual((destination / "marker").read_text(encoding="utf-8"), "existing")
+        self.assertTrue(staged.is_dir())
+        (destination / "marker").unlink()
+        destination.rmdir()
+        _publish_restore_directory_no_replace(staged, destination, self.root)
+        self.assertFalse(staged.exists())
+        self.assertEqual((destination / "marker").read_text(encoding="utf-8"), "restored")
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX directory descriptors")
+    def test_darwin_restore_publication_fails_closed_without_primitive(self):
+        from database_backup import _publish_restore_directory_no_replace
+        from unittest.mock import patch
+
+        staged = self.root / "darwin-missing-stage"
+        staged.mkdir()
+        destination = self.root / "darwin-missing-target"
+        with patch("database_backup.sys.platform", "darwin"), patch("ctypes.CDLL", return_value=object()):
+            with self.assertRaisesRegex(DatabaseBundleError, "requires renameatx_np support"):
+                _publish_restore_directory_no_replace(staged, destination, self.root)
+        self.assertTrue(staged.is_dir())
+        self.assertFalse(destination.exists())
+
+    @unittest.skipUnless(sys.platform == "darwin", "requires native Darwin restore")
+    def test_macos_encrypted_bundle_restore(self):
+        bundle = create_backup_bundle(self.runtime, self.cipher, self.backup_dir, quiesced=True)
+        destination = self.root / "darwin-bundle-restore"
+        restore_backup_bundle(bundle, self.cipher, destination)
+        self.assertTrue(destination.is_dir())
+
     def test_restore_publication_preserves_target_created_after_preflight(self):
         import ctypes
         import database_backup
@@ -632,7 +673,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 return -1
 
         fake_libc = type("FakeLibC", (), {"renameat2": FakeRenameAt2()})()
-        with patch("ctypes.CDLL", return_value=fake_libc):
+        with patch("database_backup.sys.platform", "linux"), patch("ctypes.CDLL", return_value=fake_libc):
             with self.assertRaisesRegex(
                 DatabaseBundleError, "appeared during publication"
             ):
