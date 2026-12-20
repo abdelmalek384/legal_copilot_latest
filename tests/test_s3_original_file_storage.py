@@ -938,5 +938,99 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
             S3PrivateObjectStore(self.client, "private-matter-files", "")
 
 
+    def test_s3_reconciliation_rejects_metadata_overflow_before_s3_inventory(self):
+        from unittest.mock import patch
+        import original_file_s3_reconciliation as reconciliation
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "tenant.sqlite3"
+            db = sqlite3.connect(path)
+            db.executescript("""
+                CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
+                CREATE TABLE original_file_objects(
+                    object_id TEXT PRIMARY KEY, firm_id INTEGER NOT NULL, storage_backend TEXT NOT NULL,
+                    sha256 TEXT NOT NULL, byte_size INTEGER NOT NULL, state TEXT NOT NULL, purged_at TEXT
+                );
+                INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,12);
+            """)
+            digest = hashlib.sha256(b"synthetic").hexdigest()
+            db.executemany(
+                "INSERT INTO original_file_objects VALUES(?,?,?,?,?,'ready',NULL)",
+                [("a" * 32, 12, "s3", digest, 9), ("b" * 32, 12, "s3", digest, 9)],
+            )
+            db.commit()
+            db.close()
+
+            with patch.object(reconciliation, "_MAX_METADATA_ROWS_PER_TENANT", 1), patch.object(
+                self.store, "list_object_keys", wraps=self.store.list_object_keys
+            ) as list_keys:
+                with self.assertRaisesRegex(ValueError, "metadata inventory exceeds"):
+                    reconcile_s3_original_file_storage(
+                        self.store, [TenantDatabase(firm_id=12, path=path)]
+                    )
+                list_keys.assert_not_called()
+
+    def test_s3_reconciliation_fails_closed_when_finding_limit_is_exceeded(self):
+        from unittest.mock import patch
+        import original_file_s3_reconciliation as reconciliation
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "tenant.sqlite3"
+            db = sqlite3.connect(path)
+            db.executescript("""
+                CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
+                CREATE TABLE original_file_objects(
+                    object_id TEXT PRIMARY KEY, firm_id INTEGER NOT NULL, storage_backend TEXT NOT NULL,
+                    sha256 TEXT NOT NULL, byte_size INTEGER NOT NULL, state TEXT NOT NULL, purged_at TEXT
+                );
+                INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,12);
+            """)
+            digest = hashlib.sha256(b"synthetic").hexdigest()
+            db.executemany(
+                "INSERT INTO original_file_objects VALUES(?,?,?,?,?,'invalid',NULL)",
+                [("a" * 32, 12, "s3", digest, 9), ("b" * 32, 12, "s3", digest, 9)],
+            )
+            db.commit()
+            db.close()
+
+            with patch.object(reconciliation, "_MAX_FINDINGS", 1):
+                with self.assertRaisesRegex(ValueError, "findings exceed hard limit"):
+                    reconcile_s3_original_file_storage(
+                        self.store, [TenantDatabase(firm_id=12, path=path)]
+                    )
+
+    def test_s3_reconciliation_bounds_tenant_iterator_without_partial_report(self):
+        from unittest.mock import patch
+        import original_file_s3_reconciliation as reconciliation
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "tenant.sqlite3"
+            db = sqlite3.connect(path)
+            db.executescript("""
+                CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
+                CREATE TABLE original_file_objects(
+                    object_id TEXT PRIMARY KEY, firm_id INTEGER NOT NULL, storage_backend TEXT NOT NULL,
+                    sha256 TEXT NOT NULL, byte_size INTEGER NOT NULL, state TEXT NOT NULL, purged_at TEXT
+                );
+                INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,12);
+            """)
+            db.commit()
+            db.close()
+            consumed = []
+
+            def tenants():
+                for firm_id in (12, 13):
+                    consumed.append(firm_id)
+                    yield TenantDatabase(firm_id=firm_id, path=path)
+
+            with patch.object(reconciliation, "_MAX_TENANT_DATABASES", 1), patch.object(
+                self.store, "list_object_keys", wraps=self.store.list_object_keys
+            ) as list_keys:
+                with self.assertRaisesRegex(ValueError, "tenant inventory exceeds"):
+                    reconcile_s3_original_file_storage(self.store, tenants())
+                list_keys.assert_not_called()
+            self.assertEqual(consumed, [12, 13])
+
+
 if __name__ == "__main__":
     unittest.main()
