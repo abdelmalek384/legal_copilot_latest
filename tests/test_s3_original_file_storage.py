@@ -961,12 +961,14 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
             db.commit()
             db.close()
 
-            with patch.object(reconciliation, "_MAX_METADATA_ROWS_PER_TENANT", 1):
+            with patch.object(reconciliation, "_MAX_METADATA_ROWS_PER_TENANT", 1), patch.object(
+                self.store, "list_object_keys", wraps=self.store.list_object_keys
+            ) as list_keys:
                 with self.assertRaisesRegex(ValueError, "metadata inventory exceeds"):
                     reconcile_s3_original_file_storage(
                         self.store, [TenantDatabase(firm_id=12, path=path)]
                     )
-            self.assertFalse(any(call[0] == "list_objects_v2" for call in self.client.calls))
+                list_keys.assert_not_called()
 
     def test_s3_reconciliation_fails_closed_when_finding_limit_is_exceeded(self):
         from unittest.mock import patch
@@ -1021,11 +1023,13 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
                     consumed.append(firm_id)
                     yield TenantDatabase(firm_id=firm_id, path=path)
 
-            with patch.object(reconciliation, "_MAX_TENANT_DATABASES", 1):
+            with patch.object(reconciliation, "_MAX_TENANT_DATABASES", 1), patch.object(
+                self.store, "list_object_keys", wraps=self.store.list_object_keys
+            ) as list_keys:
                 with self.assertRaisesRegex(ValueError, "tenant inventory exceeds"):
                     reconcile_s3_original_file_storage(self.store, tenants())
+                list_keys.assert_not_called()
             self.assertEqual(consumed, [12, 13])
-            self.assertFalse(any(call[0] == "list_objects_v2" for call in self.client.calls))
 
 
 if __name__ == "__main__":
