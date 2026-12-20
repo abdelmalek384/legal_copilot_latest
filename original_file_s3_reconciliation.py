@@ -94,17 +94,17 @@ def reconcile_s3_original_file_storage(
                     record_finding(ReconciliationFinding("invalid_metadata_binding", tenant.firm_id, str(object_id), "object metadata does not match trusted firm context"))
                     continue
                 if row["storage_backend"] != "s3":
-                    findings.append(ReconciliationFinding("backend_mismatch", tenant.firm_id, object_id, "metadata does not identify the S3 backend"))
+                    record_finding(ReconciliationFinding("backend_mismatch", tenant.firm_id, object_id, "metadata does not identify the S3 backend"))
                     continue
                 if not re.fullmatch(r"[0-9a-f]{64}", str(row["sha256"])) or isinstance(row["byte_size"], bool) or not isinstance(row["byte_size"], int) or row["byte_size"] < 0:
-                    findings.append(ReconciliationFinding("invalid_integrity_metadata", tenant.firm_id, object_id, "digest or size metadata is invalid"))
+                    record_finding(ReconciliationFinding("invalid_integrity_metadata", tenant.firm_id, object_id, "digest or size metadata is invalid"))
                     continue
                 if row["state"] not in {"staged", "ready", "quarantined"}:
-                    findings.append(ReconciliationFinding("invalid_object_state", tenant.firm_id, object_id, "metadata contains an unsupported storage state"))
+                    record_finding(ReconciliationFinding("invalid_object_state", tenant.firm_id, object_id, "metadata contains an unsupported storage state"))
                     continue
                 if row["purged_at"] is not None and audit_columns_present:
                     if row["purged_by_user_id"] is None or not str(row["purge_reason"] or "").strip():
-                        findings.append(ReconciliationFinding("invalid_purge_tombstone", tenant.firm_id, object_id, "purged metadata is missing its actor or reason"))
+                        record_finding(ReconciliationFinding("invalid_purge_tombstone", tenant.firm_id, object_id, "purged metadata is missing its actor or reason"))
                 if len(expected) >= _MAX_EXPECTED_OBJECTS:
                     raise ValueError("S3 reconciliation expected-object inventory exceeds hard limit; inventory is incomplete")
                 expected[(tenant.firm_id, object_id)] = (
@@ -120,7 +120,7 @@ def reconcile_s3_original_file_storage(
     for key in inventory:
         match = _KEY.fullmatch(key)
         if not match:
-            findings.append(ReconciliationFinding("unexpected_object_key", None, None, "unexpected key exists under the reserved firms/ namespace"))
+            record_finding(ReconciliationFinding("unexpected_object_key", None, None, "unexpected key exists under the reserved firms/ namespace"))
             continue
         firm_id, object_id, state = int(match.group(1)), match.group(2), match.group(3)
         if len(observed) >= _MAX_OBSERVED_OBJECTS:
@@ -128,7 +128,7 @@ def reconcile_s3_original_file_storage(
         observed.add((firm_id, object_id, state))
         record = expected.get((firm_id, object_id))
         if record is None or record[3] is not None:
-            findings.append(ReconciliationFinding("orphaned_object", firm_id, object_id, "S3 object has no live metadata row"))
+            record_finding(ReconciliationFinding("orphaned_object", firm_id, object_id, "S3 object has no live metadata row"))
             continue
         digest, size, metadata_state, _ = record
         if state == "staged":
@@ -137,7 +137,7 @@ def reconcile_s3_original_file_storage(
                 valid = store.verify_staged(firm_id, object_id, expected_sha256=digest, expected_size=size)
             except (ObjectStorageError, ValueError):
                 valid = False
-            findings.append(ReconciliationFinding(
+            record_finding(ReconciliationFinding(
                 "staged_object_present", firm_id, object_id,
                 "staged bytes match metadata and require operator recovery" if valid else "staged object is missing or fails digest/size verification",
             ))
@@ -148,9 +148,9 @@ def reconcile_s3_original_file_storage(
             except (ObjectStorageError, ValueError):
                 valid = False
             if not valid:
-                findings.append(ReconciliationFinding("object_integrity_mismatch", firm_id, object_id, "finalized object is missing or fails digest/size verification"))
+                record_finding(ReconciliationFinding("object_integrity_mismatch", firm_id, object_id, "finalized object is missing or fails digest/size verification"))
             elif metadata_state not in {"ready", "quarantined"}:
-                findings.append(ReconciliationFinding("state_mismatch", firm_id, object_id, "finalized object exists while metadata is not ready or quarantined"))
+                record_finding(ReconciliationFinding("state_mismatch", firm_id, object_id, "finalized object exists while metadata is not ready or quarantined"))
 
     for (firm_id, object_id), (_, _, state, purged_at) in expected.items():
         staged = (firm_id, object_id, "staged") in observed
@@ -160,7 +160,7 @@ def reconcile_s3_original_file_storage(
                 continue
             continue
         if state in {"ready", "quarantined"} and not final:
-            findings.append(ReconciliationFinding("missing_object", firm_id, object_id, "metadata references a finalized object that is absent from S3 inventory"))
+            record_finding(ReconciliationFinding("missing_object", firm_id, object_id, "metadata references a finalized object that is absent from S3 inventory"))
         elif state == "staged" and not staged and not final:
             record_finding(ReconciliationFinding("missing_staged_object", firm_id, object_id, "staged metadata has no staged or finalized S3 object"))
     return ReconciliationReport(checked_databases, checked_rows, checked_objects, tuple(findings))
