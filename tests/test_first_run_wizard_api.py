@@ -1,6 +1,11 @@
 """First-run setup, profile isolation, health explanations, and fake SMTP delivery."""
+import base64
+import hashlib
+import hmac
 import os
+import struct
 import tempfile
+import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,6 +16,15 @@ from fastapi.testclient import TestClient
 
 import app
 from database_runtime import DatabaseRuntime
+
+
+def _totp_code(secret: str) -> str:
+    step = int(time.time()) // 30
+    raw = base64.b32decode(secret + "=" * ((8 - len(secret) % 8) % 8))
+    digest = hmac.new(raw, struct.pack(">Q", step), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    value = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+    return f"{value % 1_000_000:06d}"
 
 
 class FirstRunWizardApiTests(unittest.TestCase):
@@ -38,6 +52,7 @@ class FirstRunWizardApiTests(unittest.TestCase):
             "COPILOT_OBJECT_STORAGE_BACKEND": "local",
             "COPILOT_ENV": "development",
             "ADMIN_TOKEN": "first-run-test-admin-token-long-enough",
+            "MFA_ENCRYPTION_KEY": Fernet.generate_key().decode("ascii"),
         })
         app._database_runtime = None
         self.runtime = DatabaseRuntime.from_env()
@@ -59,6 +74,18 @@ class FirstRunWizardApiTests(unittest.TestCase):
             client = TestClient(app.app)
             login = client.post("/login", json={"email": email, "password": password})
             self.assertEqual(login.status_code, 200, login.text)
+            if login.json().get("mfa_enrollment_required"):
+                enrollment = client.post(
+                    "/account/mfa/enroll", json={"current_password": password},
+                    headers={"X-CSRF-Token": client.cookies.get("lc_csrf")},
+                )
+                self.assertEqual(enrollment.status_code, 200, enrollment.text)
+                confirmation = client.post(
+                    "/account/mfa/confirm",
+                    json={"current_password": password, "code": _totp_code(enrollment.json()["secret"])},
+                    headers={"X-CSRF-Token": client.cookies.get("lc_csrf")},
+                )
+                self.assertEqual(confirmation.status_code, 200, confirmation.text)
             self.clients[key] = client
 
     def tearDown(self):
@@ -120,6 +147,18 @@ class FirstRunWizardApiTests(unittest.TestCase):
         self.assertEqual(checklist["first_case_id"], case_id)
 
     def test_onboarding_duration_is_recorded_once_when_all_steps_complete(self):
+        password = "FirstRun-a-Strong-Password-2026!"
+        enrollment = self.clients["a"].post(
+            "/account/mfa/enroll", json={"current_password": password},
+            headers={"X-CSRF-Token": self.clients["a"].cookies.get("lc_csrf")},
+        )
+        self.assertEqual(enrollment.status_code, 200, enrollment.text)
+        confirmation = self.clients["a"].post(
+            "/account/mfa/confirm",
+            json={"current_password": password, "code": _totp_code(enrollment.json()["secret"])},
+            headers={"X-CSRF-Token": self.clients["a"].cookies.get("lc_csrf")},
+        )
+        self.assertEqual(confirmation.status_code, 200, confirmation.text)
         initial = self.clients["a"].get("/setup/first-run")
         self.assertEqual(initial.status_code, 200, initial.text)
         started_at = initial.json()["onboarding_started_at"]
@@ -160,13 +199,12 @@ class FirstRunWizardApiTests(unittest.TestCase):
             (case_id,"First hearing","2026-12-01",self.user_ids["a"]),
         )
         tenant.commit()
-        with patch("app._mfa_is_enabled", return_value=True):
-            completed = self.clients["a"].get("/setup/first-run")
-            self.assertEqual(completed.status_code, 200, completed.text)
-            self.assertEqual(completed.json()["completed"], 6)
-            self.assertIsInstance(completed.json()["onboarding_completed_at"], int)
-            self.assertGreaterEqual(completed.json()["onboarding_completion_seconds"], 0)
-            repeated = self.clients["a"].get("/setup/first-run")
+        completed = self.clients["a"].get("/setup/first-run")
+        self.assertEqual(completed.status_code, 200, completed.text)
+        self.assertEqual(completed.json()["completed"], 6)
+        self.assertIsInstance(completed.json()["onboarding_completed_at"], int)
+        self.assertGreaterEqual(completed.json()["onboarding_completion_seconds"], 0)
+        repeated = self.clients["a"].get("/setup/first-run")
         self.assertEqual(repeated.json()["onboarding_started_at"], started_at)
         self.assertEqual(repeated.json()["onboarding_completed_at"], completed.json()["onboarding_completed_at"])
         self.assertEqual(repeated.json()["onboarding_completion_seconds"], completed.json()["onboarding_completion_seconds"])
@@ -178,6 +216,7 @@ class FirstRunWizardApiTests(unittest.TestCase):
         self.assertEqual(self.clients["b"].get("/platform/pilot-metrics").status_code, 403)
 
     def test_setup_health_explains_missing_configuration_without_exposing_secrets(self):
+        os.environ.pop("MFA_ENCRYPTION_KEY", None)
         response = self.clients["a"].get("/setup/health")
         self.assertEqual(response.status_code, 200, response.text)
         payload = response.json()
