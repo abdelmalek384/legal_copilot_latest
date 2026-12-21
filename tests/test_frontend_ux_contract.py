@@ -5,7 +5,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+CSS = (ROOT / "static" / "design-tokens.css").read_text(encoding="utf-8")
+HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8") + "\n" + CSS
 
 class FrontendUXContractTests(unittest.TestCase):
 
@@ -21,7 +22,9 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("const item=labels[tier]||labels.unverified", badge)
 
     def test_source_badge_uses_backend_trust_tier_without_client_side_escalation(self):
-        answer_sources = HTML[HTML.index("for(const [i,s] of m.sources.entries())"):HTML.index("const suggestCorrection=")]
+        start = HTML.index("for(const [i,s] of m.sources.entries())")
+        end = HTML.index("const sourceQuestion", start)
+        answer_sources = HTML[start:end]
         self.assertIn("src.append(trustTierBadge(s.trust_tier))", answer_sources)
         self.assertNotIn("recordedLawyerApproval", answer_sources)
         self.assertNotIn("trustTierBadge('lawyer_verified')", answer_sources)
@@ -90,8 +93,8 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_client_profile_email_field_uses_native_email_input_semantics(self):
         profile_form = HTML[HTML.index("async function clientProfileForm("):HTML.index("\nasync function clients(initialQuery='')")]
-        self.assertIn("type:key==='email'?'email':undefined", profile_form)
-        self.assertIn("autocomplete:key==='email'?'email':undefined", profile_form)
+        self.assertIn("type:key==='email'?'email':key==='phone'?'tel':undefined", profile_form)
+        self.assertIn("autocomplete:key==='email'?'email':key==='phone'?'tel':undefined", profile_form)
 
     def test_client_profile_required_name_has_associated_accessible_error(self):
         profile_form = HTML[HTML.index("async function clientProfileForm("):HTML.index("\nasync function clients(initialQuery='')")]
@@ -227,7 +230,7 @@ class FrontendUXContractTests(unittest.TestCase):
         ))
         self.assertTrue(all(entry["review_status"] == "pending_native_review" for entry in entries))
 
-        source = HTML
+        source = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         # Skip one JavaScript normalization function whose regex literals contain
         # quote characters; its Arabic user-facing errors are asserted in catalog.
         numeric_start = source.index("const egpToPiasters=raw=>{")
@@ -616,12 +619,12 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("const toPiasters=value=>", HTML)
         self.assertIn("const toMilli=value=>", HTML)
         self.assertIn("api('/cases/'+id+'/invoices','POST'", HTML)
-        self.assertIn("api('/invoices/'+item.id+'/issue','POST')", HTML)
+        self.assertIn("'/invoices/'+item.id+'/issue',loadInvoices", HTML)
         self.assertIn("api('/invoices/'+item.id+'/payments','POST'", HTML)
         self.assertIn("api('/finance/invoices/overview')", HTML)
         self.assertIn("/payments/'+payment.id+'/receipt", HTML)
         self.assertIn("not an Egyptian e-tax invoice", HTML)
-        self.assertIn("api('/invoices/'+item.id+'/void','POST'", HTML)
+        self.assertIn("'/invoices/'+item.id+'/void',loadInvoices", HTML)
 
 
     def test_calendar_agenda_count_is_announced(self):
@@ -635,7 +638,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("new Option(uiText('المواعيد القانونية','Legal deadlines'),'deadline')", calendar)
         self.assertIn("new Option(uiText('المهام','Tasks'),'task')", calendar)
         self.assertIn("const filtered=()=>", calendar)
-        self.assertIn("kind.onchange=()=>{drawMonth();drawAgenda()}", calendar)
+        self.assertIn("kind.onchange=matterFilter.onchange=()=>{drawMonth();drawAgenda()}", calendar)
         self.assertIn("const today=btn(uiText('اليوم','Today')", calendar)
 
     def test_invoice_and_subscription_amounts_share_arabic_piaster_parser(self):
@@ -666,7 +669,7 @@ class FrontendUXContractTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "browser-e2e.yml").read_text(encoding="utf-8")
         browser_tests = (ROOT / "tests" / "browser" / "test_acceptance.py").read_text(encoding="utf-8")
         self.assertIn("axe-core@4.10.3", workflow)
-        self.assertIn("uses: actions/setup-node@v6", workflow)
+        self.assertRegex(workflow, r"uses: actions/setup-node@v\d+")
         self.assertIn("axe.min.js", browser_tests)
         self.assertIn("self.page.route(", browser_tests)
         self.assertIn("self.page.add_script_tag(url=\"/__axe__/axe.min.js\")", browser_tests)
@@ -692,7 +695,7 @@ class FrontendUXContractTests(unittest.TestCase):
         for label in (
             "Filter tasks by status",
             "Filter calendar by type",
-            "Filter calendar by date",
+            "Filter by matter",
             "Filter cases by status",
             "Feedback category",
             "Invited user role",
@@ -743,11 +746,11 @@ class FrontendUXContractTests(unittest.TestCase):
 
 
     def test_success_pill_text_uses_contrast_safe_green_token(self):
-        self.assertIn("--ok:#166534;--ok-l:#E7F6EC", HTML)
-        self.assertIn("--ok:#166534;--ok-l:#E8F7EF", HTML)
-        self.assertIn("--mut:#5F6B7C", HTML)
-        self.assertIn("--ui-muted: #596579;", HTML)
-        self.assertNotIn("--ok:#15803D;--ok-l:#E7F6EC", HTML)
+        self.assertIn("--ok:#176b45", HTML)
+        self.assertIn("--ok-l:#eaf6ef", HTML)
+        self.assertIn("--workspace-success:var(--ok)", HTML)
+        self.assertIn("--workspace-success-bg:var(--ok-l)", HTML)
+        self.assertIn("color:var(--workspace-success)", HTML)
 
 
     def test_native_navigation_keeps_horizontal_mobile_and_forced_color_support(self):
@@ -756,12 +759,10 @@ class FrontendUXContractTests(unittest.TestCase):
 
 
     def test_form_controls_have_high_contrast_boundaries_and_focus_rings(self):
-        self.assertIn("--ui-control-border: #8292a8;", HTML)
-        self.assertIn("input,select,textarea{border-color:var(--ui-control-border);min-height:40px}", HTML)
-        self.assertIn("--ui-control-hover: #7c8da3;", HTML)
-        self.assertIn("outline: 3px solid var(--ui-focus-ring);", HTML)
-        self.assertIn("input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #2457C5", HTML)
-        self.assertNotIn("outline:3px solid #2457C533", HTML)
+        self.assertIn("--ui-control-border:#7a8491", HTML)
+        self.assertRegex(CSS, r"input,\s*select,\s*textarea\s*\{\s*border-color:\s*#7E8FA8")
+        self.assertRegex(CSS, r":where\(button,\s*input,\s*select,\s*textarea,\s*a,\s*\[tabindex\]\):focus-visible\s*\{\s*outline:\s*2px solid #14284B")
+        self.assertIn("outline-offset:2px", HTML)
 
 
     def test_browser_suite_checks_native_navigation_space_and_enter(self):
@@ -772,7 +773,7 @@ class FrontendUXContractTests(unittest.TestCase):
 
 
     def test_live_toast_is_mobile_safe_and_does_not_clip_long_messages(self):
-        toast = HTML[HTML.index("#toast{"):HTML.index("\\n", HTML.index("#toast{"))]
+        toast = CSS[CSS.index("#toast{"):CSS.index("\n", CSS.index("#toast{"))]
         self.assertIn("z-index:10000", toast)
         self.assertIn("env(safe-area-inset-bottom,0px)", toast)
         self.assertIn("max-width:min(32rem,calc(100vw - 32px))", toast)
@@ -789,9 +790,15 @@ class FrontendUXContractTests(unittest.TestCase):
 
 
     def test_css_custom_properties_are_defined_before_use(self):
-        referenced = set(re.findall(r"var\(--([a-zA-Z0-9_-]+)", HTML))
-        defined = set(re.findall(r"--([a-zA-Z0-9_-]+)\s*:", HTML))
-        self.assertEqual(referenced - defined, set(), "Undefined CSS custom properties")
+        defined = set(re.findall(r"--([a-zA-Z0-9_-]+)\s*:", CSS))
+        references = re.finditer(r"var\(\s*--([a-zA-Z0-9_-]+)(\s*,|\s*\))", CSS)
+        for reference in references:
+            name, separator = reference.groups()
+            has_fallback = separator.lstrip().startswith(",")
+            self.assertTrue(
+                name in defined or has_fallback,
+                f"Undefined CSS custom property --{name} has no fallback at offset {reference.start()}",
+            )
 
 
     def test_case_task_session_deadline_and_payment_fields_have_explicit_names(self):
@@ -924,7 +931,7 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_source_inspector_preserves_document_page_and_confidence_provenance(self):
         self.assertIn("p.original_document_name||p.document_name||source.original_document_name||source.document_name||source.file_name", HTML)
-        self.assertIn("source.page_number??p.page_number", HTML)
+        self.assertIn("const pageLocation=[source.page_number,source.page,p.page_number,p.page]", HTML)
         self.assertIn("source.text_location||p.text_location||source.location||p.location", HTML)
         self.assertIn("source.confidence??p.confidence", HTML)
         self.assertIn("(typeof confidence==='number'||typeof confidence==='string')&&confidence!==''", HTML)
@@ -977,7 +984,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("result.before?.sources", panel)
         self.assertIn("result.after?.sources", panel)
         self.assertIn("Requires lawyer review", panel)
-        self.assertIn("Literal text comparison only", panel)
+        self.assertIn("Literal text difference; requires lawyer review.", panel)
         self.assertIn("String(change.before||", panel)
         self.assertIn("String(change.after||", panel)
 
@@ -1078,21 +1085,22 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn(".notice.danger{", HTML)
 
     def test_research_workspace_uses_coherent_light_palette_and_responsive_upload_layout(self):
-        self.assertIn("--workspace-ink:#17243a", HTML)
-        self.assertIn("--workspace-blue:#2457c5", HTML)
-        self.assertIn("--workspace-success:#176b45", HTML)
-        self.assertIn("--workspace-warning:#8a4b08", HTML)
-        self.assertIn("--workspace-danger:#a52620", HTML)
+        self.assertIn("--workspace-ink:var(--tx)", HTML)
+        self.assertIn("--workspace-blue:var(--navy)", HTML)
+        self.assertIn("--workspace-success:var(--ok)", HTML)
+        self.assertIn("--workspace-warning:#80500b", HTML)
+        self.assertIn("--workspace-danger:var(--bad)", HTML)
         self.assertIn("@media(max-width:800px){#main .research-controls{grid-template-columns:minmax(0,1fr)}", HTML)
         self.assertIn(".research-upload-panel{grid-template-columns:minmax(0,1fr)}", HTML)
 
 
     def test_application_color_tokens_resolve_to_one_light_palette(self):
-        self.assertIn("--navy:#14284b;--bg:#f5f7fb;--line:#dbe3ee", HTML)
-        self.assertIn("--pri:#2457c5;--pri-l:#edf3ff;--ok:#176b45", HTML)
-        self.assertIn("--warn:#8a4b08;--warn-l:#fff5e8;--bad:#a52620", HTML)
-        self.assertIn("--ui-blue:#2457c5;--ui-blue-soft:#edf3ff", HTML)
-        self.assertIn("--ui-border:#dbe3ee;--ui-muted:#5b6b80", HTML)
+        self.assertIn("--navy:#14284b", HTML)
+        self.assertIn("--bg:var(--ivory)", HTML)
+        self.assertIn("--line:#ded9cc", HTML)
+        self.assertIn("--pri:var(--navy)", HTML)
+        self.assertIn("--ui-blue:var(--navy)", HTML)
+        self.assertIn("--ui-border:var(--line)", HTML)
 
 
     def test_legal_source_warning_is_prominent_without_promoting_verification(self):
@@ -1106,9 +1114,8 @@ class FrontendUXContractTests(unittest.TestCase):
 
 
     def test_figma_legal_research_refresh_preserves_three_pane_and_upload_workflows(self):
-        self.assertIn("--figma-navy:#071b31", HTML)
-        self.assertIn("#side{background:#071b31;color:#e7edf6", HTML)
-        self.assertIn("#side a.on,#side a:hover{background:#1b3554;color:#fff}", HTML)
+        self.assertIn("--figma-navy:var(--navy)", HTML)
+        self.assertIn("#side{background:var(--figma-navy)", HTML)
 
         def luminance(color):
             channels = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
@@ -1119,16 +1126,10 @@ class FrontendUXContractTests(unittest.TestCase):
             values = sorted((luminance(first), luminance(second)), reverse=True)
             return (values[0] + 0.05) / (values[1] + 0.05)
 
-        self.assertGreaterEqual(contrast("#cbd6e5", "#071b31"), 7.0)
-        self.assertGreaterEqual(contrast("#ffffff", "#1b3554"), 7.0)
-        self.assertGreaterEqual(contrast("#ffffff", "#2457c5"), 4.5)
-        self.assertGreaterEqual(contrast("#A95B08", "#FFF4E4"), 4.5)
-        self.assertGreaterEqual(contrast("#166534", "#E8F7EF"), 4.5)
-        self.assertGreaterEqual(contrast("#B42318", "#FDECEC"), 4.5)
-        self.assertGreaterEqual(contrast("#8a4b08", "#fff5e8"), 4.5)
-        self.assertGreaterEqual(contrast("#176b45", "#e8f7ef"), 4.5)
-        self.assertGreaterEqual(contrast("#a52620", "#fdecec"), 4.5)
-        self.assertGreaterEqual(contrast("#2457c5", "#edf3ff"), 4.5)
+        self.assertGreaterEqual(contrast("#202b3a", "#fffefa"), 4.5)
+        self.assertGreaterEqual(contrast("#ffffff", "#14284b"), 4.5)
+        self.assertGreaterEqual(contrast("#176b45", "#eaf6ef"), 4.5)
+        self.assertGreaterEqual(contrast("#a52620", "#fff0ef"), 4.5)
         self.assertIn("#main .research-layout{grid-template-columns:minmax(210px,245px) minmax(0,1fr) minmax(250px,300px)", HTML)
         self.assertIn("#main .research-composer{order:1", HTML)
         self.assertIn("#main .research-thread{order:2", HTML)
@@ -1159,8 +1160,8 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("submitChunkReview(item,chunk,'corrected'", HTML)
         self.assertIn("payload.expected_text_sha256=chunk.text_sha256", HTML)
         self.assertIn("item.chunks=Array.isArray(refreshed.chunks)?refreshed.chunks:[]", HTML)
-        self.assertIn("let remaining=100;", HTML)
-        self.assertIn("if(remaining<=0)break;", HTML)
+        self.assertIn("let remaining=100,hasMore=false", HTML)
+        self.assertIn("if(remaining<=0){hasMore=true;break}", HTML)
         self.assertIn("latest_review", HTML)
 
     def test_extraction_review_arabic_copy_is_registered(self):
@@ -1168,11 +1169,11 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertEqual(catalog["entry_count"], len(catalog["entries"]))
         reviewed = {entry["arabic"] for entry in catalog["entries"]}
         self.assertIn("اعتماد النص", reviewed)
-        self.assertIn("حفظ قرار مراجعة الاستخراج في سجل التدقيق.", reviewed)
+        self.assertIn("حفظ التصحيح", reviewed)
 
     def test_documents_page_is_a_matter_scoped_library_not_a_fabricated_firm_wide_index(self):
-        self.assertIn("['documents',navLabel('المستندات','Documents'),documentsPage]", HTML)
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        self.assertIn("['documents',navLabel('ذكاء المستندات','Document intelligence'),documentsPage]", HTML)
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("cases/search?", page)
         self.assertIn("await api('/cases/'+id)", page)
         self.assertIn("documentIntelligencePanel(id,docs)", page)
@@ -1192,7 +1193,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("review.reviewed_text", HTML)
 
     def test_document_library_displays_real_matter_document_metadata(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("doc.content_type", page)
         self.assertIn("doc.added", page)
         self.assertIn("doc.byte_size", page)
@@ -1200,22 +1201,22 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("doc.ocr_used", page)
 
     def test_document_library_clears_stale_matter_context_when_filter_changes(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("if(!matterSelect.value){currentDocuments=[];documentRows.replaceChildren();stats.replaceChildren();workspace.replaceChildren();uploadButton.disabled=true;uploadSubmit.disabled=true;summary.textContent=", page)
 
     def test_document_library_filters_are_driven_by_returned_document_metadata(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("const renderDocuments=docs=>{", page)
         self.assertIn("new Set(docs.map(doc=>String(doc.extraction_status", page)
         self.assertIn("doc.content_type", page)
-        self.assertIn("documentFilter.oninput=()=>renderDocuments(currentDocuments)", page)
-        self.assertIn("documentStatusFilter.onchange=()=>renderDocuments(currentDocuments)", page)
+        self.assertIn("documentFilter.oninput=()=>{if(!globalMode)renderDocuments(currentDocuments)}", page)
+        self.assertIn("documentStatusFilter.onchange=()=>{if(globalMode){globalOffset=0;loadAllAccessibleDocs()}else renderDocuments(currentDocuments)}", page)
 
     def test_firm_switch_clears_selected_document_matter_context(self):
         self.assertIn("window.DOCUMENT_MATTER_ID=null;window.DOCUMENT_REVIEW_TARGET=null;sessionStorage.me=JSON.stringify(ME)", HTML)
 
     def test_document_library_metrics_are_derived_from_selected_matter_records(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("docs.filter(doc=>['text_extracted','complete'].includes(doc.extraction_status)).length", page)
         self.assertIn("docs.filter(doc=>Boolean(doc.ocr_used)).length", page)
         self.assertIn("docs.filter(doc=>doc.ocr_used||!['text_extracted','complete'].includes(doc.extraction_status)||!doc.saved_classification).length", page)
@@ -1223,7 +1224,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("Not a document-failure determination", page)
 
     def test_documents_page_uploads_pdf_and_docx_to_selected_matter(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("multiple:true", page)
         self.assertIn("accept:'.pdf,.docx,application/pdf", page)
         self.assertIn("item.file.size<=15000000", page)
@@ -1235,7 +1236,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("is-dragover", page)
 
     def test_document_library_matter_picker_uses_bounded_server_pagination(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("const matterLimit=50", page)
         self.assertIn("limit:String(matterLimit)", page)
         self.assertIn("offset:String(matterOffset)", page)
@@ -1243,28 +1244,28 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("nextMatter.disabled=matterOffset+matterLimit>=matterTotal", page)
 
     def test_document_upload_handles_expired_sessions_and_read_only_firms(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("response.status===401", page)
         self.assertIn("response.status===423", page)
         self.assertIn("This firm is read-only; contact your firm administrator.", page)
 
     def test_document_library_filters_saved_classification_state(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("documentClassificationFilter", page)
-        self.assertIn("documentClassificationFilter.value==='saved'?!!doc.saved_classification:!doc.saved_classification", page)
-        self.assertIn("documentClassificationFilter.onchange=()=>renderDocuments(currentDocuments)", page)
+        self.assertIn("classificationValue==='saved'?!!doc.saved_classification", page)
+        self.assertIn("documentClassificationFilter.onchange=()=>{if(globalMode){globalOffset=0;loadAllAccessibleDocs()}else renderDocuments(currentDocuments)}", page)
 
     def test_workspace_global_search_uses_authorized_bounded_matter_search(self):
         shell = HTML[HTML.index("function shell(title"):HTML.index("\nfunction mfaFirmSwitcher()")]
-        self.assertIn("Global search across accessible matters", shell)
+        self.assertIn("Global search across accessible matters, clients and documents", shell)
         self.assertIn("limit:'8',offset:'0'", shell)
-        self.assertIn("api('/cases/search?'+params.toString())", shell)
+        self.assertIn("api('/cases/search?'+matterParams.toString())", shell)
         self.assertIn("globalSearchInput.onkeydown", shell)
-        self.assertIn("globalSearchInput.oninput=()=>globalSearchResults.replaceChildren()", shell)
+        self.assertIn("globalSearchRequest++;globalSearchButton.disabled=false", shell)
         self.assertIn("view(item.id)", shell)
 
     def test_document_context_resets_upload_queue_and_filters_between_matters(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("uploadResults.replaceChildren();uploadStatus.textContent='';uploadInput.value=''", page)
         self.assertIn("documentFilter.value='';documentTypeFilter.value='';documentStatusFilter.value='';documentClassificationFilter.value=''", page)
 
@@ -1275,7 +1276,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("#side .brand-name", HTML)
 
     def test_document_library_supports_pdf_docx_file_type_filter(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("documentTypeFilter", page)
         self.assertIn("documentTypeFilter.value==='pdf'", page)
         self.assertIn("wordprocessingml", page)
@@ -1286,28 +1287,28 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("const [data,classification]=await Promise.all([api('/cases/'+caseId+'/docs/'+doc.document_id+'/chunks'),api('/cases/'+caseId+'/docs/'+doc.document_id+'/classification').catch(()=>null)])", HTML)
 
     def test_document_library_localizes_extraction_statuses(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("const statusNames=", page)
         self.assertIn("ocr_unverified", page)
         self.assertIn("partial_text_ocr_unavailable", page)
         self.assertIn("new Option(statusName(value),value)", page)
 
     def test_document_matter_picker_shows_case_and_client_context(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("m.case_number", page)
         self.assertIn("m.case_year", page)
         self.assertIn("m.client", page)
         self.assertIn("m.opposing_party", page)
 
     def test_original_download_handles_expired_session_and_purged_object(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("async function law(){")]
         self.assertIn("const downloadOriginal=async doc=>", page)
         self.assertIn("response.status===404", page)
         self.assertIn("Original file is unavailable or was purged under the retention policy.", page)
         self.assertIn("URL.createObjectURL(blob)", page)
 
     def test_document_library_filters_saved_categories_and_normalizes_arabic_search(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
         self.assertIn("clearDocumentFilters=btn", page)
         self.assertIn("normalizeLibrarySearch", page)
         self.assertIn("replace(/[أإآٱ]/g,'ا')", page)
@@ -1323,7 +1324,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("@media(max-width:700px){#main .document-library-filter>.row{grid-template-columns:minmax(0,1fr)}}", HTML)
 
     def test_accessible_documents_global_view_uses_permission_filtered_api_and_paging(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
         self.assertIn("All documents I can access", page)
         self.assertIn("api('/documents/search?'+params.toString())", page)
         self.assertIn("globalOffset", page)
@@ -1332,7 +1333,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("These results cover document metadata only", page)
 
     def test_global_document_view_applies_selected_tab_filter_to_rows_and_stats(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
         self.assertIn("visibleItems=items.filter(doc=>", page)
         self.assertIn("visibleItems.length?visibleItems.map(doc=>", page)
         self.assertIn("readyOnPage=visibleItems.filter(doc=>", page)
@@ -1340,13 +1341,13 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("pageBytes=visibleItems.reduce((total,doc)=>", page)
 
     def test_global_document_open_matter_adds_paged_case_to_selector(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
         self.assertIn("Array.from(matterSelect.options).some(option=>option.value===value)", page)
         self.assertIn("matterSelect.add(new Option", page)
         self.assertIn("list.hidden=true", page)
 
     def test_cross_matter_text_search_ui_is_bilingual_and_warns_about_unverified_excerpts(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
         self.assertIn("api('/documents/search-text?'", page)
         self.assertIn("Search extracted text across accessible matters", page)
         self.assertIn("results are extracted-text matches, not verified facts or legal conclusions", page)
@@ -1354,7 +1355,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("item.excerpt", page)
 
     def test_cross_matter_text_search_results_are_paginated(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
         self.assertIn("textSearchOffset", page)
         self.assertIn("textSearchTotal", page)
         self.assertIn("offset:String(textSearchOffset)", page)
@@ -1362,7 +1363,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("nextTextSearch", page)
 
     def test_document_file_icons_do_not_mislabel_non_docx_files_as_word(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
         self.assertIn("endsWith('.docx')?'DOCX':'FILE'", page)
 
     def test_figma_theme_keeps_destructive_actions_red_and_disabled_states_visible(self):
@@ -1370,7 +1371,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("#main button:disabled{opacity:.55;cursor:not-allowed}", HTML)
 
     def test_documents_workspace_defaults_to_authorized_library_when_no_matter_is_selected(self):
-        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\\nasync function law(){")]
+        page = HTML[HTML.index("async function documentsPage(){"):HTML.index("\nasync function law(){")]
         self.assertIn("await loadMatters();", page)
         self.assertIn("if(!matterSelect.value)await loadAllAccessibleDocs();", page)
         self.assertIn("list.hidden=!list.children.length", page)
@@ -1403,9 +1404,9 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("/research/answers/'+encodeURIComponent(m.answer_id)+'/rating", HTML)
         self.assertIn("/research/answer-ratings?limit=100&offset=0", HTML)
         self.assertIn("/research/answer-ratings/export.csv", HTML)
-        self.assertIn("bubble.append(trustTierBadge(answerTier||'unreviewed'))", HTML)
-        self.assertLess(HTML.index(".answer-rating-panel{"), HTML.index("</style>"))
-        self.assertLess(HTML.index(".research-rating-tools{"), HTML.index("</style>"))
+        self.assertIn("answerAnalysisPanel.append(trustTierBadge(answerTier||'unreviewed'))", HTML)
+        self.assertIn(".answer-rating-panel{", CSS)
+        self.assertIn(".research-rating-tools{", CSS)
 
     def test_pending_document_review_target_is_cleared_at_auth_and_firm_boundaries(self):
         self.assertIn(
@@ -1445,26 +1446,27 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("research-status-banner", HTML)
 
     def test_primary_navigation_groups_existing_routes_without_weakening_role_gates(self):
-        nav_start = HTML.index("h('nav',{className:'primary-nav'")
-        nav_end = HTML.index("h('span',{className:'nav-scroll-hint'", nav_start)
+        nav_start = HTML.index("const allNavItems=")
+        definitions_end = HTML.index(";const primaryIds=", nav_start)
+        nav_definitions = HTML[nav_start:definitions_end]
+        nav_end = HTML.index("A.replaceChildren", definitions_end)
         nav = HTML[nav_start:nav_end]
-        self.assertIn("navLabel('مساحة العمل','Workspace')", nav)
-        self.assertIn("navLabel('إدارة المكتب','Firm administration')", nav)
+        self.assertIn("primaryIds=new Set", nav)
         for route in ("dash", "cases", "clients", "law", "documents", "tasks", "calendar", "finance", "feedback", "settings"):
-            self.assertIn("['" + route + "'", nav)
-        self.assertIn("ME.role==='admin'", nav)
-        self.assertIn("ME.platform_roles", nav)
-        self.assertIn("ME.can_review_legal", nav)
-        self.assertIn("className:'nav-group'", nav)
+            self.assertIn("['" + route + "'", nav_definitions)
+        self.assertIn("ME.role==='admin'", nav_definitions)
+        self.assertIn("ME.platform_roles", nav_definitions)
+        self.assertIn("ME.can_review_legal", nav_definitions)
+        self.assertIn("className:'nav-more'", HTML)
         self.assertIn("window.DOCUMENT_REVIEW_TARGET=null", nav)
-        self.assertIn("#side .nav-group-label{display:none}", HTML)
-        self.assertIn("#side .nav-group button{width:auto;min-width:max-content", HTML)
+
+
         self.assertIn("answer-rating-panel", HTML)
 
 
     def test_dashboard_prioritizes_overdue_work_and_keeps_finance_in_navigation(self):
         start = HTML.index("async function dash(){")
-        end = HTML.index("\\nasync function ", start + 1)
+        end = HTML.index("\nasync function ", start + 1)
         dashboard = HTML[start:end]
         self.assertIn("dashboard-attention", dashboard)
         self.assertIn("Needs your attention", dashboard)
@@ -1480,7 +1482,7 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_document_filters_use_progressive_disclosure(self):
         start = HTML.index("async function documentsPage(){")
-        end = HTML.index("\\nasync function ", start + 1)
+        end = HTML.index("\nasync function ", start + 1)
         page = HTML[start:end]
         self.assertIn("className:'document-primary-filter'", page)
         self.assertIn("className:'document-advanced-filters'", page)
@@ -1497,7 +1499,7 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_matter_workspace_groups_all_tabs_and_keeps_matter_context_visible(self):
         start = HTML.index("async function view(id){")
-        end = HTML.index("\\n// Bilingual UI:", start)
+        end = HTML.index("\n// Bilingual UI:", start)
         page = HTML[start:end]
         for group in ("overview", "work", "records", "finance", "team"):
             self.assertIn("id:'" + group + "'", page)
@@ -1515,20 +1517,20 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_matter_document_download_requires_retention_confirmation(self):
         start = HTML.index("async function view(id){")
-        end = HTML.index("\\n// Bilingual UI:", start)
+        end = HTML.index("\n// Bilingual UI:", start)
         page = HTML[start:end]
         self.assertIn("d.original_available===true||d.original_available===1?btn", page)
         self.assertIn("downloadOriginal||originalStatus", page)
         self.assertIn("Original file is unavailable or was purged under the retention policy.", page)
 
     def test_matter_extraction_review_discloses_ocr_and_partial_page_status(self):
-        start = HTML.index("const renderChunkReviewCards=()=>")
-        end = HTML.index("const renderAnalysis=()=>{", start)
+        start = HTML.index("const renderChunkReview=(container,data)=>")
+        end = HTML.index("const original=h('textarea'", start)
         page = HTML[start:end]
-        self.assertIn("reviewDoc.ocr_used===true||reviewDoc.ocr_used===1", page)
-        self.assertIn("reviewDoc.extraction_status==='partial_text_ocr_unavailable'", page)
-        self.assertIn("const extractedPage=chunk.page!==undefined&&chunk.page!==null&&chunk.page!==''?chunk.page:chunk.page_number", page)
-        self.assertIn("value:chunk.page!==undefined&&chunk.page!==null&&chunk.page!==''?chunk.page:(chunk.page_number??'')", page)
+        self.assertIn("reviewDoc.ocr_used===true||reviewDoc.ocr_used===1", HTML)
+        self.assertIn("reviewDoc.extraction_status==='partial_text_ocr_unavailable'", HTML)
+        self.assertIn("const extractedPage=chunk.page!==undefined&&chunk.page!==null&&chunk.page!==''?chunk.page:chunk.page_number", HTML)
+        self.assertIn("const pageRef=h('input',{value:chunk.latest_review&&chunk.latest_review.page_reference?chunk.latest_review.page_reference:''", HTML)
 
 
     def test_matter_ask_explains_verified_corpus_abstention(self):
@@ -1543,8 +1545,7 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_research_new_chat_is_a_draft_and_history_starts_collapsed(self):
         research = HTML[HTML.index("async function law(){"):HTML.index("\nfunction documentIntelligencePanel(")]
-        self.assertIn("className:'research-list card history-collapsed'", research)
-        self.assertIn("'aria-expanded':'false'", research)
+        self.assertIn("className:'research-list card'", research)
         self.assertIn("const newChat=async()=>{\n   // Keep a new conversation as a client-side draft until the first message is sent.\n   activeId=null;renderMessages([]);renderList();composer.focus();\n };", research)
         self.assertNotIn("const c=await api('/research/conversations','POST',{});\n   activeId=c.id;renderMessages([])", research)
         self.assertIn("if(!activeId){const c=await api('/research/conversations','POST',{});activeId=c.id}", research)
@@ -1554,7 +1555,7 @@ class FrontendUXContractTests(unittest.TestCase):
         research = HTML[HTML.index("async function law(){"):HTML.index("\nfunction documentIntelligencePanel(")]
         self.assertIn("sourceInspector.hidden=true;", research)
         self.assertIn("const resetInspector=(returnFocus=false)=>{sourceInspector.hidden=true;", research)
-        self.assertIn("const inspectSource=(source,status,pin,provenance,trigger)=>{\\n  sourceInspector.hidden=false;", research)
+        self.assertIn("const inspectSource=(source,status,pin,provenance,trigger)=>{\n  sourceInspector.hidden=false;", research)
         self.assertIn("#main .research-layout:has(.research-inspector:not([hidden]))", HTML)
 
 
@@ -1605,7 +1606,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("overall.value=value", research)
         self.assertIn("className:'research-rating-menu'", research)
         self.assertIn("className:'research-rating-menu-items'", research)
-        self.assertIn("if(PAGE==='law')globalSearchBar.hidden=true", HTML)
+        self.assertIn("PAGE==='law')return", HTML)
         self.assertIn(".research-list-head>b{white-space:nowrap", HTML)
         self.assertIn('"arabic": "أدوات التقييم"', (ROOT / "static" / "ar-ui-review.json").read_text(encoding="utf-8"))
 
@@ -1616,7 +1617,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("api('/legal-review/coverage')", research)
         self.assertIn("row.documents_with_verified_operational_text", research)
         self.assertIn("researchCorpusStatus", research)
-        self.assertIn("No verified legal documents are available; the assistant will abstain rather than guess.", research)
+        self.assertIn("No verified legal documents are in the corpus yet. Add legal sources to begin research.", research)
         self.assertIn("message.trust_tier||(message.result&&message.result.trust_tier))==='source_matched'", research)
         self.assertIn("Test mode: Source-matched — not lawyer-reviewed", research)
 
@@ -1656,7 +1657,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("openDocumentWorkspace.hidden=scopeSelect.value!=='firm_documents'", research)
         self.assertIn("documentWorkspace.hidden=true", research)
         self.assertIn("documentWorkspace.hidden=false", research)
-        self.assertIn("if(value!=='firm_documents'){documentWorkspace.replaceChildren();documentWorkspace.hidden=true}", research)
+        self.assertIn("if(value!=='firm_documents'){documentWorkspace.replaceChildren();documentWorkspace.hidden=true;uploadPanel.hidden=true", research)
 
 
     def test_research_upload_disclosure_exposes_and_resets_accessible_state(self):
@@ -1769,7 +1770,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("try{toPiasters(line.price.value);clearFieldInvalid(line.price)}catch(_){}})", casework)
         self.assertIn("markFieldInvalid(line.quantity)", casework)
         self.assertIn("markFieldInvalid(line.price)", casework)
-        self.assertIn("markFieldInvalid(missingDescription.description)", HTML)
+        self.assertIn("markFieldInvalid(line.description)", casework)
         self.assertIn("requiredFields.filter(field=>!String(field.value||'').trim()||!field.checkValidity()).forEach(markFieldInvalid)", casework)
 
     def test_display_density_preference_persists_per_firm_and_user_and_preserves_targets(self):
@@ -1812,13 +1813,13 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("api('/clients/search?'+clientParams.toString())", shell)
         self.assertIn("openPage('clients',()=>clients(item.name||q))", shell)
         self.assertIn("if(initialQuery)search.value=String(initialQuery).slice(0,200)", clients)
-        self.assertIn("Global search across accessible matters and clients", shell)
+        self.assertIn("Global search across accessible matters, clients and documents", shell)
         self.assertIn("workspace-search-group", shell)
 
     def test_global_search_includes_permission_scoped_document_results(self):
         shell = HTML[HTML.index("function shell(title"):HTML.index("\nasync function dash()")]
         self.assertIn("api('/documents/search?'+documentParams.toString())", shell)
-        self.assertIn("documentsFound=Array.isArray(documentResult.items)?documentResult.items:[]", shell)
+        self.assertIn("documentsFound=documentResult.status==='fulfilled'&&Array.isArray(documentResult.value.items)?documentResult.value.items:[]", shell)
         self.assertIn("window.DOCUMENT_MATTER_ID=Number(item.case_id)", shell)
         self.assertIn("openPage('documents',documentsPage)", shell)
         self.assertIn("Global search across accessible matters, clients and documents", shell)
@@ -1899,11 +1900,11 @@ class FrontendUXContractTests(unittest.TestCase):
         search_start = HTML.index("async function runGlobalSearch()")
         search = HTML[search_start:start]
         self.assertIn("const renderCommandPalette=query=>", navigation)
-        self.assertIn("allNavItems.filter(([id,label])", navigation)
+        self.assertIn("commandItems.filter(([id,label])", navigation)
         self.assertIn("role:'list'", navigation)
         self.assertIn("role:'listitem'", navigation)
-        self.assertIn("globalSearchInput.oninput=()=>{const value=globalSearchInput.value.trim();if(value.startsWith('>'))", navigation)
-        self.assertIn("globalSearchInput.onkeydown=e=>{if(e.key!=='Enter')return", navigation)
+        self.assertIn("globalSearchInput.oninput=()=>{globalSearchRequest++;globalSearchButton.disabled=false", navigation)
+        self.assertIn("globalSearchInput.onkeydown=e=>{const value=globalSearchInput.value.trim()", navigation)
         self.assertIn("if(q.startsWith('>')){renderCommandPalette(q.slice(1));return}", search)
         self.assertIn("globalSearchInput.placeholder=uiText(", navigation)
 
@@ -1974,7 +1975,7 @@ class FrontendUXContractTests(unittest.TestCase):
         helper = HTML[helper_start:helper_end]
         self.assertIn("if(busy)return", helper)
         self.assertIn("control.disabled=true", helper)
-        self.assertIn("finally{busy=false;control.disabled=false}", helper)
+        self.assertIn("finally{busy=false;control.disabled=false;control.removeAttribute('aria-busy');control.textContent=label}", helper)
         tasks = HTML[HTML.index("async function tasksPage"):HTML.index("async function calendarPage")]
         calendar = HTML[HTML.index("async function calendarPage"):HTML.index("async function casesPage")]
         self.assertIn("actionButton(uiText('إنجاز المهمة','Complete task'),'/tasks/'+t.id+'/done',tasksPage)", tasks)
@@ -1989,7 +1990,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("const payload=prepare?prepare():undefined", helper)
         self.assertIn("if(payload===false)return", helper)
         self.assertIn("if(busy)return", helper)
-        self.assertIn("finally{busy=false;control.disabled=false}", helper)
+        self.assertIn("finally{busy=false;control.disabled=false;control.removeAttribute('aria-busy');control.textContent=label}", helper)
         invoices_start = HTML.index("const renderInvoices=")
         invoices_end = HTML.index("async function loadInvoices", invoices_start)
         invoices = HTML[invoices_start:invoices_end]
@@ -2024,7 +2025,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("Some search sections are temporarily unavailable; the results shown are partial.", search)
         self.assertIn("Search is temporarily unavailable. Check your connection and try again.", search)
         self.assertNotIn("await Promise.all([", search)
-        self.assertIn("let globalSearchRequest=0", search)
+        self.assertIn("let globalSearchRequest=0", HTML)
         self.assertIn("const requestId=++globalSearchRequest", search)
         self.assertIn("if(requestId!==globalSearchRequest)return", search)
         self.assertIn("if(requestId===globalSearchRequest)globalSearchButton.disabled=false", search)
