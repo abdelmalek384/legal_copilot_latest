@@ -2796,3 +2796,12 @@ Verification is pending: Actions lookup for this exact SHA returned no `pull_req
 - Local checkout/runtime remains blocked: prior clone exited 128, `Could not resolve host: github.com`; no local tests executed. No new application-code completion or test result is claimed in this checkpoint.
 - PR #2050 was rechecked: its description records tests not run by the author; its merged patch remains in history. Historical CI is separate from author execution. No reopening warranted.
 - Estimates unchanged: #1903 **86%** (0 pp); frontend 72%, security 80%, legal/compliance 43%, business readiness 28%; overall historical estimate 76.8% (0 pp, not recalculated). Full acceptance, safe main synchronization, independent review and fictional-data/legal pilot remain outstanding. Pilot **NOT READY**. No production access, `verified_corpus` relaxation, lawyer-verification promotion, or Law 14/2025 activation.
+
+
+## 2026-12-21 engineering status
+
+P0 #1903 remains in draft PR #2068. Live GitHub compare reports current main `e1fcdffa11aae21293820ebd892dbbd5e1b84a25`, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`, and PR branch 118 ahead / 9 behind. Do not synchronize by blind rebase: preserve the PR adapter's strict five-flag and six-permission fail-closed checks and inspect the nine main-only commits first.
+
+Exact-head hosted CI for `e33e63017df68b3b2efb0c83ebc12eb6962f509a`: focused job `156136480191` in run `50601256882` passed 116/116 on Python 3.12.16 (48 document intelligence, 35 research inspector, 13 firm-test answer tier, 20 candidate retrieval; all four commands exit 0). Aggregate Tests job `156136480502` failed at frontend UX/accessibility (229 tests, 31 failures, 12 errors, exit 1); Non-database run `50601256947` and Browser run `50601256878` failed. CodeQL `50601256866` and dependency audit `50601256879` passed. These results are for the specified commit, not any later head.
+
+Local runtime retry `git ls-remote https://github.com/abdelmalek384/legal_copilot_latest.git HEAD` failed exit 128 (`Could not resolve host: github.com`). No local tests were executed. PR #2050 remains merged; its author statement says tests were not run during authoring. #1903 86%, frontend 72%, security 80%, legal/compliance 43%, business readiness 28%, overall historical estimate 76.8%: all unchanged (0 pp). Pilot NOT READY. No production access, `verified_corpus` relaxation, lawyer-verification promotion, or Law 14/2025 activation.
