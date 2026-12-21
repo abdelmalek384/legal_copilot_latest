@@ -279,3 +279,17 @@ The focused run includes the corrected candidate-retrieval tests (19) and must n
 - Local checkout/runtime remains blocked: prior clone exited 128, `Could not resolve host: github.com`; no local tests executed. No new application-code completion or test result is claimed in this checkpoint.
 - PR #2050 was rechecked: its description records tests not run by the author; its merged patch remains in history. Historical CI is separate from author execution. No reopening warranted.
 - Estimates unchanged: #1903 **86%** (0 pp); frontend 72%, security 80%, legal/compliance 43%, business readiness 28%; overall historical estimate 76.8% (0 pp, not recalculated). Full acceptance, safe main synchronization, independent review and fictional-data/legal pilot remain outstanding. Pilot **NOT READY**. No production access, `verified_corpus` relaxation, lawyer-verification promotion, or Law 14/2025 activation.
+
+
+## 2026-12-21 — live main comparison and exact-head CI
+
+| Date | SHA / workflow | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2026-12-21 | `main` `e1fcdffa11aae21293820ebd892dbbd5e1b84a25`; PR branch `issue-1903-exact-version-retrieval-20261202`; merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431` | GitHub compare `main...issue-1903-exact-version-retrieval-20261202` | 118 ahead / 9 behind. No rebase or merge. | Repository state |
+| 2026-12-21 | Commit `e33e63017df68b3b2efb0c83ebc12eb6962f509a`; Tests run `50601256882`, focused job `156136480191` | `PYTHONPATH=. python tests/test_document_intelligence.py`; `PYTHONPATH=. python tests/test_research_inspector.py`; `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py`; `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` | GitHub-hosted Python 3.12.16: 48 + 35 + 13 + 20 = **116 passed**; all four commands exit 0. | Exact-head focused CI pass |
+| 2026-12-21 | Same commit; Tests job `156136480502` | Full Tests workflow | Frontend UX/accessibility step 9 failed; 229 tests, 31 failures, 12 errors; exit 1; later sequential steps skipped. | Exact-head aggregate CI failure |
+| 2026-12-21 | Same commit; Non-database run `50601256947`; Browser run `50601256878` | Workflow run lookup | Both completed with failure. | Exact-head CI failure |
+| 2026-12-21 | Same commit; CodeQL run `50601256866`; dependency audit run `50601256879` | Workflow run lookup | Both completed successfully. | Exact-head security CI |
+| 2026-12-21 | Container runtime | `git ls-remote https://github.com/abdelmalek384/legal_copilot_latest.git HEAD` | Exit 128: `Could not resolve host: github.com`; no local checkout/tests. | Local runtime blocker |
+
+Adapter source blob `b4784a32232c4da33e56f9574c7afffcca2c2516`; candidate retrieval test blob `ea6ab68f03ee4292226594e4dfa28f3f539235aa`. These are source read-back identities, not test execution evidence. PR #2050 description records tests not run by author; historical CI must remain separately classified.
