@@ -25,7 +25,7 @@ class FrontendUXContractTests(unittest.TestCase):
         start = HTML.index("for(const [i,s] of m.sources.entries())")
         end = HTML.index("const sourceQuestion", start)
         answer_sources = HTML[start:end]
-        self.assertIn("trustTierBadge(s.trust_tier)", HTML)
+        self.assertIn("src.append(trustTierBadge(s.trust_tier))", answer_sources)
         self.assertNotIn("recordedLawyerApproval", answer_sources)
         self.assertNotIn("trustTierBadge('lawyer_verified')", answer_sources)
         self.assertNotIn("review_type==='lawyer_approval'", answer_sources)
@@ -790,10 +790,15 @@ class FrontendUXContractTests(unittest.TestCase):
 
 
     def test_css_custom_properties_are_defined_before_use(self):
-        referenced = set(re.findall(r"var\(--([a-zA-Z0-9_-]+)", HTML))
-        defined = set(re.findall(r"--([a-zA-Z0-9_-]+)\s*:", HTML))
-        fallback_references = set(re.findall(r"var\(--([a-zA-Z0-9_-]+)\s*,", HTML))
-        self.assertTrue(referenced - defined <= fallback_references, "Undefined CSS custom properties must have explicit fallbacks")
+        defined = set(re.findall(r"--([a-zA-Z0-9_-]+)\s*:", CSS))
+        references = re.finditer(r"var\(\s*--([a-zA-Z0-9_-]+)(\s*,|\s*\))", CSS)
+        for reference in references:
+            name, separator = reference.groups()
+            has_fallback = separator.lstrip().startswith(",")
+            self.assertTrue(
+                name in defined or has_fallback,
+                f"Undefined CSS custom property --{name} has no fallback at offset {reference.start()}",
+            )
 
 
     def test_case_task_session_deadline_and_payment_fields_have_explicit_names(self):
@@ -1442,14 +1447,16 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_primary_navigation_groups_existing_routes_without_weakening_role_gates(self):
         nav_start = HTML.index("const allNavItems=")
-        nav_end = HTML.index("A.replaceChildren", nav_start)
+        definitions_end = HTML.index(";const primaryIds=", nav_start)
+        nav_definitions = HTML[nav_start:definitions_end]
+        nav_end = HTML.index("A.replaceChildren", definitions_end)
         nav = HTML[nav_start:nav_end]
         self.assertIn("primaryIds=new Set", nav)
         for route in ("dash", "cases", "clients", "law", "documents", "tasks", "calendar", "finance", "feedback", "settings"):
-            self.assertIn("['" + route + "'", HTML)
-        self.assertIn("ME.role==='admin'", nav)
-        self.assertIn("ME.platform_roles", nav)
-        self.assertIn("ME.can_review_legal", nav)
+            self.assertIn("['" + route + "'", nav_definitions)
+        self.assertIn("ME.role==='admin'", nav_definitions)
+        self.assertIn("ME.platform_roles", nav_definitions)
+        self.assertIn("ME.can_review_legal", nav_definitions)
         self.assertIn("className:'nav-more'", HTML)
         self.assertIn("window.DOCUMENT_REVIEW_TARGET=null", nav)
 
