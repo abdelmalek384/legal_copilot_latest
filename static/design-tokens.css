@@ -2290,8 +2290,16 @@ body:has(.research-layout){background:#f3f5f8;color:#1d2c42;font-family:var(--fo
  --font-arabic:17px;
  --font-caption:13px;
  --font-title:"LegalCopilot Naskh",Georgia,"Times New Roman",serif;
+ --font-ar:var(--font-title);
  --radius-card:14px;
  --radius-control:9px;
+ --ui-radius:var(--radius-card);
+ --ui-shadow:var(--shadow-soft);
+ --ui-shadow-hover:var(--shadow-raised);
+ --lexora-navy:var(--navy);
+ --lexora-canvas:var(--ivory);
+ --lexora-ink:var(--tx);
+ --lexora-line:var(--line);
  --tap-target:44px;
  --ui-ink:var(--tx);
  --ui-navy:var(--navy);
@@ -2919,4 +2927,79 @@ textarea {
 /* Hide the actual navigation overflow hint on narrow layouts. */
 @media (max-width: 800px) {
   #side nav .nav-scroll-hint { display: none !important; }
+}
+
+/* === Final UI Pilot Defect Fixes === */
+#main .settings-tabs button.on,
+#main .settings-tabs button[aria-selected="true"] {
+  background: #14284B !important;
+  color: #ffffff !important;
+  border-color: #14284B !important;
+  font-weight: 700;
+}
+
+#main .calendar-month-toolbar {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#main .calendar-month-toolbar button {
+  white-space: nowrap;
+}
+
+#main .calendar-day-number {
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+#main .calendar-day-count {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+@media (min-width: 1101px) {
+  #main .research-layout {
+    grid-template-columns: minmax(190px, 230px) minmax(420px, 1fr) minmax(240px, 290px);
+  }
+  #main .research-layout:has(.research-inspector[hidden]) {
+    grid-template-columns: minmax(190px, 230px) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 800px) {
+  #side {
+    width: 100%;
+    overflow-x: visible;
+    flex-wrap: wrap;
+  }
+  #side .primary-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-inline-end: 0;
+    gap: 4px;
+  }
+  #side .primary-nav:after,
+  #side .nav-scroll-hint {
+    display: none;
+  }
+  #side .nav-more-items {
+    position: static !important;
+    background: #14284B !important;
+    border: 1px solid rgba(184, 204, 250, 0.32) !important;
+    border-radius: 10px;
+    padding: 6px;
+    margin-top: 6px;
+    box-shadow: none !important;
+  }
+  #side .nav-more-items > button {
+    color: #F5F8FC !important;
+    background: transparent !important;
+  }
+  #side .nav-more-items > button.on,
+  #side .nav-more-items > button[aria-current="page"] {
+    background: #1e3a66 !important;
+    color: #ffffff !important;
+  }
 }

@@ -1,7 +1,7 @@
 # Legal Copilot — Master Design System (`design-system/MASTER.md`)
 
-> **Product:** Legal Copilot — Arabic-first legal case-management & legal research workspace for Egyptian legal professionals.  
-> **Visual Direction:** Calm, trustworthy, classy, not dry — warm limestone/ivory paper surfaces, authoritative deep judicial navy, restrained antique brass accents, and editorial Arabic Naskh typography.  
+> **Product:** Legal Copilot — Arabic-first legal case-management & legal research workspace for Egyptian legal professionals.
+> **Visual Direction:** Calm, trustworthy, classy, not dry — warm limestone/ivory paper surfaces, authoritative deep judicial navy, restrained antique brass accents, and editorial Arabic Naskh typography.
 > **Methodology:** Synthesized via `ui-ux-pro-max` (*Trust & Authority*, *Accessible & Ethical*, *Minimalism & Swiss Grid*, *Legal Services* palette, *Arabic Elegant* typography) and adapted strictly for self-hosted assets and RTL-first workflows.
 
 ---
