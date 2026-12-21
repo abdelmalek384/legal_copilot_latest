@@ -47,7 +47,6 @@ python scripts/fictional_demo_check.py
 
 # Fresh-install architecture: control plane, per-firm databases, and shared corpus
 # must have distinct paths. Do not set COPILOT_DB; the application rejects it in every environment.
-mkdir -p "data/tenants"
 export COPILOT_CONTROL_DB="${COPILOT_CONTROL_DB:-$PWD/data/control_plane.sqlite3}"
 export COPILOT_TENANT_DB_ROOT="${COPILOT_TENANT_DB_ROOT:-$PWD/data/tenants}"
 export COPILOT_CORPUS_DB="${COPILOT_CORPUS_DB:-$PWD/data/legal_corpus.sqlite3}"
