@@ -38,6 +38,8 @@ _OBJECT_ID = re.compile(r"^[0-9a-f]{32}\.blob$")
 _FIRM_OBJECT_DIR = re.compile(r"^firm-[1-9][0-9]*$")
 _MAX_ARCHIVE_BYTES = 8 * 1024 * 1024 * 1024
 _MAX_ENTRIES = 2048
+# Bound per-tenant metadata materialized during original-object backup preflight.
+_MAX_ORIGINAL_OBJECT_METADATA_ROWS = 100_000
 # Fernet adds a 57-byte envelope and up to 16 bytes of block padding before base64 encoding.
 _MAX_ENCRYPTED_BUNDLE_BYTES = ((_MAX_ARCHIVE_BYTES + 73 + 2) // 3) * 4
 
@@ -334,9 +336,14 @@ def _copy_original_objects(
             select += ",purged_at"
         if has_purge_audit:
             select += ",purged_by_user_id,purge_reason"
-        rows = db.execute(
+        cursor = db.execute(
             f"SELECT {select} FROM original_file_objects ORDER BY object_id"
-        ).fetchall()
+        )
+        rows = cursor.fetchmany(_MAX_ORIGINAL_OBJECT_METADATA_ROWS + 1)
+        if len(rows) > _MAX_ORIGINAL_OBJECT_METADATA_ROWS:
+            raise DatabaseBundleError(
+                f"Firm {firm_id} has too many original-file metadata rows for backup"
+            )
     finally:
         db.close()
 
