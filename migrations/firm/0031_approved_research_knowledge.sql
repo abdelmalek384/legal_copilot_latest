@@ -1,0 +1,2 @@
+CREATE TABLE approved_research_knowledge(id INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL, question_norm TEXT NOT NULL, answer TEXT NOT NULL, sources_json TEXT NOT NULL, approved_by INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'approved' CHECK(status IN ('approved','invalidated')), created_at TEXT NOT NULL DEFAULT(datetime('now')), UNIQUE(firm_id,question_norm));
+CREATE INDEX idx_approved_research_lookup ON approved_research_knowledge(firm_id,status,question_norm);

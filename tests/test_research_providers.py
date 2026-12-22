@@ -1,5 +1,6 @@
 import json
 import unittest
+from app import _safe_llm_endpoint
 from tools.research_providers import ResearchProvider, offline_answer
 
 class FakeResponse:
@@ -14,5 +15,10 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(result,"answer")
     def test_offline_fallback_does_not_invoke_provider(self):
         self.assertEqual(offline_answer(lambda q:[{"source":"fictional"}],"question"),{"mode":"offline","sources":[{"source":"fictional"}],"answer":None})
+    def test_endpoint_rejects_credentials_query_and_non_loopback_http(self):
+        self.assertFalse(_safe_llm_endpoint("https://user:secret@example.test/v1"))
+        self.assertFalse(_safe_llm_endpoint("https://example.test/v1?key=secret"))
+        self.assertFalse(_safe_llm_endpoint("http://example.test/v1"))
+        self.assertTrue(_safe_llm_endpoint("http://127.0.0.1:11434/v1"))
 
 if __name__=='__main__': unittest.main()

@@ -1586,6 +1586,8 @@ def llm(prompt):
         if not _safe_llm_endpoint(firm_cfg.get("endpoint")):
             return None
         tenant=conn(); firm_id=_active_research_firm_id.get()
+        current_month=_cairo_today().strftime("%Y-%m")
+        tenant.execute("UPDATE firm_research_config SET monthly_used=0,usage_month=? WHERE firm_id=? AND usage_month!=?",(current_month,firm_id,current_month))
         reserved=tenant.execute("UPDATE firm_research_config SET monthly_used=monthly_used+1 WHERE firm_id=? AND (monthly_limit=0 OR monthly_used<monthly_limit)",(firm_id,)).rowcount
         if not reserved: tenant.commit(); return None
         tenant.commit()
@@ -11463,4 +11465,53 @@ def send_research_message(conversation_id: int, b: ResearchMessageIn, u: dict = 
     _meter_firm_usage(u, "research_query")
     _meter_pilot_metric(u, "answers_requested")
     return {"question": question, "answer": answer, **result, "answer_id": answer_id}
+
+
+class ApprovedKnowledgeIn(BaseModel):
+    question: str = Field(min_length=3,max_length=2000)
+    answer: str = Field(min_length=1,max_length=20000)
+    sources: list[dict] = Field(min_length=1,max_length=50)
+    case_id: int | None = None
+
+
+@app.post("/research/knowledge",status_code=201)
+@rollback_tenant_transaction_on_error
+def propose_approved_knowledge(b:ApprovedKnowledgeIn,u:dict=Depends(user)):
+    c=conn(); need(c,u,b.case_id,lead=True)
+    allowed=search(c,b.question,b.case_id,firm_id=u["firm_id"],k=50,scope="all_permitted")
+    by_id={str(x["id"]):x for x in allowed}
+    checked=[]
+    for source in b.sources:
+        hit=by_id.get(str(source.get("id")))
+        if not hit or not hit.get("citation"): raise HTTPException(422,"source is not currently accessible and citable")
+        checked.append({"id":hit["id"],"citation":hit["citation"],"source_id":hit.get("source_id"),"document_version_id":hit.get("document_version_id"),"page":hit.get("page"),"ref":hit.get("ref")})
+    cur=c.execute("INSERT INTO approved_research_knowledge(firm_id,question_norm,answer,sources_json,approved_by,status) VALUES(?,?,?,?,?,'approved') ON CONFLICT(firm_id,question_norm) DO UPDATE SET answer=excluded.answer,sources_json=excluded.sources_json,approved_by=excluded.approved_by,status='approved',created_at=datetime('now')",(u["firm_id"],norm(b.question),b.answer,json.dumps(checked,ensure_ascii=False),u["id"]))
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",(u["firm_id"],u["id"],"research_knowledge_approved")); c.commit()
+    row=c.execute("SELECT id FROM approved_research_knowledge WHERE firm_id=? AND question_norm=?",(u["firm_id"],norm(b.question))).fetchone(); return {"id":row[0],"status":"approved","sources":checked}
+
+
+@app.get("/research/knowledge/reuse")
+def reuse_approved_knowledge(question:str,case_id:int|None=None,u:dict=Depends(user)):
+    c=conn(); need(c,u,case_id)
+    norm=norm(question)
+    rows=c.execute("SELECT * FROM approved_research_knowledge WHERE firm_id=? AND status='approved'",(u["firm_id"],)).fetchall()
+    for row in rows:
+        if row["question_norm"]!=norm: continue
+        stored=json.loads(row["sources_json"]); accessible=search(c,question,case_id,firm_id=u["firm_id"],k=50,scope="all_permitted"); current={str(x["id"]):x for x in accessible}
+        valid=[]
+        for source in stored:
+            hit=current.get(str(source["id"]))
+            if hit and hit.get("citation") and hit.get("source_id")==source.get("source_id"): valid.append(hit)
+        if len(valid)!=len(stored):
+            c.execute("UPDATE approved_research_knowledge SET status='invalidated' WHERE id=? AND firm_id=?",(row["id"],u["firm_id"])); c.commit(); continue
+        return {"reused":True,"provider_independent":True,"answer":row["answer"],"sources":valid,"approved_by":row["approved_by"]}
+    return {"reused":False}
+
+
+@app.post("/research/knowledge/{knowledge_id}/revoke")
+@rollback_tenant_transaction_on_error
+def revoke_approved_knowledge(knowledge_id:int,u:dict=Depends(user)):
+    require_admin(u); c=conn(); changed=c.execute("UPDATE approved_research_knowledge SET status='invalidated' WHERE id=? AND firm_id=? AND status='approved'",(knowledge_id,u["firm_id"])).rowcount
+    if not changed: raise HTTPException(404,"approved knowledge not found")
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",(u["firm_id"],u["id"],"research_knowledge_revoked")); c.commit(); return {"ok":True}
 
