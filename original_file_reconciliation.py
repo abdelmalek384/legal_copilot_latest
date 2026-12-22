@@ -186,11 +186,19 @@ def reconcile_original_file_storage(
                 ))
                 continue
             rows = connection.execute(
-                inventory_sql(connection, "object_id,storage_backend,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason")
+                inventory_sql(connection, "object_id,firm_id,storage_backend,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason")
             ).fetchall()
             checked_rows += len(rows)
+            seen_objects = set()
             for row in rows:
                 object_id = row["object_id"]
+                if row["firm_id"] != tenant.firm_id or object_id in seen_objects:
+                    findings.append(ReconciliationFinding(
+                        "invalid_metadata_binding", tenant.firm_id, None,
+                        "duplicate object or metadata outside the trusted firm",
+                    ))
+                    continue
+                seen_objects.add(object_id)
                 if row["storage_backend"] != "local":
                     findings.append(ReconciliationFinding(
                         "backend_mismatch", tenant.firm_id,

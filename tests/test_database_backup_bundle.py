@@ -53,6 +53,14 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             pass
         self.temp.cleanup()
 
+    def test_inventory_rejects_cross_firm_tombstones_and_duplicate_bindings(self):
+        from database_backup import _validate_original_bindings
+        row = {"firm_id":self.firm_a, "object_id":"a"*32, "purged_at":"2026-01-01"}
+        with self.assertRaises(DatabaseBundleError):
+            _validate_original_bindings([row],self.firm_b)
+        with self.assertRaises(DatabaseBundleError):
+            _validate_original_bindings([row,row],self.firm_a)
+
     def test_backup_publication_never_overwrites_existing_timestamp_path(self):
         import database_backup
         from unittest.mock import patch

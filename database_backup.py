@@ -314,6 +314,17 @@ def _copy_verified_original_object(
             os.close(target_fd)
 
 
+def _validate_original_bindings(rows, firm_id):
+    """Check both inventories, including purged records, before copying or restoring."""
+    seen = set()
+    for row in rows:
+        oid = row["object_id"]
+        if (row["firm_id"] != firm_id or not isinstance(oid, str)
+                or not re.fullmatch(r"[0-9a-f]{32}", oid) or oid in seen):
+            raise DatabaseBundleError(f"Original-object metadata is invalid or duplicated for firm {firm_id}")
+        seen.add(oid)
+
+
 def _copy_original_objects(
     tenant_snapshot: Path, firm_id: int, object_root: Path, payload: Path
 ) -> set[str]:
@@ -340,6 +351,7 @@ def _copy_original_objects(
     finally:
         db.close()
 
+    _validate_original_bindings(rows, firm_id)
     # Tombstones are retained in the database snapshot, but their audit
     # provenance must be complete before a backup can be accepted.
     for row in rows:
@@ -453,6 +465,7 @@ def _copy_s3_original_objects(
     finally:
         db.close()
 
+    _validate_original_bindings(rows, firm_id)
     expected: set[str] = set()
     for row in rows:
         object_id = row["object_id"]
@@ -644,6 +657,7 @@ def _validate_original_object_inventory(
             rows = db.execute(
                 inventory_sql(db, "object_id,firm_id,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason")
             ).fetchall()
+            _validate_original_bindings(rows, firm_id)
             for row in rows:
                 object_id = row["object_id"]
                 if row["firm_id"] != firm_id or not isinstance(object_id, str) or not re.fullmatch(r"[0-9a-f]{32}", object_id):

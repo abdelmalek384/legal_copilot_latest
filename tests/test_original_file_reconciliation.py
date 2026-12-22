@@ -42,6 +42,7 @@ class OriginalFileReconciliationTests(unittest.TestCase):
             CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
             CREATE TABLE original_file_objects(
                 object_id TEXT PRIMARY KEY,
+                firm_id INTEGER NOT NULL DEFAULT 7,
                 storage_backend TEXT NOT NULL DEFAULT 'local',
                 sha256 TEXT NOT NULL,
                 byte_size INTEGER NOT NULL,
@@ -66,6 +67,17 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         return reconcile_original_file_storage(
             self.objects, [TenantDatabase(firm_id=firm_id, path=self.db)]
         )
+
+    def test_wrong_firm_metadata_never_reconciles(self):
+        self._create_database(rows=[(self.object_id, self.payload, "ready")])
+        with sqlite3.connect(self.db) as connection:
+            connection.execute("UPDATE original_file_objects SET firm_id=77")
+        connection.close()
+        directory = self.objects / "firm-7"
+        directory.mkdir()
+        (directory / f"{self.object_id}.blob").write_bytes(self.payload)
+        findings = {f.code for f in self._reconcile().findings}
+        self.assertIn("invalid_metadata_binding", findings)
 
     def test_clean_ready_object_passes_integrity_check(self):
         self._create_database(rows=[(self.object_id, self.payload, "ready")])
