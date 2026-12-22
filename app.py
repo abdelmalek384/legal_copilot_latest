@@ -11438,7 +11438,11 @@ def send_research_message(conversation_id: int, b: ResearchMessageIn, u: dict = 
     )
     question_message_id = question_insert.lastrowid
     try:
-        result = ask(c, question, case_id=b.case_id, firm_id=u["firm_id"], as_of=b.as_of, conversation_context=context, scope=b.scope)
+        result = None
+        if not b.as_of and not context and b.scope == "verified_corpus":
+            result = _knowledge_match(c, question, b.case_id, u)
+        if not result:
+            result = ask(c, question, case_id=b.case_id, firm_id=u["firm_id"], as_of=b.as_of, conversation_context=context, scope=b.scope)
     except ValueError as e:
         c.rollback()
         raise HTTPException(422, str(e))
@@ -11477,41 +11481,113 @@ class ApprovedKnowledgeIn(BaseModel):
 @app.post("/research/knowledge",status_code=201)
 @rollback_tenant_transaction_on_error
 def propose_approved_knowledge(b:ApprovedKnowledgeIn,u:dict=Depends(user)):
-    c=conn(); need(c,u,b.case_id,lead=True)
-    allowed=search(c,b.question,b.case_id,firm_id=u["firm_id"],k=50,scope="all_permitted")
-    by_id={str(x["id"]):x for x in allowed}
-    checked=[]
-    for source in b.sources:
-        hit=by_id.get(str(source.get("id")))
-        if not hit or not hit.get("citation"): raise HTTPException(422,"source is not currently accessible and citable")
-        checked.append({"id":hit["id"],"citation":hit["citation"],"source_id":hit.get("source_id"),"document_version_id":hit.get("document_version_id"),"page":hit.get("page"),"ref":hit.get("ref")})
-    cur=c.execute("INSERT INTO approved_research_knowledge(firm_id,question_norm,answer,sources_json,approved_by,status) VALUES(?,?,?,?,?,'approved') ON CONFLICT(firm_id,question_norm) DO UPDATE SET answer=excluded.answer,sources_json=excluded.sources_json,approved_by=excluded.approved_by,status='approved',created_at=datetime('now')",(u["firm_id"],norm(b.question),b.answer,json.dumps(checked,ensure_ascii=False),u["id"]))
-    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",(u["firm_id"],u["id"],"research_knowledge_approved")); c.commit()
-    row=c.execute("SELECT id FROM approved_research_knowledge WHERE firm_id=? AND question_norm=?",(u["firm_id"],norm(b.question))).fetchone(); return {"id":row[0],"status":"approved","sources":checked}
+    c = conn()
+    if u["role"] not in ("lawyer", "admin"):
+        raise HTTPException(403, "reviewer required")
+    need(c, u, b.case_id, lead=True)
+    if not _knowledge_terms(b.question) or not b.answer.strip():
+        raise HTTPException(422, "question and answer required")
+    hits = _knowledge_sources(c, b.question, u["firm_id"])
+    checked = [hits.get(str(source.get("id"))) for source in b.sources]
+    if None in checked:
+        raise HTTPException(422, "verified corpus citation required")
+    key = json.dumps([b.case_id, norm(b.question).strip()])
+    row = c.execute("""
+        INSERT INTO approved_research_knowledge
+        (firm_id,question_norm,original_question,case_id,answer,sources_json,approved_by)
+        VALUES(?,?,?,?,?,?,?)
+        ON CONFLICT(firm_id,question_norm) DO UPDATE SET
+        answer=excluded.answer,sources_json=excluded.sources_json,approved_by=excluded.approved_by,
+        original_question=excluded.original_question,status='approved',created_at=datetime('now')
+        RETURNING id
+    """, (u["firm_id"], key, b.question, b.case_id, b.answer, json.dumps(checked), u["id"])).fetchone()
+    c.execute("DELETE FROM research_feedback WHERE knowledge_id=?", (row[0],))
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
+              (u["firm_id"], u["id"], "research_knowledge_approved"))
+    c.commit()
+    return {"id": row[0], "status": "approved", "sources": checked}
+
+
+def _knowledge_sources(c, question, firm_id):
+    hits = search(c, question, firm_id=firm_id, k=50, scope="verified_corpus")
+    return {str(h["id"]): {**{k: h.get(k) for k in
+            ("id", "citation", "source_id", "document_version_id", "page", "ref")},
+            "sha256": sha(h["text"])} for h in hits
+            if h.get("verified") and h.get("citation") and h.get("text")
+            and h.get("case_id") is None and h.get("document_version_id")}
+
+
+def _knowledge_terms(question):
+    words = re.findall(r"\w+", normalize_reference_digits(norm(question)))
+    return [word for word in words if word not in {"هل", "ما", "هو", "هي"}]
 
 
 @app.get("/research/knowledge/reuse")
 def reuse_approved_knowledge(question:str,case_id:int|None=None,u:dict=Depends(user)):
-    c=conn(); need(c,u,case_id)
-    norm=norm(question)
-    rows=c.execute("SELECT * FROM approved_research_knowledge WHERE firm_id=? AND status='approved'",(u["firm_id"],)).fetchall()
+    c = conn()
+    need(c, u, case_id)
+    result = _knowledge_match(c, question, case_id, u)
+    c.commit()
+    return result or {"reused": False}
+
+
+def _knowledge_match(c, question, case_id, u):
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE name='research_feedback'").fetchone():
+        return None
+    terms = _knowledge_terms(question)
+    if not terms:
+        return None
+    rows = c.execute("""
+        SELECT k.*, COALESCE(SUM(f.vote),0) votes FROM approved_research_knowledge k
+        LEFT JOIN research_feedback f ON f.knowledge_id=k.id
+        WHERE k.firm_id=? AND k.case_id IS ? AND k.status='approved' GROUP BY k.id
+    """, (u["firm_id"], case_id))
+    ranked = []
     for row in rows:
-        if row["question_norm"]!=norm: continue
-        stored=json.loads(row["sources_json"]); accessible=search(c,question,case_id,firm_id=u["firm_id"],k=50,scope="all_permitted"); current={str(x["id"]):x for x in accessible}
-        valid=[]
-        for source in stored:
-            hit=current.get(str(source["id"]))
-            if hit and hit.get("citation") and hit.get("source_id")==source.get("source_id"): valid.append(hit)
-        if len(valid)!=len(stored):
-            c.execute("UPDATE approved_research_knowledge SET status='invalidated' WHERE id=? AND firm_id=?",(row["id"],u["firm_id"])); c.commit(); continue
-        return {"reused":True,"provider_independent":True,"answer":row["answer"],"sources":valid,"approved_by":row["approved_by"]}
-    return {"reused":False}
+        other = _knowledge_terms(row["original_question"])
+        # Only tolerate added courtesy words. Preserve negation, numbers and substantive terms.
+        courtesy = {"فضلا", "رجاء", "لطفا", "فضلك"}
+        if [w for w in terms if w not in courtesy] != [w for w in other if w not in courtesy]:
+            continue
+        score = len(set(terms) & set(other)) / len(set(terms) | set(other))
+        if score >= .75:
+            ranked.append((score + .15 * math.tanh(row["votes"]), row["id"], row))
+    for _, kid, row in sorted(ranked, reverse=True):
+        stored = json.loads(row["sources_json"])
+        current = _knowledge_sources(c, row["original_question"], u["firm_id"])
+        if stored and all(current.get(str(x["id"])) == x for x in stored):
+            return {"reused": True, "knowledge_id": kid, "provider_independent": True,
+                    "answer": row["answer"], "sources": stored, "approved_by": row["approved_by"]}
+        c.execute("UPDATE approved_research_knowledge SET status='invalidated' WHERE id=? AND sources_json=?",
+                  (kid, row["sources_json"]))
+    return None
+
+
+@app.post("/research/knowledge/{knowledge_id}/feedback")
+@rollback_tenant_transaction_on_error
+def knowledge_feedback(knowledge_id:int, helpful:bool, u:dict=Depends(user)):
+    c = conn()
+    row = c.execute("SELECT case_id FROM approved_research_knowledge WHERE id=? AND firm_id=? AND status='approved'",
+                    (knowledge_id, u["firm_id"])).fetchone()
+    if not row:
+        raise HTTPException(404, "knowledge not found")
+    need(c, u, row[0])
+    c.execute("INSERT INTO research_feedback VALUES(?,?,?) ON CONFLICT(knowledge_id,user_id) DO UPDATE SET vote=excluded.vote",
+              (knowledge_id, u["id"], 1 if helpful else -1))
+    c.commit()
+    return {"ok": True}
 
 
 @app.post("/research/knowledge/{knowledge_id}/revoke")
 @rollback_tenant_transaction_on_error
 def revoke_approved_knowledge(knowledge_id:int,u:dict=Depends(user)):
-    require_admin(u); c=conn(); changed=c.execute("UPDATE approved_research_knowledge SET status='invalidated' WHERE id=? AND firm_id=? AND status='approved'",(knowledge_id,u["firm_id"])).rowcount
+    c = conn()
+    row = c.execute("SELECT case_id FROM approved_research_knowledge WHERE id=? AND firm_id=?",
+                    (knowledge_id, u["firm_id"])).fetchone()
+    if not row or u["role"] not in ("admin", "lawyer"):
+        raise HTTPException(404, "approved knowledge not found")
+    need(c, u, row[0], lead=True)
+    changed=c.execute("UPDATE approved_research_knowledge SET status='invalidated' WHERE id=? AND firm_id=? AND status='approved'",(knowledge_id,u["firm_id"])).rowcount
     if not changed: raise HTTPException(404,"approved knowledge not found")
     c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",(u["firm_id"],u["id"],"research_knowledge_revoked")); c.commit(); return {"ok":True}
 

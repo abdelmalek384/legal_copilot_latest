@@ -108,6 +108,35 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()
 
+    def test_knowledge_review_reuse_and_evidence_change(self):
+        from unittest.mock import patch
+        def post(path, **kwargs):
+            return self._mutate(self.client_a, "post", "/research/" + path, **kwargs)
+        question = "إجراء تجريبي افتراضي"
+        body = dict(question=question, answer="fictional", sources=[{"id": 7}])
+        hit = dict(id=7, verified=True, text="fixture", citation="fixture", document_version_id=4)
+        with patch.object(app, "search", return_value=[hit]), patch.object(app, "ask") as ask:
+            response = post("knowledge", json=body)
+            self.assertEqual(response.status_code, 201, response.text)
+            kid = response.json()["id"]
+            self.assertTrue(post(f"knowledge/{kid}/feedback?helpful=true").json()["ok"])
+            body["answer"] = "corrected"
+            self.assertEqual(post("knowledge", json=body).json()["id"], kid)
+            cid = post("conversations").json()["id"]
+            result = post(f"conversations/{cid}/messages", json={"message":"هل اجراء تَجريبي افتراضي؟"})
+            self.assertEqual(result.json()["answer"], "corrected")
+            ask.assert_not_called()
+            def reuse(client):
+                return client.get("/research/knowledge/reuse", params={"question":question}).json()["reused"]
+            self.assertFalse(reuse(self.client_b))
+            hit["text"] = "changed"
+            self.assertFalse(reuse(self.client_a))
+            hit["text"] = "fixture"
+            self.assertFalse(reuse(self.client_a))
+            post("knowledge", json=body)
+            self.assertTrue(post(f"knowledge/{kid}/revoke").json()["ok"])
+            self.assertFalse(reuse(self.client_a))
+
     def test_existing_firm_database_migration_preserves_case_sessions_documents_and_membership(self):
         old_migrations = self.root / "old-migrations"
         shutil.copytree(ROOT / "migrations", old_migrations)
