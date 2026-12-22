@@ -3252,6 +3252,22 @@ class AdjournmentIn(BaseModel):
 class TaskIn(BaseModel):
     title: str = Field(min_length=1, max_length=300); assignee: int | None = None; due: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     _valid_due = field_validator("due")(validate_calendar_date)
+class SchedulePreferencesIn(BaseModel):
+    preferred_view: str = Field("calendar", pattern=r"^(calendar|cards|list)$")
+    density: str = Field("comfortable", pattern=r"^(compact|comfortable)$")
+    font_size: int = Field(16, ge=12, le=24)
+    sidebar_expanded: bool = True
+class SavedScheduleViewIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    filters: dict = Field(default_factory=dict)
+    pinned: bool = False
+class SchedulePreparationIn(BaseModel):
+    personal_notes: str | None = Field(None, max_length=20000)
+    shared_notes: str | None = Field(None, max_length=20000)
+    checklist: list[dict] | None = Field(None, max_length=100)
+    document_ids: list[int] | None = Field(None, max_length=100)
+    contact_ids: list[int] | None = Field(None, max_length=100)
+    reminder: dict | None = None
 class MemberIn(BaseModel): user_id: int; role: str = Field(pattern=ROLES)
 class LegalReviewEventIn(BaseModel):
     review_type: str = Field(pattern=r"^(source_authenticity|extraction_quality|legal_status|amendment_history|licensing|lawyer_approval)$")
@@ -8085,6 +8101,140 @@ def finish(tid: int, u: dict = Depends(user)):
 @rollback_tenant_transaction_on_error
 def new_session(cid: int, b: SessIn, u: dict = Depends(user)):
     c = conn(); need(c, u, cid); add_session(c, u, cid, b.date, b.note, b.litigation_stage_id, b.decision); return {"ok": True}
+
+
+@app.get("/api/schedule")
+def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default=[]),
+                     case_ids: list[int] = Query(default=[]), activity_types: list[str] = Query(default=[]),
+                     assignee_id: int | None = None, status: str | None = None, priority: str | None = None,
+                     court: str | None = None, circuit: str | None = None, litigation_stage: str | None = None,
+                     offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500),
+                     u: dict = Depends(user)):
+    """Return authorized task, hearing, and deadline rows in a stable bounded page."""
+    try:
+        start_date, end_date = date.fromisoformat(start), date.fromisoformat(end)
+    except ValueError:
+        raise HTTPException(422, "start and end must be ISO dates")
+    if end_date < start_date or (end_date - start_date).days > 366:
+        raise HTTPException(422, "schedule range must be ordered and at most 12 months")
+    if activity_types and not set(activity_types) <= {"task", "hearing", "deadline"}:
+        raise HTTPException(422, "unsupported activity type")
+    c = conn()
+    allowed = "(cs.firm_id=? AND (?='admin' OR EXISTS(SELECT 1 FROM members m WHERE m.case_id=cs.id AND m.user_id=?)))"
+    params = [u["firm_id"], u["role"], u["id"]]
+    clauses = [allowed, "cs.status='open'"]
+    if case_ids:
+        clauses.append("cs.id IN (" + ",".join("?" for _ in case_ids) + ")"); params.extend(case_ids)
+        # Reject inaccessible selections without revealing whether they exist.
+        if c.execute("SELECT count(*) FROM cases cs WHERE cs.id IN (" + ",".join("?" for _ in case_ids) + ") AND " + allowed,
+                     [*case_ids, u["firm_id"], u["role"], u["id"]]).fetchone()[0] != len(set(case_ids)):
+            raise HTTPException(404, "case not found")
+    if client_ids:
+        clauses.append("cs.client_id IN (" + ",".join("?" for _ in client_ids) + ")"); params.extend(client_ids)
+        found = c.execute("SELECT count(DISTINCT cs.client_id) FROM cases cs WHERE cs.client_id IN (" + ",".join("?" for _ in client_ids) + ") AND " + allowed,
+                          [*client_ids, u["firm_id"], u["role"], u["id"]]).fetchone()[0]
+        if found != len(set(client_ids)): raise HTTPException(404, "client selection not found")
+    if court:
+        clauses.append("cs.court=?"); params.append(court)
+    if circuit:
+        clauses.append("cs.circuit=?"); params.append(circuit)
+    if litigation_stage:
+        clauses.append("cs.stage=?"); params.append(litigation_stage)
+    base = " AND ".join(clauses)
+    types = set(activity_types or ["task", "hearing", "deadline"])
+    items = []
+    if "task" in types:
+        q = "SELECT 'task' AS activity_type,t.id,t.case_id,cs.title AS case_title,t.title,t.due AS activity_date,t.status,t.assignee AS assignee_id,NULL AS decision,NULL AS official_note,cs.court,cs.stage AS litigation_stage FROM tasks t JOIN cases cs ON cs.id=t.case_id WHERE " + base + " AND t.due BETWEEN ? AND ?"
+        p = [*params, start, end]
+        if assignee_id is not None: q += " AND t.assignee=?"; p.append(assignee_id)
+        if status: q += " AND t.status=?"; p.append(status)
+        if priority: q += " AND COALESCE(t.priority,'normal')=?"; p.append(priority)
+        items.extend(dict(r) for r in c.execute(q, p).fetchall())
+    for kind, table, day_col, title_expr, extra in (
+        ("hearing", "sessions", "date", "'Court hearing'", "s.status"),
+        ("deadline", "deadlines", "due", "d.title", "d.status"),
+    ):
+        if kind not in types: continue
+        alias = "s" if kind == "hearing" else "d"
+        q = f"SELECT '{kind}' AS activity_type,{alias}.id,{alias}.case_id,cs.title AS case_title,{title_expr} AS title,{alias}.{day_col} AS activity_date,{extra} AS status," + ("NULL" if kind == "deadline" else "s.created_by") + " AS assignee_id," + ("s.decision" if kind == "hearing" else "NULL") + " AS decision," + ("s.note" if kind == "hearing" else "NULL") + " AS official_note,cs.court,cs.stage AS litigation_stage FROM " + table + " " + alias + " JOIN cases cs ON cs.id=" + alias + ".case_id WHERE " + base + f" AND {alias}.{day_col} BETWEEN ? AND ?"
+        p = [*params, start, end]
+        if status: q += f" AND {extra}=?"; p.append(status)
+        if assignee_id is not None and kind == "hearing": q += " AND s.created_by=?"; p.append(assignee_id)
+        if priority and kind == "hearing": q += " AND COALESCE(s.priority,'normal')=?"; p.append(priority)
+        items.extend(dict(r) for r in c.execute(q, p).fetchall())
+    items.sort(key=lambda x: (x["activity_date"] or "", {"deadline": 0, "hearing": 1, "task": 2}.get(x["activity_type"], 9), x["id"]), reverse=True)
+    return {"items": items[offset:offset + limit], "offset": offset, "limit": limit, "total": len(items)}
+
+
+@app.get("/api/schedule/preferences")
+def get_schedule_preferences(u: dict = Depends(user)):
+    c = conn(); row = c.execute("SELECT * FROM user_schedule_preferences WHERE user_id=?", (u["id"],)).fetchone()
+    return dict(row) if row else {"user_id": u["id"], "preferred_view": "calendar", "density": "comfortable", "font_size": 16}
+
+
+@app.put("/api/schedule/preferences")
+@rollback_tenant_transaction_on_error
+def put_schedule_preferences(b: SchedulePreferencesIn, u: dict = Depends(user)):
+    c = conn(); c.execute("INSERT INTO user_schedule_preferences(user_id,preferred_view,density,font_size,sidebar_expanded) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET preferred_view=excluded.preferred_view,density=excluded.density,font_size=excluded.font_size,sidebar_expanded=excluded.sidebar_expanded,updated_at=datetime('now')", (u["id"], b.preferred_view, b.density, b.font_size, int(b.sidebar_expanded))); c.commit()
+    return get_schedule_preferences(u)
+
+
+@app.get("/api/schedule/views")
+def list_schedule_views(u: dict = Depends(user)):
+    return [{**dict(r), "filters": json.loads(r["filters_json"])} for r in conn().execute("SELECT * FROM user_saved_schedule_views WHERE user_id=? ORDER BY pinned DESC,name,id", (u["id"],)).fetchall()]
+
+
+@app.post("/api/schedule/views", status_code=201)
+@rollback_tenant_transaction_on_error
+def save_schedule_view(b: SavedScheduleViewIn, u: dict = Depends(user)):
+    c = conn(); cursor = c.execute("INSERT INTO user_saved_schedule_views(user_id,name,filters_json,pinned) VALUES(?,?,?,?)", (u["id"], b.name.strip(), json.dumps(b.filters, ensure_ascii=False), int(b.pinned))); c.commit()
+    return {"id": cursor.lastrowid, "name": b.name.strip(), "filters": b.filters, "pinned": b.pinned}
+
+
+@app.delete("/api/schedule/views/{view_id}")
+@rollback_tenant_transaction_on_error
+def delete_schedule_view(view_id: int, u: dict = Depends(user)):
+    c = conn(); changed = c.execute("DELETE FROM user_saved_schedule_views WHERE id=? AND user_id=?", (view_id, u["id"])).rowcount
+    if not changed: raise HTTPException(404, "saved view not found")
+    c.commit(); return {"ok": True}
+
+
+@app.put("/api/schedule/views/{view_id}")
+@rollback_tenant_transaction_on_error
+def update_schedule_view(view_id: int, b: SavedScheduleViewIn, u: dict = Depends(user)):
+    c = conn(); changed = c.execute("UPDATE user_saved_schedule_views SET name=?,filters_json=?,pinned=?,updated_at=datetime('now') WHERE id=? AND user_id=?", (b.name.strip(), json.dumps(b.filters, ensure_ascii=False), int(b.pinned), view_id, u["id"])).rowcount
+    if not changed: raise HTTPException(404, "saved view not found")
+    c.commit(); return {"id": view_id, "name": b.name.strip(), "filters": b.filters, "pinned": b.pinned}
+
+
+@app.get("/cases/{cid}/schedule-preparation/{activity_type}/{activity_id}")
+def get_schedule_preparation(cid: int, activity_type: str, activity_id: int, u: dict = Depends(user)):
+    if activity_type not in {"task", "hearing", "deadline"}: raise HTTPException(422, "invalid activity type")
+    c = conn(); need(c, u, cid)
+    if not c.execute(f"SELECT 1 FROM { {'task':'tasks','hearing':'sessions','deadline':'deadlines'}[activity_type] } WHERE id=? AND case_id=?", (activity_id, cid)).fetchone(): raise HTTPException(404, "activity not found")
+    row = c.execute("SELECT * FROM schedule_preparation WHERE case_id=? AND activity_type=? AND activity_id=? AND owner_user_id=?", (cid, activity_type, activity_id, u["id"])).fetchone()
+    if not row: return {"personal_notes":"", "shared_notes":"", "checklist":[], "document_ids":[], "contact_ids":[], "reminder":{}}
+    result = dict(row); result["checklist"] = json.loads(result.pop("checklist_json")); result["document_ids"] = json.loads(result.pop("document_ids_json")); result["contact_ids"] = json.loads(result.pop("contact_ids_json")); result["reminder"] = json.loads(result.pop("reminder_json")); return result
+
+
+@app.put("/cases/{cid}/schedule-preparation/{activity_type}/{activity_id}")
+@rollback_tenant_transaction_on_error
+def put_schedule_preparation(cid: int, activity_type: str, activity_id: int, b: SchedulePreparationIn, u: dict = Depends(user)):
+    if activity_type not in {"task", "hearing", "deadline"}: raise HTTPException(422, "invalid activity type")
+    c = conn(); need(c, u, cid)
+    table = {"task":"tasks", "hearing":"sessions", "deadline":"deadlines"}[activity_type]
+    if not c.execute(f"SELECT 1 FROM {table} WHERE id=? AND case_id=?", (activity_id, cid)).fetchone(): raise HTTPException(404, "activity not found")
+    current = c.execute("SELECT * FROM schedule_preparation WHERE case_id=? AND activity_type=? AND activity_id=? AND owner_user_id=?", (cid, activity_type, activity_id, u["id"])).fetchone()
+    personal = b.personal_notes if b.personal_notes is not None else (current["personal_notes"] if current else "")
+    shared = b.shared_notes if b.shared_notes is not None else (current["shared_notes"] if current else "")
+    docs = b.document_ids if b.document_ids is not None else (json.loads(current["document_ids_json"]) if current else [])
+    for doc_id in docs:
+        if not c.execute("SELECT 1 FROM docs WHERE id=? AND case_id=? AND firm_id=?", (doc_id,cid,u["firm_id"])).fetchone(): raise HTTPException(404,"document not found")
+    checklist = b.checklist if b.checklist is not None else (json.loads(current["checklist_json"]) if current else [])
+    contacts = b.contact_ids if b.contact_ids is not None else (json.loads(current["contact_ids_json"]) if current else [])
+    reminder = b.reminder if b.reminder is not None else (json.loads(current["reminder_json"]) if current else {})
+    c.execute("INSERT INTO schedule_preparation(case_id,activity_type,activity_id,owner_user_id,personal_notes,shared_notes,checklist_json,document_ids_json,contact_ids_json,reminder_json) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(activity_type,activity_id,owner_user_id) DO UPDATE SET personal_notes=excluded.personal_notes,shared_notes=excluded.shared_notes,checklist_json=excluded.checklist_json,document_ids_json=excluded.document_ids_json,contact_ids_json=excluded.contact_ids_json,reminder_json=excluded.reminder_json,updated_at=datetime('now')", (cid,activity_type,activity_id,u["id"],personal,shared,json.dumps(checklist,ensure_ascii=False),json.dumps(docs),json.dumps(contacts),json.dumps(reminder)))
+    c.commit(); return {"ok":True}
 
 
 @app.get("/cases/{cid}/litigation-stages")

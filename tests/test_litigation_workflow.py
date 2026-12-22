@@ -113,6 +113,7 @@ class LitigationWorkflowTests(unittest.TestCase):
         shutil.copytree(ROOT / "migrations", old_migrations)
         new_migration = old_migrations / "firm" / "0025_litigation_stages_and_hearing_history.sql"
         new_migration.unlink(missing_ok=True)
+        (old_migrations / "firm" / "0026_unified_schedule_preferences.sql").unlink(missing_ok=True)
         database_root = self.root / "legacy-database"
         paths = (
             database_root / "control.sqlite3",
@@ -312,6 +313,38 @@ class LitigationWorkflowTests(unittest.TestCase):
             "SELECT related_counts_json FROM case_deletion_audit WHERE case_id=?", (self.case_id,)
         ).fetchone()
         self.assertIsNotNone(audit)
+
+    def test_schedule_filters_preferences_views_and_preparation_privacy(self):
+        self._mutate(self.client_a, "post", f"/cases/{self.case_id}/tasks", json={"title":"Synthetic task", "due":"2026-08-10"})
+        self._mutate(self.client_a, "post", f"/cases/{self.case_id}/sessions", json={"date":"2026-08-11", "note":"Official hearing note"})
+        schedule = self.client_a.get("/api/schedule?start=2026-08-01&end=2026-08-31&case_ids=" + str(self.case_id))
+        self.assertEqual(schedule.status_code, 200, schedule.text)
+        self.assertEqual([x["activity_date"] for x in schedule.json()["items"]], ["2026-08-11", "2026-08-10"])
+        self.assertLessEqual(len(self.client_a.get("/api/schedule?start=2026-08-01&end=2026-08-31&limit=1").json()["items"]),1)
+        pref = self._mutate(self.client_a,"put","/api/schedule/preferences",json={"preferred_view":"list","density":"compact","font_size":18,"sidebar_expanded":False})
+        self.assertEqual(pref.json()["sidebar_expanded"],0)
+        saved = self._mutate(self.client_a,"post","/api/schedule/views",json={"name":"Synthetic August","filters":{"start":"2026-08-01","end":"2026-08-31"},"pinned":True})
+        self.assertEqual(saved.status_code,201,saved.text)
+        self.assertEqual(self._mutate(self.client_a,"put",f"/api/schedule/views/{saved.json()['id']}",json={"name":"Synthetic August Updated","filters":{},"pinned":False}).status_code,200)
+        task_id = schedule.json()["items"][1]["id"]
+        prep = self._mutate(self.client_a,"put",f"/cases/{self.case_id}/schedule-preparation/task/{task_id}",json={"personal_notes":"PRIVATE synthetic note","shared_notes":"Shared synthetic prep","checklist":[{"text":"Review fictional exhibit","done":False}]})
+        self.assertEqual(prep.status_code,200,prep.text)
+        self.assertNotIn("PRIVATE synthetic note", self.client_a.get("/api/schedule?start=2026-08-01&end=2026-08-31").text)
+        outsider_id = self.runtime.create_global_identity("Synthetic outsider","schedule-outsider@example.test",app.hash_pw("Schedule-Outsider-2026!"))
+        self.runtime.create_firm_membership(outsider_id,self.firm_a,"lawyer")
+        outsider=TestClient(app.app)
+        try:
+            self._login(outsider,"schedule-outsider@example.test","Schedule-Outsider-2026!")
+            self.assertEqual(outsider.get(f"/cases/{self.case_id}/schedule-preparation/task/{task_id}").status_code,404)
+        finally: outsider.close()
+
+    def test_preparation_rejects_cross_case_or_cross_firm_document_links(self):
+        response=self._mutate(self.client_a,"post",f"/cases/{self.case_id}/docs",json={"name":"fictional.txt","text":"Fictional document body"})
+        self.assertIn(response.status_code,(200,201),response.text)
+        doc_id=response.json().get("id") or response.json().get("document_id")
+        task=self._mutate(self.client_a,"post",f"/cases/{self.case_id}/tasks",json={"title":"Synthetic task"}).json()
+        result=self._mutate(self.client_b,"put",f"/cases/{self.case_id}/schedule-preparation/task/{task.get('id',1)}",json={"document_ids":[doc_id]})
+        self.assertEqual(result.status_code,404)
 
 
 if __name__ == "__main__":
