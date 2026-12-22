@@ -24,7 +24,7 @@ from typing import Any
 from cryptography.fernet import Fernet, InvalidToken
 
 from database_runtime import DatabaseRuntime
-from original_file_storage import ObjectStorageError
+from original_file_storage import ObjectStorageError, inventory_sql
 from s3_original_file_storage import S3PrivateObjectStore
 
 
@@ -335,7 +335,7 @@ def _copy_original_objects(
         if has_purge_audit:
             select += ",purged_by_user_id,purge_reason"
         rows = db.execute(
-            f"SELECT {select} FROM original_file_objects ORDER BY object_id"
+            inventory_sql(db, select)
         ).fetchall()
     finally:
         db.close()
@@ -449,7 +449,7 @@ def _copy_s3_original_objects(
             select += ",purged_at"
         if has_purge_audit:
             select += ",purged_by_user_id,purge_reason"
-        rows = db.execute(f"SELECT {select} FROM original_file_objects ORDER BY object_id").fetchall()
+        rows = db.execute(inventory_sql(db, select)).fetchall()
     finally:
         db.close()
 
@@ -642,8 +642,7 @@ def _validate_original_object_inventory(
             if "original_file_objects" not in tables:
                 continue
             rows = db.execute(
-                "SELECT object_id,firm_id,sha256,byte_size,state,purged_at,"
-                "purged_by_user_id,purge_reason FROM original_file_objects"
+                inventory_sql(db, "object_id,firm_id,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason")
             ).fetchall()
             for row in rows:
                 object_id = row["object_id"]

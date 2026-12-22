@@ -9,6 +9,7 @@ import stat
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from original_file_storage import inventory_sql
 
 from cryptography.fernet import Fernet
 import app
@@ -286,7 +287,7 @@ def _require_demo_firm_originals_absent(database_path: Path) -> None:
         tenant = sqlite3.connect(uri, uri=True)
         try:
             count = tenant.execute(
-                "SELECT COUNT(*) FROM original_file_objects"
+                "SELECT COUNT(*) FROM (" + inventory_sql(tenant, "object_id") + ")"
             ).fetchone()[0]
         finally:
             tenant.close()

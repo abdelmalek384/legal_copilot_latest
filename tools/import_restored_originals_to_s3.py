@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from database_runtime import DatabaseRuntime
-from original_file_storage import ObjectStorageError
+from original_file_storage import ObjectStorageError, inventory_sql
 from s3_original_file_storage import S3PrivateObjectStore
 from tenant_catalog import TenantCatalogError, resolve_tenant_database
 
@@ -205,9 +205,9 @@ def main() -> int:
                 if not {"object_id", "firm_id", "storage_backend", "sha256", "byte_size", "state"}.issubset(columns):
                     continue
                 has_purged = "purged_at" in columns
-                query = "SELECT object_id,firm_id,storage_backend,sha256,byte_size,state"
+                query = "object_id,firm_id,storage_backend,sha256,byte_size,state"
                 query += ",purged_at" if has_purged else ""
-                query += " FROM original_file_objects ORDER BY object_id"
+                query = inventory_sql(db, query)
                 for row in db.execute(query).fetchall():
                     object_id = row["object_id"]
                     if int(row["firm_id"]) != firm_id:
@@ -268,8 +268,11 @@ def main() -> int:
                     if args.apply and row["storage_backend"] != "s3":
                         try:
                             db.execute("BEGIN IMMEDIATE")
+                            table = "original_file_objects"
+                            if not db.execute("SELECT 1 FROM original_file_objects WHERE object_id=?", (object_id,)).fetchone():
+                                table = "library_originals"
                             updated = db.execute(
-                                "UPDATE original_file_objects SET storage_backend='s3',updated_at=datetime('now') "
+                                f"UPDATE {table} SET storage_backend='s3',updated_at=datetime('now') "
                                 "WHERE object_id=? AND firm_id=? AND storage_backend=? AND state=?",
                                 (object_id, firm_id, row["storage_backend"], row["state"]),
                             )

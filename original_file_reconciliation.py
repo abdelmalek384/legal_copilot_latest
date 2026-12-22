@@ -12,6 +12,7 @@ import sqlite3
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from original_file_storage import inventory_sql
 from typing import Iterable, Mapping
 
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -185,8 +186,7 @@ def reconcile_original_file_storage(
                 ))
                 continue
             rows = connection.execute(
-                "SELECT object_id,storage_backend,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason "
-                "FROM original_file_objects ORDER BY object_id"
+                inventory_sql(connection, "object_id,storage_backend,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason")
             ).fetchall()
             checked_rows += len(rows)
             for row in rows:

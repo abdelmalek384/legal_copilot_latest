@@ -4,11 +4,22 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from contextlib import contextmanager
+from unittest.mock import patch
 
 from original_file_reconciliation import (
     TenantDatabase,
     reconcile_original_file_storage,
 )
+
+
+@contextmanager
+def instrument_open(callback):
+    # Preserve the real platform capability while instrumenting the actual open.
+    supported = os.open in os.supports_dir_fd
+    with patch.object(os, "open", side_effect=callback) as wrapper:
+        with patch.object(os, "supports_dir_fd", os.supports_dir_fd | ({wrapper} if supported else set())):
+            yield
 
 
 class OriginalFileReconciliationTests(unittest.TestCase):
@@ -227,7 +238,7 @@ class OriginalFileReconciliationTests(unittest.TestCase):
                 swapped = True
             return real_open(path, flags, *args, **kwargs)
 
-        with patch.object(reconciliation.os, "open", side_effect=swap_before_open):
+        with instrument_open(swap_before_open):
             report = self._reconcile()
 
         self.assertTrue(swapped)
@@ -282,7 +293,7 @@ class OriginalFileReconciliationTests(unittest.TestCase):
                 swapped = True
             return real_open(path, flags, *args, **kwargs)
 
-        with patch("original_file_reconciliation.os.open", side_effect=replace_root_before_open):
+        with instrument_open(replace_root_before_open):
             with self.assertRaisesRegex(ValueError, "root changed during reconciliation"):
                 self._reconcile()
 
@@ -328,7 +339,7 @@ class OriginalFileReconciliationTests(unittest.TestCase):
             return real_open(path, flags, *args, **kwargs)
 
         try:
-            with patch("original_file_reconciliation.os.open", side_effect=swap_before_namespace_open):
+            with instrument_open(swap_before_namespace_open):
                 report = self._reconcile()
         finally:
             if directory.is_symlink():

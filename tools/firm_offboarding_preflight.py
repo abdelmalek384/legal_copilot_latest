@@ -11,7 +11,7 @@ from pathlib import Path
 
 from original_file_reconciliation import TenantDatabase, reconcile_original_file_storage
 from original_file_s3_reconciliation import reconcile_s3_original_file_storage
-from original_file_storage import ObjectStorageError
+from original_file_storage import ObjectStorageError, inventory_sql
 from tenant_catalog import (
     TenantCatalogError,
     initialize_catalog,
@@ -141,7 +141,7 @@ def inspect_firm_offboarding(
             findings.append({"code": "original_file_schema_missing"})
         else:
             rows = tenant.execute(
-                "SELECT object_id,state,legal_hold,purged_at FROM original_file_objects ORDER BY object_id"
+                inventory_sql(tenant, "object_id,state,legal_hold,purged_at")
             ).fetchall()
             active_rows = [row for row in rows if row["purged_at"] is None]
             object_count = len(active_rows)

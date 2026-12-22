@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Iterable
 
 from original_file_reconciliation import ReconciliationFinding, ReconciliationReport, TenantDatabase
-from original_file_storage import ObjectStorageError
+from original_file_storage import ObjectStorageError, inventory_sql
 from s3_original_file_storage import S3PrivateObjectStore
 
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -56,7 +56,7 @@ def reconcile_s3_original_file_storage(
             if audit_columns_present:
                 selected += ",purged_by_user_id,purge_reason"
             rows = db.execute(
-                f"SELECT {selected} FROM original_file_objects ORDER BY object_id"
+                inventory_sql(db, selected)
             ).fetchall()
             for row in rows:
                 checked_rows += 1

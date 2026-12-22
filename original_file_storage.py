@@ -421,3 +421,12 @@ class LocalPrivateObjectStore:
             raise ObjectStorageError("could not delete object safely") from exc
         finally:
             self._close_directory_descriptors(root_fd, namespace_fd)
+
+
+def inventory_sql(db, columns):
+    """Project trusted internal columns across both stores, including older tenant schemas."""
+    query = f"SELECT {columns} FROM original_file_objects"
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_originals'").fetchone():
+        query += (f" UNION ALL SELECT {columns} FROM (SELECT *,0 AS legal_hold,NULL AS purged_at,"
+                  "NULL AS purged_by_user_id,NULL AS purge_reason FROM library_originals)")
+    return query + " ORDER BY object_id"

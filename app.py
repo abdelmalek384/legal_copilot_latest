@@ -2684,7 +2684,7 @@ _rate_limit_checks = 0
 
 def _rate_limit(request: Request):
     path = request.url.path
-    is_upload = (path.startswith("/cases/") and path.endswith("/upload")) or path == "/documents/library/import-text"
+    is_upload = (path.startswith("/cases/") and path.endswith("/upload")) or path in {"/documents/library/import-text", "/documents/library/upload"}
     is_research_message = (
         path.startswith("/research/conversations/")
         and path.endswith("/messages")
@@ -9616,6 +9616,10 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
     ).fetchone()
     if row is None:
         raise HTTPException(404, "original document not found")
+    return _release_original(c, row, u, "original_document_download:" + str(document_id))
+
+
+def _release_original(c, row, u, event):
     store = _original_file_store()
     try:
         with store.open(u["firm_id"], row["object_id"]) as handle:
@@ -9629,7 +9633,7 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
     try:
         c.execute(
             "INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
-            (u["firm_id"], u["id"], "original_document_download:" + str(document_id)),
+            (u["firm_id"], u["id"], event),
         )
         c.commit()
     except sqlite3.Error as exc:
@@ -9667,6 +9671,10 @@ def preview_original_document(cid:int,document_id:int,u:dict=Depends(user)):
     data=response.body
     c=conn(); row=c.execute("SELECT name FROM docs WHERE id=? AND case_id=? AND firm_id=?",(document_id,cid,u["firm_id"])).fetchone()
     if not row: raise HTTPException(404,"document not found")
+    return _preview_bytes(row, data)
+
+
+def _preview_bytes(row, data):
     if str(row["name"]).lower().endswith(".pdf") and data.startswith(b"%PDF-"):
         return Response(data,media_type="application/pdf",headers={"Content-Disposition":"inline","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
     if str(row["name"]).lower().endswith(".docx"):
@@ -11815,11 +11823,20 @@ def _library_event(c, document_id, version, b, u):
 def create_library_document(b: LibraryDocument, u: dict = Depends(user)):
     c = conn()
     _library_target(c, b, u)
+    return _save_library(c, b, u)
+
+
+def _save_library(c, b, u, original=None):
     document_id = c.execute("""
         INSERT INTO library_documents(firm_id,client_id,case_id,category,name,body,search_text,created_by)
         VALUES(?,?,?,?,?,?,?,?)
     """, (u["firm_id"], b.client_id, b.case_id, b.category, b.name, b.text,
           norm(b.name + " " + b.text), u["id"])).lastrowid
+    if original:
+        staged, backend = original
+        c.execute("INSERT INTO library_originals(object_id,document_id,firm_id,storage_backend,sha256,byte_size) "
+                  "VALUES(?,?,?,?,?,?)", (staged.object_id, document_id, u["firm_id"], backend,
+                                          staged.sha256, staged.byte_size))
     result = _library_event(c, document_id, 1, b, u)
     _meter_firm_usage(u, "document_upload")
     return result
@@ -11828,6 +11845,11 @@ def create_library_document(b: LibraryDocument, u: dict = Depends(user)):
 @app.post("/documents/library/import-text", status_code=201)
 def import_library_text(file: UploadFile, target: LibraryLocation = Depends(), u: dict = Depends(user)):
     _library_target(conn(), target, u)
+    document, _ = _parse_library_file(file, target)
+    return create_library_document(document, u) | {"original_file_retained": False, "verified": False}
+
+
+def _parse_library_file(file, target):
     name = _sanitize_uploaded_filename(file.filename)
     data = file.file.read(15_000_001)
     if len(data) > 15_000_000:
@@ -11843,13 +11865,59 @@ def import_library_text(file: UploadFile, target: LibraryLocation = Depends(), u
         raise
     except Exception as exc:
         raise HTTPException(422, "unreadable file") from exc
-    return create_library_document(document, u) | {"original_file_retained": False, "verified": False}
+    return document, data
+
+
+@app.post("/documents/library/upload", status_code=201)
+@rollback_tenant_transaction_on_error
+def upload_library_original(file: UploadFile, target: LibraryLocation = Depends(), u: dict = Depends(user)):
+    c = conn()
+    _library_target(c, target, u)
+    document, data = _parse_library_file(file, target)
+    store = _original_file_store()
+    if store is None:
+        raise HTTPException(503, "private storage required")
+    backend = "s3" if isinstance(store, S3PrivateObjectStore) else "local"
+    try:
+        staged = store.stage(u["firm_id"], data)
+        store.finalize(u["firm_id"], staged.object_id)
+    except ObjectStorageError as exc:
+        raise HTTPException(503, "original storage unavailable") from exc
+    # Preserve ambiguous publications for reconciliation, never delete after an uncertain commit.
+    _library_target(c, target, u)
+    result = _save_library(c, document, u, (staged, backend))
+    return result | {"original_file_retained": True, "verified": False, "sha256": staged.sha256}
+
+
+def _library_download(document_id, u):
+    c = conn()
+    document = read_library_document(document_id, u)
+    row = c.execute("SELECT o.object_id,o.sha256,o.byte_size,d.name FROM library_originals o "
+                    "JOIN library_documents d ON d.id=o.document_id AND d.firm_id=o.firm_id "
+                    "WHERE o.document_id=? AND o.firm_id=? AND o.state='ready' AND d.version=?",
+                    (document_id, u["firm_id"], document["version"])).fetchone()
+    if not row:
+        raise HTTPException(404, "original not found")
+    return row, _release_original(c, row, u, f"library_original_download:{document_id}")
+
+
+@app.get("/documents/library/{document_id}/original")
+def download_library_original(document_id: int, u: dict = Depends(user)):
+    return _library_download(document_id, u)[1]
+
+
+@app.get("/documents/library/{document_id}/original/preview")
+def preview_library_original(document_id: int, u: dict = Depends(user)):
+    row, response = _library_download(document_id, u)
+    return _preview_bytes(row, response.body)
 
 
 def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
                   document_id=None, limit=50, offset=0):
     # A client-visible record requires membership in at least one current matter.
-    columns = "d.id,d.name,d.category,d.client_id,d.case_id,d.version"
+    columns = ("d.id,d.name,d.category,d.client_id,d.case_id,d.version,"
+               "(SELECT sha256 FROM library_originals o WHERE o.document_id=d.id "
+               "AND o.firm_id=d.firm_id AND o.state='ready') AS original_sha256")
     if document_id is not None:
         columns += ",d.body AS text"
     return [dict(r) for r in c.execute(f"""
@@ -11896,3 +11964,63 @@ def move_library_document(document_id: int, b: LibraryMove, u: dict = Depends(us
           old["case_id"], old["client_id"])).rowcount:
         raise HTTPException(409, "document changed")
     return _library_event(c, document_id, b.expected_version + 1, b, u)
+
+
+class OriginalTransfer(BaseModel):
+    destination_case: int = Field(gt=0)
+    expected_sha256: str = Field(pattern="^[a-f0-9]{64}$")
+    expected_version: int = Field(ge=1)
+
+
+@app.post("/cases/{cid}/docs/{document_id}/transfer")
+@rollback_tenant_transaction_on_error
+def transfer_original(cid: int, document_id: int, b: OriginalTransfer, u: dict = Depends(user)):
+    require_admin(u)
+    c = conn()
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
+    need(c, u, cid, lead=True)
+    need(c, u, b.destination_case, lead=True)
+    if cid == b.destination_case:
+        raise HTTPException(422, "choose another case")
+    row = c.execute("""
+        SELECT o.*,d.sha256 AS recorded_hash,
+          1+(SELECT count(*) FROM original_case_moves WHERE document_id=d.id) AS version
+        FROM docs d JOIN original_file_objects o ON o.document_id=d.id AND o.firm_id=d.firm_id
+        WHERE d.id=? AND d.case_id=? AND d.firm_id=? AND o.state='ready' AND o.purged_at IS NULL
+    """, (document_id, cid, u["firm_id"])).fetchone()
+    if not row:
+        raise HTTPException(404, "original unavailable")
+    if (row["legal_hold"] or row["version"] != b.expected_version or row["sha256"] != b.expected_sha256
+            or row["recorded_hash"] != b.expected_sha256):
+        raise HTTPException(409, "held or changed original")
+    linked = c.execute("""
+        SELECT 1 WHERE EXISTS (SELECT 1 FROM document_extraction_reviews WHERE document_id=:doc)
+        OR EXISTS (SELECT 1 FROM document_classification_events WHERE document_id=:doc)
+        OR EXISTS (SELECT 1 FROM document_classifications WHERE document_id=:doc)
+        OR EXISTS (SELECT 1 FROM original_file_deletion_requests WHERE document_id=:doc)
+        OR EXISTS (SELECT 1 FROM schedule_preparation p, json_each(p.document_ids_json) j WHERE j.value=:doc)
+        OR EXISTS (SELECT 1 FROM research_messages m,json_each(m.sources_json) j
+                   JOIN chunks h ON h.id=json_extract(j.value,'$.id')
+                   WHERE h.document_id=:doc AND h.case_id=:cid)
+    """, {"doc":document_id, "cid":cid}).fetchone()
+    if linked:
+        raise HTTPException(409, "document has case-bound records")
+    try:
+        with _original_file_store().open(u["firm_id"], row["object_id"]) as handle:
+            data = handle.read(15_000_001)
+    except ObjectStorageError as exc:
+        raise HTTPException(503, "original unavailable") from exc
+    if len(data) != row["byte_size"] or hashlib.sha256(data).hexdigest() != row["sha256"]:
+        raise HTTPException(503, "original integrity check failed")
+    # Keep every chunk ID. The nullable link is detached only inside this write transaction.
+    ids = [r[0] for r in c.execute("SELECT id FROM chunks WHERE document_id=? AND case_id=?", (document_id,cid))]
+    c.execute("UPDATE chunks SET document_id=NULL WHERE document_id=? AND case_id=?", (document_id,cid))
+    c.execute("UPDATE docs SET case_id=? WHERE id=? AND case_id=?", (b.destination_case,document_id,cid))
+    c.executemany("UPDATE chunks SET case_id=?,document_id=? WHERE id=? AND case_id=?",
+                  [(b.destination_case,document_id,chunk,cid) for chunk in ids])
+    version = row["version"] + 1
+    c.execute("INSERT INTO original_case_moves(document_id,version,source_case,destination_case,actor,sha256) "
+              "VALUES(?,?,?,?,?,?)", (document_id,version,cid,b.destination_case,u["id"],row["sha256"]))
+    c.commit()
+    return {"document_id":document_id,"case_id":b.destination_case,"version":version,"sha256":row["sha256"]}

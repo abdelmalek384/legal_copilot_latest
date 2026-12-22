@@ -214,6 +214,86 @@ class LitigationWorkflowTests(unittest.TestCase):
                 self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
             self.assertFalse(save(remove_key=True).json()["api_key_masked"])
 
+    def test_transfer_existing_original(self):
+        import io
+        import hashlib
+        from docx import Document
+        from unittest.mock import patch
+        doc = Document()
+        doc.add_paragraph("fictional searchable original for transfer")
+        data = io.BytesIO()
+        doc.save(data)
+        def post(path, **fields):
+            return self._mutate(self.client_a,"post",path,**fields)
+        dest = post("/cases", json={"title":"New fixture"}).json()["id"]
+        with patch.object(app, "_mfa_required_for_user", return_value=False):
+            uploaded = post(f"/cases/{self.case_id}/upload", files={"file":("fixture.docx",data.getvalue())})
+        did = uploaded.json()["document_id"]
+        before = f"/cases/{self.case_id}/docs/{did}"
+        after = f"/cases/{dest}/docs/{did}"
+        body = dict(expected_version=1,destination_case=dest,expected_sha256=hashlib.sha256(data.getvalue()).hexdigest())
+        self.assertEqual(post(before+"/transfer",json=body | {"expected_version":2}).status_code,409)
+        result = post(before+"/transfer",json=body)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(self.client_a.get(before+"/original").status_code,404)
+        self.assertEqual(self.client_a.get(after+"/original").content,data.getvalue())
+        self.assertEqual(self.client_a.get("/documents/search-text?q=searchable").json()["items"][0]["case_id"],dest)
+        self.assertEqual(post(after+"/original/legal-hold",json={"reason":"fixture retention"}).status_code,200)
+        self.assertEqual(post(after+"/transfer",json=body | {"expected_version":2,"destination_case":self.case_id}).status_code,409)
+
+    def test_library_original_move_and_backup(self):
+        import hashlib
+        import io
+        from docx import Document
+        from database_backup import create_backup_bundle, restore_backup_bundle
+        from original_file_storage import LocalPrivateObjectStore
+        doc = Document()
+        doc.add_paragraph("fictional preserved library original")
+        stream = io.BytesIO()
+        doc.save(stream)
+        data = stream.getvalue()
+        client = self._mutate(self.client_a,"post","/clients",json={"name":"Library fixture"}).json()
+        path = f"/documents/library/upload?location=client&client_id={client['id']}&category=contract"
+        upload = self._mutate(self.client_a,"post",path,files={"file": ("sample.docx",data)})
+        self.assertEqual(upload.status_code,201,upload.text)
+        record = upload.json()
+        self.assertEqual(record["sha256"],hashlib.sha256(data).hexdigest())
+        url = "/documents/library/" + str(record["id"])
+        original = url + "/original"
+        self.assertEqual(self.client_a.get(original).content,data)
+        self.assertEqual(self.client_b.get(original).status_code,404)
+        self.assertIn("sandbox",self.client_a.get(original+"/preview").headers["Content-Security-Policy"])
+        move = self._mutate(self.client_a,"put",url+"/location",json=dict(
+            location="confidential",category="contract",expected_version=1))
+        self.assertEqual(move.json()["version"],2)
+        self.assertEqual(self.client_a.get(original).content,data)
+        self.assertEqual(self.client_a.get(url).json()["original_sha256"],record["sha256"])
+        uid = self.runtime.create_global_identity("Fixture","storage@example.test",app.hash_pw("Storage-Fixture-2026!"))
+        self.runtime.create_firm_membership(uid,self.firm_a,"lawyer")
+        with TestClient(app.app) as lawyer:
+            self._login(lawyer,"storage@example.test","Storage-Fixture-2026!")
+            self.assertEqual(lawyer.get(original).status_code,404)
+            self.assertEqual(lawyer.get(original+"/preview").status_code,404)
+            self.assertEqual(self._mutate(lawyer,"post","/documents/library/upload?location=confidential&category=contract",
+                                          files={"file":("sample.docx",data)}).status_code,403)
+        key = app.Fernet(app.Fernet.generate_key())
+        bundle = create_backup_bundle(self.runtime,key,self.root/"backup",quiesced=True,
+                                      object_storage_root=self.root/"objects")
+        restored = restore_backup_bundle(bundle,key,self.root/"restored")
+        runtime = DatabaseRuntime(restored["control_plane"],restored["tenant_root"],restored["legal_corpus"])
+        try:
+            runtime.initialize()
+            c = runtime.firm_connection(runtime.resolve_context(self.user_a,self.firm_a))
+            oid = c.execute("SELECT object_id FROM library_originals").fetchone()[0]
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM library_events").fetchone()[0],2)
+            with LocalPrivateObjectStore(restored["object_storage"]).open(self.firm_a,oid) as handle:
+                self.assertEqual(handle.read(),data)
+        finally:
+            runtime.close_current_thread()
+        blob = self.root/"objects"/f"firm-{self.firm_a}"/(oid+".blob")
+        blob.write_bytes(b"changed")
+        self.assertEqual(self.client_a.get(original).status_code,503)
+
     def test_library_text_import_and_combined_search(self):
         import io
         from docx import Document
