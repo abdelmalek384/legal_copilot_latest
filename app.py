@@ -9496,6 +9496,16 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
     )
 
 
+@app.get("/cases/{cid}/docs/{document_id}/original/preview")
+def preview_original_document(cid:int,document_id:int,u:dict=Depends(user)):
+    """Inline preview only for verified PDFs; active content and arbitrary paths are never rendered."""
+    response=download_original_document(cid,document_id,u)
+    data=response.body
+    if not data.startswith(b"%PDF-"):
+        raise HTTPException(415,"inline preview is available only for PDF originals")
+    return Response(data,media_type="application/pdf",headers={"Content-Disposition":"inline","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
+
+
 class OriginalFileHoldIn(BaseModel):
     reason: str = Field(min_length=1, max_length=2000)
 
