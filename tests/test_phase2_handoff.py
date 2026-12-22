@@ -28,3 +28,23 @@ class HandoffTests(unittest.TestCase):
             for response in success:
                 for media in response["content"].values():
                     self.assertTrue(media["schema"],path)
+
+    def test_exported_security_matches_route_dependencies(self):
+        paths = export()["paths"]
+        public = set()
+        for route in app.routes:
+            if getattr(route, "path", None) not in paths:
+                continue
+            for method in route.methods:
+                if method.lower() not in paths[route.path]:
+                    continue
+                security = paths[route.path][method.lower()]["security"]
+                if not security:
+                    public.add((method, route.path))
+                    continue
+                self.assertTrue(any(d.call.__name__ == "user" for d in route.dependant.dependencies),
+                                route.path)
+                self.assertIn("officeSession", security[0])
+                self.assertEqual("csrf" in security[0], method != "GET")
+        self.assertEqual(public, {("POST", path) for path in (
+            "/login", "/invitations/accept/new", "/account/recovery/request", "/account/recovery/consume")})

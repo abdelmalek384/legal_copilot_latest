@@ -74,7 +74,20 @@ def register(names, schema):
         RESPONSES[name] = schema
 
 
-register("login switch_firm",SESSION)
+register("login switch_firm current_session",SESSION)
+register("logout",obj("ok",ok=B,audit_warning=B))
+MATTER = dict(id=I,client_id=NI,title=S,client=S,status=S,stage=NS,court=NS,
+              case_number=NS,circuit=NS,opposing_party=NS)
+SUMMARY = obj("id title client open_tasks done_tasks",**MATTER,open_tasks=I,done_tasks=I)
+register("cases",array(SUMMARY))
+register("search_cases",obj("items total limit offset",items=array(SUMMARY),**PAGE))
+register("new_case",obj("id client_id",id=I,client_id=I))
+register("case",obj("id title client members tasks sessions litigation_stages docs notes deadlines fees events",
+    **MATTER,members=array(obj("user_id role name",user_id=I,role=S,name=S)),
+    tasks=array(O),sessions=array(O),litigation_stages=array(STAGE),notes=array(O),
+    deadlines=array(O),fees=array(O),events=array(O),docs=array(obj("document_id name original_available",
+        document_id=I,name=S,original_available=FLAG,sha256=NS,content_type=NS,byte_size=NI,
+        extraction_status=NS,saved_classification=NS,classification_version=NI))))
 register("get_firm_profile update_firm_profile",PROFILE)
 register("setup_health",HEALTH)
 register("setup_first_run",obj("firm_id checklist completed total health",firm_id=I,is_demo=B,
@@ -177,6 +190,11 @@ MEDIA = {"download_library_original":["application/octet-stream"],
 
 def export():
     spec = deepcopy(app.openapi())
+    spec["components"].setdefault("securitySchemes",{}).update({
+        "officeSession":{"type":"apiKey","in":"cookie","name":"lc_session"},
+        "csrf":{"type":"apiKey","in":"header","name":"X-CSRF-Token",
+                "description":"Copy the current lc_csrf cookie. Never persist it."},
+    })
     paths = {}
     remaining = set(RESPONSES) | set(MEDIA)
     for route in app.routes:
@@ -186,6 +204,14 @@ def export():
         for method in route.methods:
             operation = spec["paths"][route.path][method.lower()]
             paths.setdefault(route.path,{})[method.lower()] = operation
+            if route.path in {"/login","/invitations/accept/new",
+                              "/account/recovery/request","/account/recovery/consume"}:
+                operation["security"] = []
+            else:
+                auth = {"officeSession":[]}
+                if method != "GET":
+                    auth["csrf"] = []
+                operation["security"] = [auth]
             responses = operation["responses"]
             success = responses[str(route.status_code or 200)]
             if route.name in MEDIA:

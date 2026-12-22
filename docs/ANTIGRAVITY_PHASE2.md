@@ -194,3 +194,18 @@ The preview launchers use Python 3.12 and a temporary loopback browser form. The
 New installations create independent keys in recovery.lck protected by a separate recovery phrase. Keep an offline copy and store the phrase separately. Stop all writers before backup. Recovery requires the encrypted bundle, the recovery file, the phrase and a new directory. Account-password reset cannot replace the vault. Windows exclusive restore requires native acceptance before release.
 
 The managed client uses the firm's approved HTTPS deployment. Release engineering runs tools.package_managed_client on the native build host with the release evidence, signing identity and version. Customers install the signed platform package and sign in. The package opens the service at desktop login and contains no Python runtime, credentials or case data. The service must be reachable. Server updates remain subject to the existing deployment gates. Client updates require a newer signed package. A preview build or an unsigned test fixture must never be distributed as production.
+
+## Session and matter navigation
+
+Target backend `cb5bbb330a940c4e4b8fe0ec4ec4919a13b0ace2`. Use the exporter from this handoff revision. See [standalone acceptance](PHASE2_ACCEPTANCE.md) for setup and fictional workflows.
+
+| Method and path | Client behavior |
+| --- | --- |
+| GET /session | Hydrate identity, active firm, roles and MFA flags before mounting private screens. On 401 clear private state and sign in. |
+| POST /logout | Clear all local state even on audit_warning. The server revokes the session before writing the audit event. |
+| GET /cases | Authorized matters with open_tasks and done_tasks counts. |
+| GET /cases/search | Filter by q and status (empty, open or closed). Use limit 1–100 and offset 0–100000. Returns items and total with paging fields. |
+| POST /cases | Send CaseIn with client details or the matching client_id. Refetch the created id and refresh the returned client_id. |
+| GET /cases/{cid} | Read the authorized matter and nested collections. Fees are visible to admins and leads. Gate file actions on original_available and refresh after transfer. |
+
+Use same-origin browser requests. The server manages lc_firm and lc_session. Cancel pending requests and discard responses for a prior firm on switch. Require server authorization on every operation even when an action is hidden. Re-read versioned resources on conflict before offering another edit. Keep exports, previews and recovery codes out of offline caches. Persist sidebar_expanded through schedule preferences. Distinguish account recovery from local office recovery.

@@ -251,21 +251,24 @@ class LitigationWorkflowTests(unittest.TestCase):
                 return isinstance(value,list) and all(matches(item,schema["items"]) for item in value)
             return type(value) is {"integer":int,"boolean":bool,"null":type(None),"string":str}[schema["type"]]
         requests = [
+            ("post","/cases",dict(title="Fixture matter",client="Fictional client")),
             ("post","/documents/library",dict(location="confidential",category="contract",name="Fixture",text="fictional")),
             ("post","/research/conversations",{}),
             ("post",f"/cases/{self.case_id}/tasks",dict(title="Fixture",due="2026-01-01")),
         ]
         requests += [("get",url,None) for url in (
+            "/session","/cases","/cases/search?q=Fixture",f"/cases/{self.case_id}",
             "/research/conversations","/research/reviews","/clients","/users","/admin/research-config",
             "/api/schedule/preferences","/reminder-preferences","/documents/library",
             "/api/schedule?start=2026-01-01&end=2026-01-31","/setup/health","/setup/first-run",
             "/firm/profile","/invitations","/documents/search","/documents/search-text?q=fixture&include_library=true")]
+        requests.append(("post","/logout",{}))
         for method,url,body in requests:
             with self.subTest(url=url):
                 response = (self.client_a.get(url) if method=="get" else
                             self._mutate(self.client_a,method,url,json=body))
                 self.assertIn(response.status_code,(200,201),response.text[:100])
-                path = url.partition("?")[0].replace(f"/cases/{self.case_id}/", "/cases/{cid}/")
+                path = url.partition("?")[0].replace(f"/cases/{self.case_id}", "/cases/{cid}")
                 contract = spec["paths"][path][method]["responses"][str(response.status_code)]
                 self.assertTrue(matches(response.json(),contract["content"]["application/json"]["schema"]),url)
 
