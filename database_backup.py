@@ -1090,6 +1090,13 @@ def _publish_restore_directory_no_replace(
     staged_root: Path, destination: Path, parent: Path
 ) -> None:
     """Atomically publish a complete restore tree without replacing any target."""
+    if os.name == "nt":
+        from windows_publication import publish
+        try:
+            publish(staged_root, destination, parent)
+        except (OSError, ValueError, AttributeError) as exc:
+            raise DatabaseBundleError("Exclusive Windows restore publication failed") from exc
+        return
     if os.name != "posix":
         raise DatabaseBundleError(
             "Atomic no-overwrite restore publication is unsupported on this platform"
