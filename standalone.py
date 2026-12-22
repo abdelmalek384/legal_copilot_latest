@@ -54,6 +54,12 @@ def smoke(live=False):
             client.get("/").raise_for_status()
             client.post("/login", json=dict(email=email, password=password)).raise_for_status()
             headers = {"X-CSRF-Token":client.cookies["lc_csrf"]}
+            cid = client.post("/research/conversations", headers=headers).json()["id"]
+            reply = client.post(f"/research/conversations/{cid}/messages", headers=headers,
+                                json={"message":"ما هو رقم الطلب التجريبي؟"})
+            reply.raise_for_status()
+            if not reply.json().get("abstained"):
+                raise RuntimeError("Expected abstention with no sources")
             doc = Document()
             doc.add_paragraph("Fictional standalone office document")
             buf = io.BytesIO()
