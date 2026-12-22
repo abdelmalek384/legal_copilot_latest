@@ -2889,7 +2889,7 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; script-src 'self' 'nonce-" + nonce + "'; style-src 'self' 'unsafe-inline'"
+    response.headers.append("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; script-src 'self' 'nonce-" + nonce + "'; style-src 'self' 'unsafe-inline'")
     if _secure_cookie_transport(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
@@ -8414,7 +8414,10 @@ def delete_schedule_contact(cid:int,contact_id:int,u:dict=Depends(user)):
 @app.get("/api/schedule/preferences")
 def get_schedule_preferences(u: dict = Depends(user)):
     c = conn(); row = c.execute("SELECT * FROM user_schedule_preferences WHERE user_id=?", (u["id"],)).fetchone()
-    return dict(row) if row else {"user_id": u["id"], "preferred_view": "calendar", "density": "comfortable", "font_size": 16}
+    if row:
+        return dict(row) | {"sidebar_expanded": bool(row["sidebar_expanded"])}
+    return {"user_id": u["id"], "preferred_view": "calendar", "density": "comfortable",
+            "font_size": 16, "sidebar_expanded": True}
 
 
 @app.put("/api/schedule/preferences")
@@ -9627,12 +9630,12 @@ def preview_original_document(cid:int,document_id:int,u:dict=Depends(user)):
     data=response.body
     c=conn(); row=c.execute("SELECT name FROM docs WHERE id=? AND case_id=? AND firm_id=?",(document_id,cid,u["firm_id"])).fetchone()
     if not row: raise HTTPException(404,"document not found")
-    if data.startswith(b"%PDF-"):
+    if str(row["name"]).lower().endswith(".pdf") and data.startswith(b"%PDF-"):
         return Response(data,media_type="application/pdf",headers={"Content-Disposition":"inline","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
     if str(row["name"]).lower().endswith(".docx"):
         text=extract(row["name"],data)
         escaped=html_lib.escape(str(text))
-        return HTMLResponse("<!doctype html><html lang='ar' dir='auto'><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\"><pre style='white-space:pre-wrap;font-family:Arial,sans-serif'>"+escaped+"</pre></html>",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+        return HTMLResponse("<!doctype html><html lang='ar' dir='auto'><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\"><pre style='white-space:pre-wrap;font-family:Arial,sans-serif'>"+escaped+"</pre></html>",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox; style-src 'unsafe-inline'"})
     raise HTTPException(415,"preview is available only for PDF and DOCX originals")
 
 

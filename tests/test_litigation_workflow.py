@@ -108,6 +108,46 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()
 
+    def test_sidebar_and_sandboxed_previews(self):
+        import io
+        from docx import Document
+        from pypdf import PdfWriter
+        from unittest.mock import patch
+        path = "/api/schedule/preferences"
+        self.assertIs(self.client_a.get(path).json()["sidebar_expanded"], True)
+        self._mutate(self.client_a, "put", path, json={"sidebar_expanded": False})
+        self.assertIs(self.client_a.get(path).json()["sidebar_expanded"], False)
+        self.assertIs(self.client_b.get(path).json()["sidebar_expanded"], True)
+        doc = Document()
+        doc.add_paragraph("<script>alert(1)</script> fictional sample document")
+        pdf = PdfWriter()
+        page = pdf.add_blank_page(width=300, height=300)
+        from pypdf.generic import DecodedStreamObject, NameObject, DictionaryObject
+        font = DictionaryObject({NameObject("/Type"): NameObject("/Font"),
+                                 NameObject("/Subtype"): NameObject("/Type1"),
+                                 NameObject("/BaseFont"): NameObject("/Helvetica")})
+        page["/Resources"][NameObject("/Font")] = DictionaryObject({NameObject("/F1"): font})
+        stream = DecodedStreamObject()
+        stream.set_data(b"BT /F1 12 Tf (fictional test document for preview with several additional words to exercise the retained file download and security checks for a fictional case) Tj ET")
+        page[NameObject("/Contents")] = stream
+        for name, write in [("sample.docx", doc.save), ("sample.pdf", pdf.write)]:
+            buf = io.BytesIO()
+            write(buf)
+            with patch.object(app, "_mfa_required_for_user", return_value=False):
+                upload = self._mutate(self.client_a, "post", f"/cases/{self.case_id}/upload",
+                                      files={"file": (name, buf.getvalue())})
+            self.assertEqual(upload.status_code, 200, upload.text)
+            url = f"/cases/{self.case_id}/docs/{upload.json()['document_id']}/original/preview"
+            preview = self.client_a.get(url)
+            self.assertEqual(preview.status_code, 200, preview.text[:100])
+            self.assertIn("sandbox", preview.headers["Content-Security-Policy"])
+            self.assertIn("no-store", preview.headers["Cache-Control"])
+            self.assertEqual(self.client_b.get(url).status_code, 404)
+            if name.endswith(".docx"):
+                self.assertIn("&lt;script&gt;", preview.text)
+            else:
+                self.assertEqual(preview.content, buf.getvalue())
+
     def test_provider_consent_quota_and_credentials(self):
         from unittest.mock import patch
         path = "/admin/research-config"
