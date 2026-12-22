@@ -5,7 +5,7 @@
   "source_file": "static/index.html",
   "source_commit": "d609fdf4e9f608ab7c3b1c6a9cba2426a7311112",
   "generated_on": "2026-11-17",
-  "entry_count": 1570,
+  "entry_count": 1711,
   "entries": [
     {
       "id": "AR-0001",
@@ -17440,6 +17440,1506 @@
       "source_file": "static/index.html",
       "source_lines": [
         1404
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1571",
+      "arabic": "0 مصدر",
+      "source_lines": [
+        1379,
+        1393
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1572",
+      "arabic": "OCR أو بيانات ناقصة",
+      "source_lines": [
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1573",
+      "arabic": "OCR — تحقق",
+      "source_lines": [
+        1249,
+        1296
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1574",
+      "arabic": "أقسام الإجابة",
+      "source_lines": [
+        1590
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1575",
+      "arabic": "أوامر التنقل",
+      "source_lines": [
+        67
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1576",
+      "arabic": "إجمالي الملفات الظاهرة فقط",
+      "source_lines": [
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1577",
+      "arabic": "إرسال سؤال المتابعة",
+      "source_lines": [
+        1781
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1578",
+      "arabic": "إغلاق المعاينة",
+      "source_lines": [
+        2581
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1579",
+      "arabic": "ابحث عن قضية أو عميل أو مستند · اكتب > للأوامر",
+      "source_lines": [
+        67
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1580",
+      "arabic": "ابحث في القانون المصري بمساعدة ذكية مدعومة بالمصادر",
+      "source_lines": [
+        1893
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1581",
+      "arabic": "اختر إصداراً قانونياً أولاً",
+      "source_lines": [
+        1109
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1582",
+      "arabic": "اختر ملف قضية أولاً لرفع المستندات إليه.",
+      "source_lines": [
+        1359
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1583",
+      "arabic": "اسأل سؤال متابعة حول هذه الإجابة…",
+      "source_lines": [
+        1780
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1584",
+      "arabic": "اطرح سؤالاً قانونياً دقيقاً للحصول على أقوى تغطية للمصادر",
+      "source_lines": [
+        1878
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1585",
+      "arabic": "اكتب سؤال البحث أولاً.",
+      "source_lines": [
+        1838
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1586",
+      "arabic": "الأجندة القادمة",
+      "source_lines": [
+        709
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1587",
+      "arabic": "الأدلة",
+      "source_lines": [
+        982,
+        1406
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1588",
+      "arabic": "الأدلة والمصادر",
+      "source_lines": [
+        1406
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1589",
+      "arabic": "الأسبوع القادم",
+      "source_lines": [
+        743
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1590",
+      "arabic": "الأصل",
+      "source_lines": [
+        941,
+        1123,
+        1134,
+        1165,
+        1175,
+        1215,
+        1220,
+        1228,
+        1246,
+        1293,
+        1328,
+        1462,
+        1467,
+        1469,
+        1497,
+        1504,
+        1511,
+        1514,
+        1632,
+        1645,
+        2051,
+        2061,
+        2062,
+        2093,
+        2119,
+        2121,
+        2190,
+        2505,
+        2512,
+        2513,
+        2535,
+        2565,
+        2566,
+        2569,
+        2571,
+        2578,
+        2582,
+        2583,
+        2589,
+        2590,
+        2633
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1591",
+      "arabic": "التحليل",
+      "source_lines": [
+        1575,
+        1591,
+        1969,
+        2221,
+        2233,
+        2251
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1592",
+      "arabic": "التغطية تعكس حالة المصدر المسجلة، لا اليقين القانوني",
+      "source_lines": [
+        1384
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1593",
+      "arabic": "الدائرة:",
+      "source_lines": [
+        1649
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1594",
+      "arabic": "السنة القضائية:",
+      "source_lines": [
+        1649
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1595",
+      "arabic": "الشهر",
+      "source_lines": [
+        254,
+        704,
+        740
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1596",
+      "arabic": "العملاء والقضايا",
+      "source_lines": [
+        67
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1597",
+      "arabic": "المبلغ بالجنيه المصري",
+      "source_lines": [
+        268,
+        271
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1598",
+      "arabic": "المراجع الرئيسية",
+      "source_lines": [
+        1576,
+        1589
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1599",
+      "arabic": "المستند",
+      "source_lines": [
+        37,
+        43,
+        59,
+        67,
+        250,
+        952,
+        1123,
+        1133,
+        1198,
+        1206,
+        1207,
+        1220,
+        1228,
+        1246,
+        1258,
+        1260,
+        1273,
+        1300,
+        1301,
+        1302,
+        1305,
+        1328,
+        1329,
+        1340,
+        1342,
+        1359,
+        1475,
+        1478,
+        1497,
+        1512,
+        1513,
+        1514,
+        1857,
+        1880,
+        1887,
+        1912,
+        1956,
+        1998,
+        2051,
+        2072,
+        2086,
+        2093,
+        2120,
+        2126,
+        2150,
+        2166,
+        2218,
+        2226,
+        2228,
+        2235,
+        2251,
+        2252,
+        2257,
+        2267,
+        2312,
+        2537,
+        2565,
+        2582,
+        2583,
+        2589,
+        2594,
+        2633,
+        2650,
+        2656
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1600",
+      "arabic": "المستند الأصلي",
+      "source_lines": [
+        1220,
+        1328,
+        1497,
+        1514,
+        2051,
+        2093,
+        2565,
+        2582,
+        2583
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1601",
+      "arabic": "المسند إليه:",
+      "source_lines": [
+        713
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1602",
+      "arabic": "المصادر الأولية",
+      "source_lines": [
+        1386
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1603",
+      "arabic": "المصادر الداعمة لهذه الإجابة",
+      "source_lines": [
+        1406
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1604",
+      "arabic": "المعاينة داخل الصفحة متاحة لملفات PDF فقط. استخدم تنزيل الأصل لهذا الملف.",
+      "source_lines": [
+        2578
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1605",
+      "arabic": "المهام والجلسات",
+      "source_lines": [
+        67,
+        743
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1606",
+      "arabic": "بحث جديد",
+      "source_lines": [
+        1892
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1607",
+      "arabic": "بحث في المهام أو القضايا",
+      "source_lines": [
+        686
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1608",
+      "arabic": "بحث في عنوان العنصر أو القضية",
+      "source_lines": [
+        694
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1609",
+      "arabic": "بعض أقسام البحث غير متاحة حالياً؛ النتائج المعروضة جزئية.",
+      "source_lines": [
+        61
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1610",
+      "arabic": "بعض الصفحات لم تُفهرس.",
+      "source_lines": [
+        1178
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1611",
+      "arabic": "بيانات المرجع المسجلة",
+      "source_lines": [
+        1772
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1612",
+      "arabic": "تابع الجلسات والمهام والمواعيد القانونية في تقويم واحد.",
+      "source_lines": [
+        743
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1613",
+      "arabic": "تاريخ الجلسة:",
+      "source_lines": [
+        1649
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1614",
+      "arabic": "تاريخ الرفع",
+      "source_lines": [
+        1123
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1615",
+      "arabic": "تجاوز الملف حدود الرفع أو النص المستخرج أو عدد الصفحات.",
+      "source_lines": [
+        2589
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1616",
+      "arabic": "تحتاج إلى مراجعة",
+      "source_lines": [
+        562,
+        743,
+        1496,
+        1624
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1617",
+      "arabic": "تحتاج المصادر إلى مراجعة",
+      "source_lines": [
+        1395
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1618",
+      "arabic": "تحتاج مراجعة",
+      "source_lines": [
+        956,
+        1260,
+        2073,
+        2091,
+        2093,
+        2228
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1619",
+      "arabic": "تحقق من معرّفات المواد (حتى 100 معرّف، و256 حرفاً لكل معرّف)",
+      "source_lines": [
+        1727
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1620",
+      "arabic": "تحليل بمساعدة الذكاء الاصطناعي",
+      "source_lines": [
+        1603
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1621",
+      "arabic": "تخزين الملف الأصلي غير متاح؛ لم يكتمل الرفع.",
+      "source_lines": [
+        1165
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1622",
+      "arabic": "تصدير مذكرة",
+      "source_lines": [
+        1694,
+        1892
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1623",
+      "arabic": "تصفية المصادر",
+      "source_lines": [
+        1387
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1624",
+      "arabic": "تصفية حسب ملف القضية",
+      "source_lines": [
+        695
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1625",
+      "arabic": "تصفية مكتبة المستندات",
+      "source_lines": [
+        1258
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1626",
+      "arabic": "تعذر استخراج النص. تحقق من سلامة PDF/DOCX وإعداد OCR للملفات الممسوحة.",
+      "source_lines": [
+        1162
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1627",
+      "arabic": "تعذر البحث في المصادر المتاحة. تحقق من الاتصال ثم حاول مجدداً.",
+      "source_lines": [
+        61
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1628",
+      "arabic": "تعذر الحفظ في مساحة تخزين المتصفح.",
+      "source_lines": [
+        1843
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1629",
+      "arabic": "تعذر تأكيد تسجيل الخروج من الخادم. تم إغلاق العرض المحلي.",
+      "source_lines": [
+        68,
+        108,
+        151
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1630",
+      "arabic": "تعذر تحميل قائمة العملاء المصرح بها.",
+      "source_lines": [
+        1368
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1631",
+      "arabic": "تعذر تنفيذ الإجراء. حاول مرة أخرى.",
+      "source_lines": [
+        28
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1632",
+      "arabic": "تعذر حفظ مذكرة البحث.",
+      "source_lines": [
+        1891
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1633",
+      "arabic": "تعذر رفع المستند. تحقق من الاتصال وحاول مجدداً.",
+      "source_lines": [
+        2589
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1634",
+      "arabic": "تغطية المصادر تحتاج إلى مراجعة",
+      "source_lines": [
+        1624
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1635",
+      "arabic": "تغطية المصادر قوية",
+      "source_lines": [
+        1395
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1636",
+      "arabic": "تغطية مصادر قوية",
+      "source_lines": [
+        1624
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1637",
+      "arabic": "تفاصيل اليوم المحدد",
+      "source_lines": [
+        696
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1638",
+      "arabic": "تقييد البحث بعميل محدد",
+      "source_lines": [
+        1123
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1639",
+      "arabic": "تم التحديث",
+      "source_lines": [
+        1603
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1640",
+      "arabic": "تم تغيير كلمة المرور، لكن تعذر حفظ سجل الشركة.",
+      "source_lines": [
+        456
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1641",
+      "arabic": "تم حفظ البحث في هذا المتصفح.",
+      "source_lines": [
+        1843
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1642",
+      "arabic": "تم رفع الملف وفهرسة",
+      "source_lines": [
+        1173
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1643",
+      "arabic": "جار التنفيذ…",
+      "source_lines": [
+        28
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1644",
+      "arabic": "جارٍ تحميل النسخة الأصلية بأمان...",
+      "source_lines": [
+        2571
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1645",
+      "arabic": "جاهز — الصفحة الحالية",
+      "source_lines": [
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1646",
+      "arabic": "جلسات",
+      "source_lines": [
+        67,
+        457,
+        458,
+        679,
+        685,
+        695,
+        697,
+        743,
+        1791,
+        2266,
+        2287,
+        2312,
+        2322,
+        2365,
+        2628,
+        2630,
+        2634,
+        2639,
+        2640,
+        2647,
+        2650,
+        2654,
+        2662,
+        2664
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1647",
+      "arabic": "جلسات البحث",
+      "source_lines": [
+        1791
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1648",
+      "arabic": "حالة المعالجة",
+      "source_lines": [
+        1123
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1649",
+      "arabic": "حجم الصفحة الحالية",
+      "source_lines": [
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1650",
+      "arabic": "حذف البحث المحفوظ:",
+      "source_lines": [
+        1832
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1651",
+      "arabic": "حفظ السؤال الحالي",
+      "source_lines": [
+        1847
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1652",
+      "arabic": "خدمة OCR مشغولة حالياً؛ أعد محاولة رفع هذا الملف بعد قليل.",
+      "source_lines": [
+        1164
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1653",
+      "arabic": "خدمة الرفع غير متاحة مؤقتاً؛ لم يكتمل الرفع.",
+      "source_lines": [
+        1166
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1654",
+      "arabic": "ذكاء المستندات",
+      "source_lines": [
+        67,
+        1359,
+        1475,
+        1478,
+        2257
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1655",
+      "arabic": "راجع وصنّف وحلّل المستندات داخل ملفات القضايا المصرح بها.",
+      "source_lines": [
+        1359
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1656",
+      "arabic": "رفع المستندات",
+      "source_lines": [
+        1133,
+        1359
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1657",
+      "arabic": "رقم الطعن:",
+      "source_lines": [
+        1649
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1658",
+      "arabic": "سؤال متابعة",
+      "source_lines": [
+        1780
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1659",
+      "arabic": "ستظهر المصادر هنا بعد اكتمال البحث. لا توجد مصادر مرتبطة بهذه المحادثة حتى الآن.",
+      "source_lines": [
+        1389
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1660",
+      "arabic": "طريقة عرض التقويم",
+      "source_lines": [
+        740
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1661",
+      "arabic": "عبر ملفات القضايا المصرح بها",
+      "source_lines": [
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1662",
+      "arabic": "عرض قائمة المهام",
+      "source_lines": [
+        743
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1663",
+      "arabic": "عمليات بحث محفوظة",
+      "source_lines": [
+        1847
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1664",
+      "arabic": "عميل",
+      "source_lines": [
+        37,
+        58,
+        67,
+        392,
+        621,
+        758,
+        782,
+        789,
+        802,
+        814,
+        821,
+        825,
+        827,
+        836,
+        840,
+        857,
+        864,
+        1123,
+        1364,
+        2281,
+        2295,
+        2300,
+        2312,
+        2314,
+        2615,
+        2624,
+        2635,
+        2638,
+        2642,
+        2649,
+        2651
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1665",
+      "arabic": "عميل دون اسم",
+      "source_lines": [
+        1364
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1666",
+      "arabic": "عناصر مسندة",
+      "source_lines": [
+        743
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1667",
+      "arabic": "غير متحقق منه",
+      "source_lines": [
+        1123,
+        1490
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1668",
+      "arabic": "غير مسند",
+      "source_lines": [
+        684,
+        1250,
+        1297
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1669",
+      "arabic": "فحص المقطع ←",
+      "source_lines": [
+        1643,
+        1772
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1670",
+      "arabic": "قيد المعالجة",
+      "source_lines": [
+        1260
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1671",
+      "arabic": "كل العملاء المصرح بهم",
+      "source_lines": [
+        1123,
+        1363
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1672",
+      "arabic": "كل المستندات",
+      "source_lines": [
+        1198,
+        1260,
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1673",
+      "arabic": "كل المستندات المتاحة",
+      "source_lines": [
+        1198,
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1674",
+      "arabic": "كل المصادر",
+      "source_lines": [
+        1385
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1675",
+      "arabic": "كل ملفات القضايا",
+      "source_lines": [
+        695
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1676",
+      "arabic": "لا توجد أوامر مطابقة.",
+      "source_lines": [
+        67
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1677",
+      "arabic": "لا توجد إجابة لتصديرها بعد.",
+      "source_lines": [
+        1890
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1678",
+      "arabic": "لا توجد إجابة لحفظها بعد.",
+      "source_lines": [
+        1891
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1679",
+      "arabic": "لا توجد مراجع مسترجعة لهذه الإجابة.",
+      "source_lines": [
+        1766
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1680",
+      "arabic": "لا توجد مستندات قانونية متحققة في الفهرس بعد. أضف مصادر قانونية لبدء البحث.",
+      "source_lines": [
+        1885
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1681",
+      "arabic": "لا توجد مصادر",
+      "source_lines": [
+        1024,
+        1381,
+        1388,
+        1389,
+        1395
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1682",
+      "arabic": "لا توجد مصادر مصنفة صراحةً كمصادر أولية في هذه الإجابة.",
+      "source_lines": [
+        1388
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1683",
+      "arabic": "لا يتوفر معرّف الإجابة للحفظ.",
+      "source_lines": [
+        1891
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1684",
+      "arabic": "لم تحفظ عمليات بحث بعد. أضف سؤالاً متكرراً للوصول إليه بسرعة.",
+      "source_lines": [
+        1829
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1685",
+      "arabic": "لم تُحفظ نسخة أصلية خاصة.",
+      "source_lines": [
+        1181
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1686",
+      "arabic": "ما الذي تحتاج إلى إثباته؟",
+      "source_lines": [
+        1878
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1687",
+      "arabic": "متحقق",
+      "source_lines": [
+        955,
+        957,
+        974,
+        976,
+        1029,
+        1073,
+        1123,
+        1175,
+        1230,
+        1279,
+        1328,
+        1393,
+        1411,
+        1423,
+        1467,
+        1488,
+        1490,
+        1495,
+        1496,
+        1497,
+        1508,
+        1614,
+        1620,
+        1631,
+        1632,
+        1635,
+        1677,
+        1757,
+        1772,
+        1880,
+        1885,
+        1886,
+        1887,
+        1893,
+        2160,
+        2162,
+        2164,
+        2215,
+        2228,
+        2233,
+        2564,
+        2612
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1688",
+      "arabic": "محادثة جديدة (جديدة)",
+      "source_lines": [
+        1798
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1689",
+      "arabic": "مراجع من محامٍ مؤهل",
+      "source_lines": [
+        1490
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1690",
+      "arabic": "مرجع",
+      "source_lines": [
+        270,
+        272,
+        278,
+        285,
+        320,
+        418,
+        1497,
+        1504,
+        1770,
+        1772,
+        2050,
+        2060,
+        2061,
+        2159,
+        2466,
+        2512,
+        2516,
+        2539
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1691",
+      "arabic": "مرجع الصفحة للمقطع",
+      "source_lines": [
+        2050
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1692",
+      "arabic": "مستند",
+      "source_lines": [
+        37,
+        43,
+        59,
+        67,
+        250,
+        351,
+        676,
+        952,
+        1121,
+        1123,
+        1133,
+        1134,
+        1198,
+        1204,
+        1206,
+        1207,
+        1220,
+        1228,
+        1243,
+        1246,
+        1251,
+        1258,
+        1260,
+        1273,
+        1293,
+        1298,
+        1300,
+        1301,
+        1302,
+        1305,
+        1323,
+        1328,
+        1329,
+        1340,
+        1342,
+        1345,
+        1349,
+        1359,
+        1412,
+        1423,
+        1427,
+        1430,
+        1435,
+        1437,
+        1475,
+        1478,
+        1480,
+        1496,
+        1497,
+        1512,
+        1513,
+        1514,
+        1631,
+        1632,
+        1755,
+        1857,
+        1868,
+        1880,
+        1885,
+        1886,
+        1887,
+        1893,
+        1912,
+        1914,
+        1956,
+        1969,
+        1998,
+        2051,
+        2072,
+        2086,
+        2093,
+        2120,
+        2126,
+        2150,
+        2166,
+        2180,
+        2181,
+        2206,
+        2208,
+        2218,
+        2219,
+        2221,
+        2226,
+        2228,
+        2233,
+        2235,
+        2236,
+        2251,
+        2252,
+        2257,
+        2267,
+        2312,
+        2325,
+        2490,
+        2495,
+        2537,
+        2565,
+        2582,
+        2583,
+        2588,
+        2589,
+        2594,
+        2612,
+        2629,
+        2633,
+        2646,
+        2650,
+        2654,
+        2656
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1693",
+      "arabic": "مصادر تحمل حالة النص الساري المتحقق",
+      "source_lines": [
+        1620
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1694",
+      "arabic": "مصادر ملف القضية",
+      "source_lines": [
+        1589
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1695",
+      "arabic": "مطابق للمصدر، غير مُراجع من محامٍ",
+      "source_lines": [
+        1490
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1696",
+      "arabic": "معاينة الأصل",
+      "source_lines": [
+        2569
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1697",
+      "arabic": "معاينة المستند الأصلي",
+      "source_lines": [
+        2582
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1698",
+      "arabic": "مقطع نصي.",
+      "source_lines": [
+        1173
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1699",
+      "arabic": "ملاحظات البحث",
+      "source_lines": [
+        1577,
+        1591
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1700",
+      "arabic": "ملاحظات المراجع متاحة عند وجود إجابة مؤهلة للتقييم داخل المكتب.",
+      "source_lines": [
+        1775
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1701",
+      "arabic": "من إجمالي العناصر ذات التاريخ",
+      "source_lines": [
+        743
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1702",
+      "arabic": "من المصادر مصنفة صراحةً كمراجع أولية",
+      "source_lines": [
+        1619
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1703",
+      "arabic": "مهام وجلسات ومواعيد",
+      "source_lines": [
+        743
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1704",
+      "arabic": "مواعيد متأخرة",
+      "source_lines": [
+        743
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1705",
+      "arabic": "نص OCR غير متحقق؛ راجع الأصل.",
+      "source_lines": [
+        1175
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1706",
+      "arabic": "نص مستخرج أو مكتمل",
+      "source_lines": [
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1707",
+      "arabic": "هذا البحث محفوظ بالفعل.",
+      "source_lines": [
+        1839
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1708",
+      "arabic": "يتطلب التحقق",
+      "source_lines": [
+        1772
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1709",
+      "arabic": "يحتاج مراجعة — الصفحة الحالية",
+      "source_lines": [
+        1300
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1710",
+      "arabic": "يعرض هذا الملخص أول 100 مقطع فقط. افتح مراجعة المستند للوصول إلى بقية المقاطع.",
+      "source_lines": [
+        2072
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1711",
+      "arabic": "يمكن حفظ 20 عملية بحث كحد أقصى.",
+      "source_lines": [
+        1840
       ],
       "review_status": "pending_native_review"
     }

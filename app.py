@@ -9350,7 +9350,7 @@ def list_original_document_legal_hold_events(
     events = c.execute(
         "SELECT action,reason,actor_user_id,occurred_at "
         "FROM original_file_hold_events "
-        "WHERE object_id=? AND document_id=? AND firm_id=? ORDER BY id DESC LIMIT ? OFFSET ?",
+        "WHERE object_id=? AND document_id=? AND firm_id=? ORDER BY id LIMIT ? OFFSET ?",
         (row["object_id"], document_id, u["firm_id"], limit, offset),
     ).fetchall()
     return {
@@ -9505,8 +9505,10 @@ def list_original_document_deletion_requests(
             (request_row["id"], u["firm_id"]),
         ).fetchone()[0])
         events = c.execute(
-            "SELECT action,reason,actor_user_id,occurred_at FROM original_file_deletion_events "
-            "WHERE request_id=? AND firm_id=? ORDER BY id DESC LIMIT 100",
+            "SELECT action,reason,actor_user_id,occurred_at FROM ("
+            "SELECT id,action,reason,actor_user_id,occurred_at FROM original_file_deletion_events "
+            "WHERE request_id=? AND firm_id=? ORDER BY id DESC LIMIT 100"
+            ") ORDER BY id",
             (request_row["id"], u["firm_id"]),
         ).fetchall()
         item["events"] = [dict(event) for event in events]

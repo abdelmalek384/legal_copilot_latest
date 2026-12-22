@@ -2212,6 +2212,69 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
             expected_sha256=staged.sha256, expected_size=staged.byte_size,
         ))
 
+    def test_deletion_request_history_returns_latest_100_events_chronologically(self):
+        import hashlib
+        from original_file_storage import LocalPrivateObjectStore
+
+        login = self.client.post(
+            "/login", json={"email": "OWNER@example.test", "password": self.password}
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+        created = self._mutate("post", "/cases", json={"title": "Bounded Deletion History Matter"})
+        self.assertEqual(created.status_code, 200, created.text)
+        case_id = created.json()["id"]
+
+        tenant = self.runtime.firm_connection(self.runtime.resolve_context(self.user_id, self.firm_a))
+        original = b"fictional original for bounded history test"
+        _, document_id = app.save_doc(
+            tenant,
+            {"id": self.user_id, "firm_id": self.firm_a, "name": "First Owner"},
+            case_id,
+            "bounded-history.txt",
+            "Fictional extracted text",
+            content_hash=hashlib.sha256(original).hexdigest(),
+            content_type="text/plain",
+            byte_size=len(original),
+        )
+        store = LocalPrivateObjectStore(self.root / "objects")
+        staged = store.stage(self.firm_a, original)
+        store.finalize(self.firm_a, staged.object_id)
+        tenant.execute(
+            "INSERT INTO original_file_objects(object_id,document_id,firm_id,storage_backend,sha256,"
+            "byte_size,content_type,state) VALUES(?,?,?,'local',?,?,?,'ready')",
+            (staged.object_id, document_id, self.firm_a, staged.sha256, staged.byte_size, "text/plain"),
+        )
+        tenant.commit()
+
+        requested = self._mutate(
+            "post",
+            f"/cases/{case_id}/docs/{document_id}/original/deletion-requests",
+            json={"reason": "Synthetic request for bounded history test"},
+        )
+        self.assertEqual(requested.status_code, 200, requested.text)
+        request_id = requested.json()["request_id"]
+        tenant.executemany(
+            "INSERT INTO original_file_deletion_events(request_id,object_id,document_id,firm_id,"
+            "action,reason,actor_user_id) VALUES(?,?,?,?, 'requested',?,?)",
+            [
+                (request_id, staged.object_id, document_id, self.firm_a,
+                 f"Synthetic event {index}", self.user_id)
+                for index in range(110)
+            ],
+        )
+        tenant.commit()
+
+        response = self.client.get(
+            f"/cases/{case_id}/docs/{document_id}/original/deletion-requests"
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        events = response.json()["requests"][0]["events"]
+        self.assertEqual(len(events), 100)
+        self.assertEqual(
+            [event["reason"] for event in events],
+            [f"Synthetic event {index}" for index in range(10, 110)],
+        )
+
     def test_production_original_storage_requires_complete_acceptance_manifest(self):
         login = self.client.post(
             "/login", json={"email": "OWNER@example.test", "password": self.password}
