@@ -2,7 +2,7 @@
 from __future__ import annotations
 import json
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 
@@ -11,7 +11,7 @@ class ResearchProvider:
     name: str
     endpoint: str
     model: str
-    key: str = ""
+    key: str = field(default="", repr=False)
     local: bool = False
 
     def answer(self, prompt: str, *, opener: Callable | None = None, timeout: float = 30) -> str:
@@ -29,8 +29,17 @@ class ResearchProvider:
         else:
             raise ValueError("unsupported provider")
         req=urllib.request.Request(self.endpoint,json.dumps(body).encode(),{"Content-Type":"application/json",**headers})
-        response=(opener or urllib.request.urlopen)(req,timeout=timeout)
-        data=json.loads(response.read(2_000_001))
+        if opener is None:
+            raise ValueError("approved provider transport required")
+        response = opener(req, timeout=timeout)
+        try:
+            payload = response.read(2_000_001)
+            if len(payload) > 2_000_000:
+                raise ValueError("provider response too large")
+            data = json.loads(payload)
+        finally:
+            if hasattr(response, "close"):
+                response.close()
         if self.name == "claude": text=data["content"][0]["text"]
         elif self.name == "gemini": text=data["candidates"][0]["content"]["parts"][0]["text"]
         else: text=data["choices"][0]["message"]["content"]

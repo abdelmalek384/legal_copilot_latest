@@ -21,4 +21,14 @@ class ProviderTests(unittest.TestCase):
         self.assertFalse(_safe_llm_endpoint("http://example.test/v1"))
         self.assertTrue(_safe_llm_endpoint("http://127.0.0.1:11434/v1"))
 
+    def test_provider_requires_explicit_transport_and_redacts_repr(self):
+        provider = ResearchProvider("claude","https://api.anthropic.com/v1/messages","fixture","fixture-secret")
+        self.assertNotIn("fixture-secret",repr(provider))
+        with self.assertRaisesRegex(ValueError, "transport"):
+            provider.answer("fixture")
+        response = FakeResponse({})
+        response.body = b" " * 2_000_001
+        with self.assertRaisesRegex(ValueError,"too large"):
+            provider.answer("fixture",opener=lambda *a,**k:response)
+
 if __name__=='__main__': unittest.main()

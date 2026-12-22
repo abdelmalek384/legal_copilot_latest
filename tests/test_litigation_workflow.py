@@ -148,6 +148,26 @@ class LitigationWorkflowTests(unittest.TestCase):
             else:
                 self.assertEqual(preview.content, buf.getvalue())
 
+    def test_junior_permissions_and_explicit_consent(self):
+        from unittest.mock import patch
+        path = "/admin/research-config"
+        uid = self.runtime.create_global_identity("Fixture","junior-ai@example.test",app.hash_pw("Junior-AI-2026!"))
+        self.runtime.create_firm_membership(uid,self.firm_a,"junior")
+        with TestClient(app.app) as junior, patch.object(app,"_llm_open") as transport:
+            self._login(junior,"junior-ai@example.test","Junior-AI-2026!")
+            self.assertEqual(junior.get(path).status_code,403)
+            self.assertEqual(junior.get("/research/reviews").status_code,403)
+            self.assertEqual(self._mutate(junior,"post","/research/knowledge",
+                json=dict(question="fixture",answer="fiction",sources=[{"id":7}])).status_code,403)
+            self.assertEqual(self._mutate(junior,"post",path+"/test").status_code,403)
+            settings = dict(provider="local",endpoint="http://127.0.0.1:11434/v1/chat/completions")
+            for invalid in ("true",1,"yes"):
+                result = self._mutate(self.client_a,"put",path,json=settings | {"external_processing_approved":invalid})
+                self.assertEqual(result.status_code,422)
+            self.assertEqual(self._mutate(self.client_a,"put",path,json=settings).status_code,200)
+            self.assertEqual(self._mutate(self.client_a,"post",path+"/test").status_code,409)
+            transport.assert_not_called()
+
     def test_provider_rotation_and_nonadmin_denial(self):
         from unittest.mock import patch
         path = "/admin/research-config"
@@ -375,6 +395,28 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertTrue(message("كرر الإجابة")["reused"])
         self.assertEqual(post(review, outcome="needs_recheck").status_code, 201)
         self.assertFalse(message("كرر الإجابة").get("reused"))
+
+    def test_arabic_scoped_research_scenarios(self):
+        from unittest.mock import patch
+        def post(path, **body):
+            return self._mutate(self.client_a,"post","/research/"+path,json=body)
+        hit = dict(id=7,source_status=app.STATUS_VERIFIED,verified=True,text="fixture",
+                   citation="fictional fixture",document_version_id=4)
+        with patch.object(app,"search",return_value=[hit]), patch.object(app,"ask",return_value={"answer":"fallback"}):
+            for field in ("رقم","موعد"):
+                result = post("knowledge",question=f"ما هو {field} الطلب التجريبي ١٢؟",
+                              answer=field,sources=[{"id":7}])
+                self.assertEqual(result.status_code,201,result.text)
+            cid = post("conversations").json()["id"]
+            def send(message, **options):
+                return post(f"conversations/{cid}/messages",message=message,**options).json()["answer"]
+            self.assertEqual(send("من فضلك، ما رقم الطَّلَب التجريبي 12؟"),"رقم")
+            self.assertEqual(send("وما موعده؟"),"موعد")
+            self.assertEqual(send("وما رقمه؟",case_id=self.case_id),"fallback")
+            for q in ("رقم الطلب التجريبي 13", "ليس رقم الطلب التجريبي 12", "رقم الطلب التجريبي -12"):
+                self.assertFalse(self.client_a.get("/research/knowledge/reuse",params={"question":q}).json()["reused"])
+            self.assertIsNone(app._knowledge_followup("وما رقمه؟","موعد الطلب والملف"))
+            self.assertEqual(app._knowledge_terms("متى موعد الجلسة؟"),app._knowledge_terms("ما موعد الجلسه؟"))
 
     def test_knowledge_review_reuse_and_evidence_change(self):
         from unittest.mock import patch

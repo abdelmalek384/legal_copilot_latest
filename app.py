@@ -4240,7 +4240,7 @@ class ResearchConfigIn(BaseModel):
     endpoint: str=Field("",max_length=2048)
     api_key: str|None=Field(None,max_length=4096)
     remove_key: bool=False
-    external_processing_approved: bool=False
+    external_processing_approved: bool = Field(False, strict=True)
     monthly_limit: int=Field(0,ge=0,le=100000)
 
 
@@ -11523,11 +11523,17 @@ def send_research_message(conversation_id: int, b: ResearchMessageIn, u: dict = 
         result = None
         if not b.as_of and b.scope in ("verified_corpus", "firm_documents"):
             lookup = question
-            if context and norm(question).strip(" ؟?") in ("كرر الاجابه", "اعد الاجابه", "نفس السؤال"):
+            if context:
                 previous = json.loads(prior[0]["message_json"] or "{}")
-                if previous.get("reused") and previous.get("reuse_question"):
-                    lookup = previous["reuse_question"]
-            if not context or lookup != question:
+                lookup = None
+                if isinstance(previous, dict) and previous.get("reused") and previous.get("reuse_question"):
+                    anchor = previous["reuse_question"]
+                    candidate = _knowledge_followup(question, anchor)
+                    if candidate:
+                        current = _knowledge_match(c, anchor, b.case_id, u, b.scope)
+                        if current and current["knowledge_id"] == previous.get("knowledge_id"):
+                            lookup = candidate
+            if lookup:
                 result = _knowledge_match(c, lookup, b.case_id, u, b.scope)
                 if result:
                     result["reuse_question"] = lookup
@@ -11702,11 +11708,42 @@ def _knowledge_sources(c, question, firm_id, case_id, scope, sources):
 
 
 def _knowledge_terms(question):
-    words = re.findall(r"\w+", normalize_reference_digits(norm(question)))
+    # Keep signs, decimal separators and slashes so different amounts and dates cannot collapse.
+    text = normalize_reference_digits(norm(question)).strip(" ؟?،")
+    words = re.findall(r"\w+|[^\w\s]", text)
     for prefix in (["من", "فضلك"], ["لو", "سمحت"], ["اريد", "معرفه"], ["ما", "هي"], ["ما", "هو"], ["هل"]):
         if words[:len(prefix)] == prefix:
             words = words[len(prefix):]
+            if words[:1] in (["،"], [","]):
+                words = words[1:]
+    if words[:2] == ["ما", "موعد"]:
+        words = words[1:]
+    if words[:2] == ["متي", "موعد"]:
+        words = words[1:]
+    if words[:2] == ["ما", "رقم"]:
+        words = words[1:]
     return words
+
+
+def _knowledge_followup(question, anchor):
+    follow = " ".join(_knowledge_terms(question)).removeprefix("وما ")
+    if follow in {"كرر الاجابه", "اعد الاجابه", "نفس السؤال", "اعد الرد", "كرر الرد"}:
+        return anchor
+    # Resolve one explicit subject only. No inferred facts or text from model output.
+    subject = _knowledge_terms(anchor)
+    if len(subject) < 2 or subject[0] not in {"رقم", "موعد", "تاريخ"}:
+        return None
+    if subject[1] not in {"الطلب", "المستند", "الملف", "الجلسه", "القضيه", "العقد"}:
+        return None
+    if any(w in {"او", "و", "لا", "لم", "ليس", "غير"} or w.startswith("وال") for w in subject):
+        return None
+    if _knowledge_terms(question) == subject:
+        return anchor
+    suffix = "ها" if subject[1] in {"الجلسه", "القضيه"} else "ه"
+    for field in ("رقم", "موعد", "تاريخ"):
+        if follow in {field + suffix, "ما " + field + suffix, "و" + field + suffix}:
+            return " ".join([field, *subject[1:]])
+    return None
 
 
 @app.get("/research/knowledge/reuse")
