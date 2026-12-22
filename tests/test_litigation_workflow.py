@@ -114,6 +114,7 @@ class LitigationWorkflowTests(unittest.TestCase):
         new_migration = old_migrations / "firm" / "0025_litigation_stages_and_hearing_history.sql"
         new_migration.unlink(missing_ok=True)
         (old_migrations / "firm" / "0026_unified_schedule_preferences.sql").unlink(missing_ok=True)
+        (old_migrations / "firm" / "0027_schedule_meetings.sql").unlink(missing_ok=True)
         database_root = self.root / "legacy-database"
         paths = (
             database_root / "control.sqlite3",

@@ -3268,6 +3268,30 @@ class SchedulePreparationIn(BaseModel):
     document_ids: list[int] | None = Field(None, max_length=100)
     contact_ids: list[int] | None = Field(None, max_length=100)
     reminder: dict | None = None
+class ScheduleMeetingIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    starts_at: str = Field(min_length=10, max_length=40)
+    ends_at: str = Field(min_length=10, max_length=40)
+    assignee: int | None = None
+    location: str = Field("", max_length=300)
+    notes: str = Field("", max_length=10000)
+    priority: str = Field("normal", pattern=r"^(low|normal|high|urgent)$")
+    related_hearing_id: int | None = Field(None, gt=0)
+class ScheduleContactIn(BaseModel):
+    name: str = Field(min_length=1,max_length=200)
+    role: str = Field("",max_length=100)
+    phone: str = Field("",max_length=40)
+    email: str = Field("",max_length=200)
+    notes: str = Field("",max_length=4000)
+class ScheduleMeetingPatch(BaseModel):
+    title: str | None = Field(None,min_length=1,max_length=200)
+    starts_at: str | None = Field(None,min_length=10,max_length=40)
+    ends_at: str | None = Field(None,min_length=10,max_length=40)
+    assignee: int | None = None
+    location: str | None = Field(None,max_length=300)
+    notes: str | None = Field(None,max_length=10000)
+    priority: str | None = Field(None,pattern=r"^(low|normal|high|urgent)$")
+    status: str | None = Field(None,pattern=r"^(scheduled|completed|cancelled)$")
 class MemberIn(BaseModel): user_id: int; role: str = Field(pattern=ROLES)
 class LegalReviewEventIn(BaseModel):
     review_type: str = Field(pattern=r"^(source_authenticity|extraction_quality|legal_status|amendment_history|licensing|lawyer_approval)$")
@@ -8162,8 +8186,75 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
         if assignee_id is not None and kind == "hearing": q += " AND s.created_by=?"; p.append(assignee_id)
         if priority and kind == "hearing": q += " AND COALESCE(s.priority,'normal')=?"; p.append(priority)
         items.extend(dict(r) for r in c.execute(q, p).fetchall())
-    items.sort(key=lambda x: (x["activity_date"] or "", {"deadline": 0, "hearing": 1, "task": 2}.get(x["activity_type"], 9), x["id"]), reverse=True)
+    if "meeting" in types:
+        q = "SELECT 'meeting' AS activity_type,m.id,m.case_id,cs.title AS case_title,m.title,m.starts_at AS activity_date,m.status,m.assignee AS assignee_id,NULL AS decision,m.notes AS official_note,cs.court,cs.stage AS litigation_stage FROM schedule_meetings m JOIN cases cs ON cs.id=m.case_id WHERE " + base + " AND m.starts_at BETWEEN ? AND ?"
+        p = [*params, start, end]
+        if status: q += " AND m.status=?"; p.append(status)
+        if assignee_id is not None: q += " AND m.assignee=?"; p.append(assignee_id)
+        if priority: q += " AND m.priority=?"; p.append(priority)
+        items.extend(dict(r) for r in c.execute(q,p).fetchall())
+    items.sort(key=lambda x: (x["activity_date"] or "", {"deadline": 0, "hearing": 1, "meeting": 2, "task": 3}.get(x["activity_type"], 9), x["id"]), reverse=True)
     return {"items": items[offset:offset + limit], "offset": offset, "limit": limit, "total": len(items)}
+
+
+@app.get("/cases/{cid}/meetings")
+def list_schedule_meetings(cid: int, u: dict = Depends(user)):
+    c=conn(); need(c,u,cid)
+    return [dict(r) for r in c.execute("SELECT * FROM schedule_meetings WHERE case_id=? ORDER BY starts_at DESC,id DESC LIMIT 500",(cid,)).fetchall()]
+
+
+@app.post("/cases/{cid}/meetings",status_code=201)
+@rollback_tenant_transaction_on_error
+def create_schedule_meeting(cid:int,b:ScheduleMeetingIn,u:dict=Depends(user)):
+    c=conn(); need(c,u,cid)
+    if b.ends_at < b.starts_at: raise HTTPException(422,"meeting end must follow its start")
+    if b.assignee is not None and not c.execute("SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.case_id=? AND m.user_id=? AND u.firm_id=? AND u.active=1",(cid,b.assignee,u["firm_id"])).fetchone(): raise HTTPException(422,"assignee must be an active case member")
+    if b.related_hearing_id is not None and not c.execute("SELECT 1 FROM sessions WHERE id=? AND case_id=?",(b.related_hearing_id,cid)).fetchone(): raise HTTPException(404,"hearing not found")
+    cur=c.execute("INSERT INTO schedule_meetings(case_id,created_by,assignee,title,starts_at,ends_at,location,notes,priority,related_hearing_id) VALUES(?,?,?,?,?,?,?,?,?,?)",(cid,u["id"],b.assignee,b.title.strip(),b.starts_at,b.ends_at,b.location,b.notes,b.priority,b.related_hearing_id))
+    log(c,cid,u["name"],"إضافة اجتماع"); c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",(u["firm_id"],u["id"],f"schedule_meeting_created:{cid}:{cur.lastrowid}")); c.commit()
+    return dict(c.execute("SELECT * FROM schedule_meetings WHERE id=?",(cur.lastrowid,)).fetchone())
+
+
+@app.patch("/cases/{cid}/meetings/{meeting_id}")
+@rollback_tenant_transaction_on_error
+def patch_schedule_meeting(cid:int,meeting_id:int,b:ScheduleMeetingPatch,u:dict=Depends(user)):
+    c=conn(); need(c,u,cid,lead=True); row=c.execute("SELECT * FROM schedule_meetings WHERE id=? AND case_id=?",(meeting_id,cid)).fetchone()
+    if not row: raise HTTPException(404,"meeting not found")
+    values=b.model_dump(exclude_unset=True)
+    if not values: raise HTTPException(422,"meeting changes required")
+    starts=values.get("starts_at",row["starts_at"]); ends=values.get("ends_at",row["ends_at"])
+    if ends < starts: raise HTTPException(422,"meeting end must follow its start")
+    allowed=set(ScheduleMeetingPatch.model_fields)
+    c.execute("UPDATE schedule_meetings SET title=?,starts_at=?,ends_at=?,assignee=?,location=?,notes=?,priority=?,status=? WHERE id=? AND case_id=?",(values.get("title",row["title"]),starts,ends,values.get("assignee",row["assignee"]),values.get("location",row["location"]),values.get("notes",row["notes"]),values.get("priority",row["priority"]),values.get("status",row["status"]),meeting_id,cid)); c.commit()
+    return {"ok":True}
+
+
+@app.delete("/cases/{cid}/meetings/{meeting_id}")
+@rollback_tenant_transaction_on_error
+def delete_schedule_meeting(cid:int,meeting_id:int,u:dict=Depends(user)):
+    c=conn(); need(c,u,cid,lead=True)
+    changed=c.execute("DELETE FROM schedule_meetings WHERE id=? AND case_id=?",(meeting_id,cid)).rowcount
+    if not changed: raise HTTPException(404,"meeting not found")
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",(u["firm_id"],u["id"],f"schedule_meeting_deleted:{cid}:{meeting_id}")); c.commit(); return {"ok":True}
+
+
+@app.get("/cases/{cid}/schedule-contacts")
+def list_schedule_contacts(cid:int,u:dict=Depends(user)):
+    c=conn(); need(c,u,cid); return [dict(r) for r in c.execute("SELECT * FROM schedule_contacts WHERE case_id=? ORDER BY name,id LIMIT 500",(cid,)).fetchall()]
+
+
+@app.post("/cases/{cid}/schedule-contacts",status_code=201)
+@rollback_tenant_transaction_on_error
+def create_schedule_contact(cid:int,b:ScheduleContactIn,u:dict=Depends(user)):
+    c=conn(); need(c,u,cid); cur=c.execute("INSERT INTO schedule_contacts(case_id,name,role,phone,email,notes,created_by) VALUES(?,?,?,?,?,?,?)",(cid,b.name.strip(),b.role,b.phone,b.email,b.notes,u["id"])); c.commit(); return dict(c.execute("SELECT * FROM schedule_contacts WHERE id=?",(cur.lastrowid,)).fetchone())
+
+
+@app.delete("/cases/{cid}/schedule-contacts/{contact_id}")
+@rollback_tenant_transaction_on_error
+def delete_schedule_contact(cid:int,contact_id:int,u:dict=Depends(user)):
+    c=conn(); need(c,u,cid,lead=True); changed=c.execute("DELETE FROM schedule_contacts WHERE id=? AND case_id=?",(contact_id,cid)).rowcount
+    if not changed: raise HTTPException(404,"contact not found")
+    c.commit(); return {"ok":True}
 
 
 @app.get("/api/schedule/preferences")
