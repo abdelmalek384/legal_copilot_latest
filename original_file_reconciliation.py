@@ -148,14 +148,13 @@ def reconcile_original_file_storage(
     raw_root = Path(object_root).expanduser()
     if raw_root.is_symlink():
         raise ValueError("object storage root must not be a symbolic link")
-    root = raw_root.resolve()
+    root = raw_root.absolute() if os.name == "nt" else raw_root.resolve()
     if not root.exists() or not root.is_dir():
         raise ValueError("object storage root must be an existing directory")
 
     findings: list[ReconciliationFinding] = []
     expected: dict[tuple[int, str, str], tuple[str, int, str]] = {}
     checked_rows = 0
-    checked_objects = 0
     databases = list(tenant_databases)
     seen_firms: set[int] = set()
 
@@ -239,6 +238,73 @@ def reconcile_original_file_storage(
             connection.close()
 
     observed: set[tuple[int, str, str]] = set()
+    if os.name == "nt":
+        _scan_windows(root, seen_firms, expected, observed, findings)
+    else:
+        _scan_posix(root, seen_firms, expected, observed, findings)
+    checked_objects = len(observed)
+
+    for (firm_id, object_id, suffix), (_, _, state) in expected.items():
+        if (firm_id, object_id, suffix) in observed:
+            continue
+        if suffix == "staged":
+            # A staged record may already have its final blob after a crash between
+            # filesystem finalization and the metadata state transition.
+            if (firm_id, object_id, "blob") in observed:
+                continue
+        if suffix == "blob" and state == "staged" and (firm_id, object_id, "staged") in observed:
+            continue
+        findings.append(ReconciliationFinding(
+            "missing_object", firm_id, object_id,
+            f"metadata state '{state}' has no expected {suffix} file",
+        ))
+
+    findings.sort(key=lambda item: (
+        item.firm_id if item.firm_id is not None else 0,
+        item.code, item.object_id or "",
+    ))
+    return ReconciliationReport(
+        checked_databases=len(databases),
+        checked_metadata_rows=checked_rows,
+        checked_objects=checked_objects,
+        findings=tuple(findings),
+    )
+
+
+def _scan_windows(root, seen_firms, expected, observed, findings):
+    from windows_objects import inventory, stream
+    firms = set()
+    try:
+        for folder, leaf, handle in inventory(root, staged=True, firms=firms):
+            firm_id = int(folder[5:])
+            object_id, suffix = leaf.split(".")
+            key = firm_id, object_id, suffix
+            observed.add(key)
+            def report(code):
+                findings.append(ReconciliationFinding(code, firm_id, object_id, code.replace("_", " ")))
+            if key not in expected:
+                report("orphaned_object")
+                continue
+            digest, size, state = expected[key]
+            with stream(handle) as source:
+                data = source.read(_MAX_RECONCILIATION_OBJECT_BYTES + 1)
+            if len(data) > _MAX_RECONCILIATION_OBJECT_BYTES:
+                report("object_size_limit_exceeded")
+                continue
+            if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+                report("object_integrity_mismatch")
+            if suffix == "staged":
+                report("staged_upload_requires_review" if state == "staged" else "unexpected_staged_copy")
+            elif state == "staged":
+                report("finalized_object_state_not_committed")
+    except OSError as exc:
+        raise ValueError("Unsafe Windows original inventory") from exc
+    for firm_id in firms - seen_firms:
+        findings.append(ReconciliationFinding("unknown_firm_namespace", firm_id, None,
+                                              "No trusted tenant database for namespace"))
+
+
+def _scan_posix(root, seen_firms, expected, observed, findings):
     directory_flags = (
         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
         | getattr(os, "O_CLOEXEC", 0)
@@ -315,7 +381,6 @@ def reconcile_original_file_storage(
                                 continue
                             key = (firm_id, object_id, suffix[1:])
                             observed.add(key)
-                            checked_objects += 1
                             metadata = expected.get(key)
                             if metadata is None:
                                 findings.append(ReconciliationFinding(
@@ -365,29 +430,3 @@ def reconcile_original_file_storage(
                     os.close(firm_fd)
     finally:
         os.close(root_fd)
-
-    for (firm_id, object_id, suffix), (_, _, state) in expected.items():
-        if (firm_id, object_id, suffix) in observed:
-            continue
-        if suffix == "staged":
-            # A staged record may already have its final blob after a crash between
-            # filesystem finalization and the metadata state transition.
-            if (firm_id, object_id, "blob") in observed:
-                continue
-        if suffix == "blob" and state == "staged" and (firm_id, object_id, "staged") in observed:
-            continue
-        findings.append(ReconciliationFinding(
-            "missing_object", firm_id, object_id,
-            f"metadata state '{state}' has no expected {suffix} file",
-        ))
-
-    findings.sort(key=lambda item: (
-        item.firm_id if item.firm_id is not None else 0,
-        item.code, item.object_id or "",
-    ))
-    return ReconciliationReport(
-        checked_databases=len(databases),
-        checked_metadata_rows=checked_rows,
-        checked_objects=checked_objects,
-        findings=tuple(findings),
-    )

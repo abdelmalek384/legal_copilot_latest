@@ -211,6 +211,10 @@ def _sha256(path: Path) -> str:
 
 def _object_root_path(value: str | Path, tenant_root: Path, control_path: Path, corpus_path: Path) -> Path:
     raw = Path(value).expanduser()
+    if os.name == "nt":
+        raw = raw.absolute()
+        if any(part.is_junction() or part.is_symlink() for part in (raw,*raw.parents)):
+            raise DatabaseBundleError("Reparse point in original storage path")
     if raw.is_symlink():
         raise DatabaseBundleError("Original-object storage root must not be a symlink")
     resolved = raw.resolve()
@@ -371,6 +375,12 @@ def _copy_original_objects(
     ]
     expected: set[str] = set()
     namespace_name = "firm-" + str(firm_id)
+    if active_rows and os.name == "nt":
+        from windows_objects import copy_objects
+        try:
+            return copy_objects(object_root, firm_id, active_rows, payload)
+        except (ValueError, OSError) as exc:
+            raise DatabaseBundleError("Unsafe or inconsistent Windows originals") from exc
     if active_rows:
         if (
             not getattr(os, "O_DIRECTORY", 0)
@@ -563,6 +573,13 @@ def _scan_original_object_root(object_root: Path) -> set[str]:
         raise DatabaseBundleError("Original-object storage root could not be inspected") from exc
     if not stat.S_ISDIR(root_before.st_mode):
         raise DatabaseBundleError("Original-object storage root must be a real directory")
+
+    if os.name == "nt":
+        from windows_objects import inventory
+        try:
+            return {f"{folder}/{leaf}" for folder, leaf, _ in inventory(object_root)}
+        except (ValueError, OSError) as exc:
+            raise DatabaseBundleError("Unsafe Windows original inventory") from exc
 
     found: set[str] = set()
     if (

@@ -41,6 +41,16 @@ class LocalPrivateObjectStore:
         if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
             raise ValueError("max_bytes must be a positive integer")
         raw_root = Path(root).expanduser().absolute()
+        if os.name == "nt":
+            from windows_objects import pinned, inspect
+            try:
+                with pinned(raw_root, create=True) as handle:
+                    self._root_identity = inspect(handle, True)
+            except (OSError, ValueError) as exc:
+                raise ObjectStorageError("Unsafe Windows storage root") from exc
+            self.root = raw_root
+            self.max_bytes = max_bytes
+            return
         if raw_root.is_symlink():
             raise ObjectStorageError("object storage root must not be a symbolic link")
         # Resolve trusted parent aliases (for example macOS /var -> /private/var)
@@ -192,6 +202,9 @@ class LocalPrivateObjectStore:
         object_id = uuid.uuid4().hex
         staged_name = object_id + ".staged"
         final_name = object_id + ".blob"
+        if os.name == "nt":
+            from windows_objects import operate
+            return operate(self, firm_id, object_id, "stage", data)
         root_fd, namespace_fd = self._open_firm_directory(firm_id, create=True)
         descriptor = None
         created = False
@@ -235,6 +248,9 @@ class LocalPrivateObjectStore:
         object_id = self._validate_object_id(object_id)
         staged_name = object_id + ".staged"
         final_name = object_id + ".blob"
+        if os.name == "nt":
+            from windows_objects import operate
+            return operate(self, firm_id, object_id, "finalize")
         root_fd, namespace_fd = self._open_firm_directory(firm_id, create=False)
         try:
             before = self._stat_at(namespace_fd, staged_name)
@@ -302,6 +318,9 @@ class LocalPrivateObjectStore:
     def open(self, firm_id: int, object_id: str) -> BinaryIO:
         """Open a finalized regular file relative to a pinned firm namespace."""
         object_id = self._validate_object_id(object_id)
+        if os.name == "nt":
+            from windows_objects import operate
+            return operate(self, firm_id, object_id, "blob")
         root_fd, namespace_fd = self._open_firm_directory(firm_id, create=False)
         descriptor = None
         try:
@@ -328,6 +347,9 @@ class LocalPrivateObjectStore:
     def object_presence(self, firm_id: int, object_id: str) -> tuple[bool, bool]:
         """Return staged/final presence without following namespace or object links."""
         object_id = self._validate_object_id(object_id)
+        if os.name == "nt":
+            from windows_objects import operate
+            return operate(self, firm_id, object_id, "presence")
         root_fd, namespace_fd = self._open_firm_directory(firm_id, create=False)
         try:
             presence = []
@@ -353,6 +375,14 @@ class LocalPrivateObjectStore:
         object_id = self._validate_object_id(object_id)
         if state not in {"staged", "blob"}:
             raise ValueError("invalid object state")
+        if os.name == "nt":
+            from windows_objects import operate
+            try:
+                with operate(self, firm_id, object_id, state) as handle:
+                    data = handle.read(expected_size + 1)
+                    return len(data) == expected_size and hashlib.sha256(data).hexdigest() == expected_sha256
+            except (ObjectStorageError, OSError):
+                return False
         root_fd, namespace_fd = self._open_firm_directory(firm_id, create=False)
         descriptor = None
         try:
@@ -403,6 +433,9 @@ class LocalPrivateObjectStore:
     def delete(self, firm_id: int, object_id: str) -> bool:
         """Delete staged/final names relative to a pinned namespace; caller enforces holds."""
         object_id = self._validate_object_id(object_id)
+        if os.name == "nt":
+            from windows_objects import operate
+            return operate(self, firm_id, object_id, "delete")
         root_fd, namespace_fd = self._open_firm_directory(firm_id, create=False)
         removed = False
         try:
