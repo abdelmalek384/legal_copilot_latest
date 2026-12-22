@@ -1580,12 +1580,14 @@ def llm(prompt):
         firm_cfg = _active_research_provider_config()
     except (NameError, sqlite3.Error):
         firm_cfg = None
+    if not firm_cfg and _separate_runtime_enabled() and _active_firm_context.get():
+        return None
     if firm_cfg:
         if not firm_cfg.get("external_processing_approved"):
             return None
         if not _safe_llm_endpoint(firm_cfg.get("endpoint")):
             return None
-        tenant=conn(); firm_id=_active_research_firm_id.get()
+        tenant=conn(); firm_id=firm_cfg["firm_id"]
         current_month=_cairo_today().strftime("%Y-%m")
         tenant.execute("UPDATE firm_research_config SET monthly_used=0,usage_month=? WHERE firm_id=? AND usage_month!=?",(current_month,firm_id,current_month))
         reserved=tenant.execute("UPDATE firm_research_config SET monthly_used=monthly_used+1 WHERE firm_id=? AND (monthly_limit=0 OR monthly_used<monthly_limit)",(firm_id,)).rowcount
@@ -1621,11 +1623,29 @@ def _research_config_key():
     except Exception: return None
 
 
+def _provider_endpoint_allowed(provider, endpoint):
+    if provider == "local":
+        return endpoint in {
+            "http://127.0.0.1:11434/v1/chat/completions",
+            "http://127.0.0.1:1234/v1/chat/completions",
+        }
+    if provider == "claude":
+        return endpoint == "https://api.anthropic.com/v1/messages"
+    return provider == "gemini" and bool(re.fullmatch(
+        r"https://generativelanguage\.googleapis\.com/v1beta/models/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*:generateContent",
+        endpoint))
+
+
 def _active_research_provider_config():
-    firm_id=_active_research_firm_id.get()
+    context = _active_firm_context.get()
+    firm_id = context.firm_id if context else _active_research_firm_id.get()
     if not firm_id: return None
     row=conn().execute("SELECT * FROM firm_research_config WHERE firm_id=?",(firm_id,)).fetchone()
     if not row or row["provider"]=="offline" or not row["external_processing_approved"]: return None
+    if not _provider_endpoint_allowed(row["provider"], row["endpoint"]):
+        return None
+    if row["provider"] != "local" and not row["encrypted_api_key"]:
+        return None
     result=dict(row); key=_research_config_key()
     if result["encrypted_api_key"]:
         if key is None: return None
@@ -4221,8 +4241,8 @@ class ResearchConfigIn(BaseModel):
 
 @app.get("/admin/research-config")
 def get_research_config(u:dict=Depends(user)):
-    require_admin(u); row=conn().execute("SELECT provider,model,endpoint,external_processing_approved,monthly_limit,monthly_used,encrypted_api_key FROM firm_research_config WHERE firm_id=?",(u["firm_id"],)).fetchone()
-    return dict(row) | {"api_key_masked": bool(row["encrypted_api_key"])} if row else {"provider":"offline","model":"","endpoint":"","external_processing_approved":False,"monthly_limit":0,"monthly_used":0,"api_key_masked":False}
+    require_admin(u); row=conn().execute("SELECT provider,model,endpoint,external_processing_approved,monthly_limit,monthly_used,(encrypted_api_key != '') AS api_key_masked FROM firm_research_config WHERE firm_id=?",(u["firm_id"],)).fetchone()
+    return dict(row) | {"api_key_masked": bool(row["api_key_masked"])} if row else {"provider":"offline","model":"","endpoint":"","external_processing_approved":False,"monthly_limit":0,"monthly_used":0,"api_key_masked":False}
 
 
 @app.put("/admin/research-config")
@@ -4230,7 +4250,20 @@ def get_research_config(u:dict=Depends(user)):
 def put_research_config(b:ResearchConfigIn,u:dict=Depends(user)):
     require_admin(u); key=_research_config_key()
     if b.api_key and key is None: raise HTTPException(503,"research encryption key is unavailable")
-    c=conn(); old=c.execute("SELECT encrypted_api_key FROM firm_research_config WHERE firm_id=?",(u["firm_id"],)).fetchone(); encrypted=(Fernet(key).encrypt(b.api_key.encode()).decode() if b.api_key else ("" if b.remove_key else (old[0] if old else "")))
+    if b.provider != "offline" and not _provider_endpoint_allowed(b.provider, b.endpoint):
+        raise HTTPException(422, "unsupported research endpoint")
+    if b.api_key and (b.remove_key or b.provider in ("offline", "local")):
+        raise HTTPException(422, "invalid credential operation")
+    if b.provider == "offline" and (b.endpoint or b.external_processing_approved):
+        raise HTTPException(422, "offline configuration requires an empty endpoint and no consent")
+    c = conn()
+    old = c.execute("SELECT provider,encrypted_api_key FROM firm_research_config WHERE firm_id=?",
+                    (u["firm_id"],)).fetchone()
+    encrypted = ""
+    if b.api_key:
+        encrypted = Fernet(key).encrypt(b.api_key.encode()).decode()
+    elif old and old["provider"] == b.provider and not b.remove_key:
+        encrypted = old["encrypted_api_key"]
     c.execute("INSERT INTO firm_research_config(firm_id,provider,model,endpoint,encrypted_api_key,external_processing_approved,monthly_limit) VALUES(?,?,?,?,?,?,?) ON CONFLICT(firm_id) DO UPDATE SET provider=excluded.provider,model=excluded.model,endpoint=excluded.endpoint,encrypted_api_key=excluded.encrypted_api_key,external_processing_approved=excluded.external_processing_approved,monthly_limit=excluded.monthly_limit,updated_at=datetime('now')",(u["firm_id"],b.provider,b.model,b.endpoint,encrypted,int(b.external_processing_approved),b.monthly_limit)); c.commit(); return {"ok":True,"api_key_masked":bool(encrypted)}
 
 
@@ -11513,7 +11546,7 @@ def _knowledge_sources(c, question, firm_id):
     return {str(h["id"]): {**{k: h.get(k) for k in
             ("id", "citation", "source_id", "document_version_id", "page", "ref")},
             "sha256": sha(h["text"])} for h in hits
-            if h.get("verified") and h.get("citation") and h.get("text")
+            if h.get("verified") is True and h.get("source_status") == STATUS_VERIFIED and h.get("citation") and h.get("text")
             and h.get("case_id") is None and h.get("document_version_id")}
 
 

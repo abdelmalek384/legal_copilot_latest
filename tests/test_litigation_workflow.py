@@ -108,13 +108,55 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()
 
+    def test_provider_consent_quota_and_credentials(self):
+        from unittest.mock import patch
+        path = "/admin/research-config"
+        def save(**extra):
+            config = dict(provider="claude", model="fixture", monthly_limit=1,
+                          endpoint="https://api.anthropic.com/v1/messages")
+            return self._mutate(self.client_a, "put", path, json=config | extra)
+        def request():
+            cid = self._mutate(self.client_a, "post", "/research/conversations").json()["id"]
+            response = self._mutate(self.client_a, "post", f"/research/conversations/{cid}/messages",
+                                    json={"message":"fictional question"})
+            self.assertEqual(response.status_code, 200, response.text)
+        hit = dict(cos=1, score=1, ref="fixture", text="fictional", verified=True,
+                   source_status=app.STATUS_VERIFIED, in_force=True)
+        with patch.dict(os.environ, RESEARCH_CONFIG_ENCRYPTION_KEY=app.Fernet.generate_key().decode()), \
+                patch.object(app, "search", return_value=[hit]), \
+                patch.object(app, "_safe_llm_endpoint", return_value=True), \
+                patch.object(app, "_llm_open") as transport:
+            transport.return_value.read.return_value = b'{"content":[{"text":"fictional [1]"}]}'
+            self.assertEqual(save(endpoint="http://169.254.169.254/").status_code, 422)
+            self.assertEqual(save(api_key="fictional-key").status_code, 200)
+            request()
+            transport.assert_not_called()
+            self.assertEqual(save(external_processing_approved=True).status_code, 200)
+            self.assertNotIn("encrypted_api_key", self.client_a.get(path).text)
+            self.assertFalse(self.client_b.get(path).json()["api_key_masked"])
+            request()
+            request()
+            transport.assert_called_once()
+            self.assertEqual(transport.call_args.args[0].get_header("X-api-key"), "fictional-key")
+            self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
+            from concurrent.futures import ThreadPoolExecutor
+            from datetime import date
+            with patch.object(app, "_cairo_today", return_value=date(2099, 1, 1)):
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    futures = [pool.submit(request) for _ in range(2)]
+                    for future in futures:
+                        future.result()
+                self.assertEqual(transport.call_count, 2)
+                self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
+            self.assertFalse(save(remove_key=True).json()["api_key_masked"])
+
     def test_knowledge_review_reuse_and_evidence_change(self):
         from unittest.mock import patch
         def post(path, **kwargs):
             return self._mutate(self.client_a, "post", "/research/" + path, **kwargs)
         question = "إجراء تجريبي افتراضي"
         body = dict(question=question, answer="fictional", sources=[{"id": 7}])
-        hit = dict(id=7, verified=True, text="fixture", citation="fixture", document_version_id=4)
+        hit = dict(id=7, source_status=app.STATUS_VERIFIED, verified=True, text="fixture", citation="fixture", document_version_id=4)
         with patch.object(app, "search", return_value=[hit]), patch.object(app, "ask") as ask:
             response = post("knowledge", json=body)
             self.assertEqual(response.status_code, 201, response.text)
