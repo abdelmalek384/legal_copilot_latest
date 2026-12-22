@@ -2684,7 +2684,7 @@ _rate_limit_checks = 0
 
 def _rate_limit(request: Request):
     path = request.url.path
-    is_upload = path.startswith("/cases/") and path.endswith("/upload")
+    is_upload = (path.startswith("/cases/") and path.endswith("/upload")) or path == "/documents/library/import-text"
     is_research_message = (
         path.startswith("/research/conversations/")
         and path.endswith("/messages")
@@ -7728,6 +7728,7 @@ def search_accessible_document_text(
     limit: int = Query(default=40, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
     client_id: int | None = Query(default=None, ge=1),
+    include_library: bool = False,
     u: dict = Depends(user),
 ):
     """Search extracted chunks only in matters visible to the current firm user.
@@ -7774,6 +7775,8 @@ def search_accessible_document_text(
     )
     c.commit()
     return {
+        **({"library_items": _library_rows(c, u, q, client_id=client_id, limit=limit, offset=offset)}
+           if include_library else {}),
         "items": items,
         "total": total,
         "limit": limit,
@@ -11817,7 +11820,30 @@ def create_library_document(b: LibraryDocument, u: dict = Depends(user)):
         VALUES(?,?,?,?,?,?,?,?)
     """, (u["firm_id"], b.client_id, b.case_id, b.category, b.name, b.text,
           norm(b.name + " " + b.text), u["id"])).lastrowid
-    return _library_event(c, document_id, 1, b, u)
+    result = _library_event(c, document_id, 1, b, u)
+    _meter_firm_usage(u, "document_upload")
+    return result
+
+
+@app.post("/documents/library/import-text", status_code=201)
+def import_library_text(file: UploadFile, target: LibraryLocation = Depends(), u: dict = Depends(user)):
+    _library_target(conn(), target, u)
+    name = _sanitize_uploaded_filename(file.filename)
+    data = file.file.read(15_000_001)
+    if len(data) > 15_000_000:
+        raise HTTPException(413, "max 15 MB")
+    try:
+        text = extract(name, data)
+        if not _extracted_text_content(text):
+            raise HTTPException(422, "no readable text")
+        if len(text) > 300_000:
+            raise HTTPException(413, "library text exceeds 300000 characters")
+        document = LibraryDocument(**target.model_dump(), name=name, text=text)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(422, "unreadable file") from exc
+    return create_library_document(document, u) | {"original_file_retained": False, "verified": False}
 
 
 def _library_rows(c, u, query="", category="", client_id=None, case_id=None,

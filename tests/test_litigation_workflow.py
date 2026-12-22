@@ -214,6 +214,23 @@ class LitigationWorkflowTests(unittest.TestCase):
                 self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
             self.assertFalse(save(remove_key=True).json()["api_key_masked"])
 
+    def test_library_text_import_and_combined_search(self):
+        import io
+        from docx import Document
+        doc = Document()
+        doc.add_paragraph("fictional library evidence")
+        data = io.BytesIO()
+        doc.save(data)
+        path = "/documents/library/import-text?location=confidential&category=contract"
+        result = self._mutate(self.client_a, "post", path, files={"file":("test.docx", data.getvalue())})
+        self.assertEqual(result.status_code,201,result.text)
+        self.assertFalse(result.json()["original_file_retained"])
+        self.assertFalse(result.json()["verified"])
+        query = "/documents/search-text?q=fictional&include_library=true"
+        self.assertEqual(self.client_a.get(query).json()["library_items"][0]["id"], result.json()["id"])
+        self.assertEqual(self.client_b.get(query).json()["library_items"], [])
+        self.assertEqual(self._mutate(self.client_a, "post", path, files={"file":("bad.docx", b"broken")}).status_code,422)
+
     def test_library_permissions_and_movement(self):
         path = "/documents/library"
         def save(url, **body):

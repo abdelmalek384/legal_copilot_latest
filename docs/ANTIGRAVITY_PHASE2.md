@@ -69,13 +69,14 @@ A matter source carries id, document_id, case_id, citation, page, verified=false
 
 ## Library and original files
 
-Library records are text documents with their own IDs. They do not share IDs with retained original files. Use the library search alongside matter search. Never use a library ID in a matter attachment or extraction-review request.
+Library records are text documents with their own IDs. They do not share IDs with retained original files. Use include_library=true on GET /documents/search-text to receive a separate library_items list with the same limit and offset. The total counts matter hits only. Never use a library ID in a matter attachment or extraction-review request.
 
 | Method and path | Request and result |
 |---|---|
 | GET /clients | Accessible profiles and matters. Check can_edit before editing. |
 | POST /clients | Admin sends name and optional phone, email, address and notes. Returns profile with id. |
 | PUT /clients/{client_id} | Same profile fields. |
+| POST /documents/library/import-text | Multipart file (PDF or DOCX, up to 15 MB). Supply location, category and any destination ID as query parameters. Imports up to 300000 characters without OCR. Returns 201 with id, version, verified=false and original_file_retained=false. Keep the original separately. |
 | POST /documents/library | name (1–200), text (1–300000), location, category and destination ID as applicable. Returns 201 with id and version. |
 | GET /documents/library | Optional q (normalized title and body search), category, client_id, case_id, limit (1–100) and offset. Returns items with id, name, category, client_id, case_id and version. |
 | GET /documents/library/{document_id} | Same record plus text. Render as escaped text. Inaccessible records return 404. |
