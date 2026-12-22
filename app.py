@@ -1590,7 +1590,12 @@ def llm(prompt):
         tenant=conn(); firm_id=firm_cfg["firm_id"]
         current_month=_cairo_today().strftime("%Y-%m")
         tenant.execute("UPDATE firm_research_config SET monthly_used=0,usage_month=? WHERE firm_id=? AND usage_month!=?",(current_month,firm_id,current_month))
-        reserved=tenant.execute("UPDATE firm_research_config SET monthly_used=monthly_used+1 WHERE firm_id=? AND (monthly_limit=0 OR monthly_used<monthly_limit)",(firm_id,)).rowcount
+        reserved = tenant.execute("""
+            UPDATE firm_research_config SET monthly_used=monthly_used+1
+            WHERE firm_id=? AND external_processing_approved=1 AND provider=? AND endpoint=?
+            AND model=? AND encrypted_api_key=? AND (monthly_limit=0 OR monthly_used<monthly_limit)
+        """, (firm_id, firm_cfg["provider"], firm_cfg["endpoint"], firm_cfg["model"],
+              firm_cfg["encrypted_api_key"])).rowcount
         if not reserved: tenant.commit(); return None
         tenant.commit()
         try:
@@ -4257,6 +4262,11 @@ def put_research_config(b:ResearchConfigIn,u:dict=Depends(user)):
     if b.provider == "offline" and (b.endpoint or b.external_processing_approved):
         raise HTTPException(422, "offline configuration requires an empty endpoint and no consent")
     c = conn()
+    if b.api_key is not None and not re.fullmatch(r"[!-~]+", b.api_key):
+        raise HTTPException(422, "invalid credential")
+    # Serialize read/retain/write so a concurrent settings save cannot resurrect a removed key.
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
     old = c.execute("SELECT provider,encrypted_api_key FROM firm_research_config WHERE firm_id=?",
                     (u["firm_id"],)).fetchone()
     encrypted = ""
@@ -4264,7 +4274,16 @@ def put_research_config(b:ResearchConfigIn,u:dict=Depends(user)):
         encrypted = Fernet(key).encrypt(b.api_key.encode()).decode()
     elif old and old["provider"] == b.provider and not b.remove_key:
         encrypted = old["encrypted_api_key"]
-    c.execute("INSERT INTO firm_research_config(firm_id,provider,model,endpoint,encrypted_api_key,external_processing_approved,monthly_limit) VALUES(?,?,?,?,?,?,?) ON CONFLICT(firm_id) DO UPDATE SET provider=excluded.provider,model=excluded.model,endpoint=excluded.endpoint,encrypted_api_key=excluded.encrypted_api_key,external_processing_approved=excluded.external_processing_approved,monthly_limit=excluded.monthly_limit,updated_at=datetime('now')",(u["firm_id"],b.provider,b.model,b.endpoint,encrypted,int(b.external_processing_approved),b.monthly_limit)); c.commit(); return {"ok":True,"api_key_masked":bool(encrypted)}
+    c.execute("INSERT INTO firm_research_config(firm_id,provider,model,endpoint,encrypted_api_key,external_processing_approved,monthly_limit) VALUES(?,?,?,?,?,?,?) ON CONFLICT(firm_id) DO UPDATE SET provider=excluded.provider,model=excluded.model,endpoint=excluded.endpoint,encrypted_api_key=excluded.encrypted_api_key,external_processing_approved=excluded.external_processing_approved,monthly_limit=excluded.monthly_limit,updated_at=datetime('now')",(u["firm_id"],b.provider,b.model,b.endpoint,encrypted,int(b.external_processing_approved),b.monthly_limit))
+    event = "research_config_updated"
+    if b.api_key:
+        event = "research_key_rotated" if old and old["encrypted_api_key"] else "research_key_set"
+    elif old and old["encrypted_api_key"] and not encrypted:
+        event = "research_key_removed"
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
+              (u["firm_id"], u["id"], event))
+    c.commit()
+    return {"ok": True, "api_key_masked": bool(encrypted)}
 
 
 @app.post("/admin/research-config/test")

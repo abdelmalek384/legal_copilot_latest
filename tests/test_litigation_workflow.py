@@ -148,6 +148,30 @@ class LitigationWorkflowTests(unittest.TestCase):
             else:
                 self.assertEqual(preview.content, buf.getvalue())
 
+    def test_provider_rotation_and_nonadmin_denial(self):
+        from unittest.mock import patch
+        path = "/admin/research-config"
+        uid = self.runtime.create_global_identity("Fixture","ai@example.test",app.hash_pw("Fixture-AI-2026!"))
+        self.runtime.create_firm_membership(uid,self.firm_a,"lawyer")
+        with TestClient(app.app) as lawyer:
+            self._login(lawyer,"ai@example.test","Fixture-AI-2026!")
+            self.assertEqual(lawyer.get(path).status_code, 403)
+            self.assertEqual(self._mutate(lawyer,"put",path,json={"provider":"offline"}).status_code,403)
+            self.assertEqual(self._mutate(lawyer,"post",path+"/test").status_code,403)
+        key = app.Fernet.generate_key()
+        c = self.runtime.firm_connection(self.runtime.resolve_context(self.user_a,self.firm_a))
+        with patch.dict(os.environ, RESEARCH_CONFIG_ENCRYPTION_KEY=key.decode()):
+            for token in ("fictional-first", "fictional-replacement"):
+                saved = self._mutate(self.client_a, "put", path, json=dict(provider="claude",
+                    endpoint="https://api.anthropic.com/v1/messages", api_key=token, model="fixture"))
+                self.assertEqual(saved.status_code,200,saved.text)
+                self.assertNotIn(token, saved.text + self.client_a.get(path).text)
+                encrypted = c.execute("SELECT encrypted_api_key FROM firm_research_config").fetchone()[0]
+                self.assertNotIn(token, encrypted)
+                self.assertEqual(app.Fernet(key).decrypt(encrypted.encode()).decode(), token)
+            self.assertEqual(c.execute("SELECT count(*) FROM security_audit_events "
+                                       "WHERE event='research_key_rotated'").fetchone()[0], 1)
+
     def test_provider_consent_quota_and_credentials(self):
         from unittest.mock import patch
         path = "/admin/research-config"
