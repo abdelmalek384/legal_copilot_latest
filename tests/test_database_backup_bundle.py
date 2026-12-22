@@ -124,7 +124,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                         quiesced=True, keep=invalid_keep,
                     )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_encrypted_bundle_restores_control_corpus_and_each_firm(self):
         with self.assertRaises(DatabaseBundleError):
             create_backup_bundle(self.runtime, self.cipher, self.backup_dir)
@@ -176,7 +176,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         )
         restored_runtime.close_current_thread()
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_original_object_inventory_rejects_dangling_and_nested_symlinks(self):
         from database_backup import _scan_original_object_root
 
@@ -198,7 +198,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             _scan_original_object_root(object_root)
 
     @unittest.skipUnless(os.name == "posix", "POSIX hard links are required")
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_original_object_inventory_rejects_hardlinked_files(self):
         from database_backup import _scan_original_object_root
 
@@ -212,7 +212,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(DatabaseBundleError, "unexpected object"):
             _scan_original_object_root(object_root)
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_original_object_inventory_rejects_root_directory_replacement(self):
         import os
         from unittest.mock import patch
@@ -246,7 +246,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 database_backup._scan_original_object_root(object_root)
 
     @unittest.skipUnless(os.name == "posix", "POSIX hard links are required")
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_backup_object_copy_rejects_external_hardlink(self):
         from database_backup import _copy_verified_original_object
 
@@ -257,7 +257,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         source.write_bytes(payload)
         os.link(source, outside)
 
-        with self.assertRaisesRegex(DatabaseBundleError, "single-link regular file"):
+        with self.assertRaisesRegex(DatabaseBundleError, "single-link regular non-symlink file"):
             _copy_verified_original_object(
                 source, target,
                 expected_size=len(payload),
@@ -267,7 +267,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertEqual(outside.read_bytes(), payload)
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_backup_object_copy_rejects_size_above_original_object_ceiling(self):
         from database_backup import _copy_verified_original_object
 
@@ -282,12 +282,22 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             )
         self.assertFalse(target.exists())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_backup_original_copy_rejects_root_directory_replacement(self):
         from unittest.mock import patch
         import database_backup
 
-        self._create_database(rows=[(self.object_id, self.payload, "ready")])
+        import sqlite3
+        self.db = self.root / "race.sqlite3"
+        self.firm_id, self.object_id, self.payload = self.firm_a, "b"*32, b"fictional"
+        db = sqlite3.connect(self.db)
+        try:
+            db.execute("CREATE TABLE original_file_objects(object_id,firm_id,storage_backend,sha256,byte_size,state)")
+            db.execute("INSERT INTO original_file_objects VALUES (?,?,'local',?,?,'ready')",
+                       (self.object_id, self.firm_id, hashlib.sha256(self.payload).hexdigest(), len(self.payload)))
+            db.commit()
+        finally:
+            db.close()
         object_root = self.root / "copy-root-race"
         namespace = object_root / f"firm-{self.firm_id}"
         namespace.mkdir(parents=True)
@@ -310,7 +320,10 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 swapped = True
             return real_open(path, flags, *args, **kwargs)
 
-        with patch.object(database_backup.os, "open", side_effect=swap_root_before_open):
+        with (
+            patch.object(database_backup.os, "open", new=swap_root_before_open),
+            patch.object(os, "supports_dir_fd", os.supports_dir_fd | {swap_root_before_open}),
+        ):
             with self.assertRaisesRegex(DatabaseBundleError, "root changed during backup"):
                 database_backup._copy_original_objects(
                     self.db, self.firm_id, object_root, payload
@@ -323,7 +336,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             self.payload,
         )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_backup_object_copy_hashes_the_same_no_follow_descriptor(self):
         from database_backup import _copy_verified_original_object
 
@@ -340,7 +353,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(), content)
         self.assertEqual(target.stat().st_mode & 0o777, 0o600)
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_backup_object_copy_stays_anchored_to_open_namespace(self):
         import os
         if os.open not in getattr(os, "supports_dir_fd", set()):
@@ -374,7 +387,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(), approved)
         self.assertEqual((outside / filename).read_bytes(), b"outside replacement")
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_backup_object_copy_rejects_symlink_substitution_before_open(self):
         import os
         from unittest.mock import patch
@@ -458,7 +471,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             _copy_s3_original_objects(snapshot, self.firm_a, store, payload)
         self.assertEqual(store.presence_calls, 0)
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_backup_rejects_purge_tombstones_without_actor_or_reason_for_local_and_s3(self):
         import sqlite3
         from database_backup import _copy_original_objects, _copy_s3_original_objects
@@ -497,7 +510,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                         snapshot, self.firm_a, NeverReadStore(), payload
                     )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_original_objects_restore_with_tenant_metadata_and_verified_bytes(self):
         import hashlib
         import app
@@ -562,7 +575,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(metadata["byte_size"], len(original))
         restored_runtime.close_current_thread()
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_backup_fails_closed_on_cross_firm_original_object_metadata(self):
         import app
         from original_file_storage import LocalPrivateObjectStore
@@ -604,7 +617,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             )
         self.assertEqual(list(self.backup_dir.glob("*.enc")), [])
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_recovery_drill_restores_and_exercises_active_firm_routing(self):
         from tools.run_database_recovery_drill import run_recovery_drill
 
@@ -711,7 +724,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             (staged / "control_plane.sqlite3").read_text(encoding="utf-8"), "staged"
         )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_publication_rejects_parent_directory_symlink_swap(self):
         import os
         import database_backup
@@ -752,7 +765,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertTrue((moved_parent / ".dbbundle-restore-stage" / "restored" / "control_plane.sqlite3").is_file())
         self.assertFalse((outside / "new-restore").exists())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_refuses_existing_target_and_wrong_encryption_key(self):
         bundle = create_backup_bundle(
             self.runtime, self.cipher, self.backup_dir, quiesced=True
@@ -767,7 +780,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         with self.assertRaises(DatabaseBundleError):
             restore_backup_bundle(bundle, Fernet(Fernet.generate_key()), self.root / "wrong-key")
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_symlinked_backup_input(self):
         bundle = self.backup_dir / "linked-backup.enc"
         target = self.backup_dir / "target.enc"
@@ -777,7 +790,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             restore_backup_bundle(bundle, self.cipher, self.root / "linked-restore")
         self.assertFalse((self.root / "linked-restore").exists())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_fifo_backup_input_without_blocking(self):
         import os
 
@@ -789,7 +802,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             restore_backup_bundle(fifo, self.cipher, self.root / "fifo-restore")
         self.assertFalse((self.root / "fifo-restore").exists())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_oversized_encrypted_input_before_reading(self):
         from unittest.mock import patch
         import database_backup
@@ -882,7 +895,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 {"folder", "folder/item.sqlite3"},
             )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_traversal_symlink_and_duplicate_zip_members(self):
         import warnings
 
@@ -911,7 +924,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 self.assertFalse(target.exists())
         self.assertFalse((self.root / "escape.txt").exists())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_checksum_tampering_even_with_valid_encryption(self):
         bundle = create_backup_bundle(
             self.runtime, self.cipher, self.backup_dir, quiesced=True
@@ -932,7 +945,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 tampered_bundle, self.cipher, self.root / "tampered-restore"
             )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_malformed_tenant_manifest_records(self):
         bundle = create_backup_bundle(
             self.runtime, self.cipher, self.backup_dir, quiesced=True
@@ -957,7 +970,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 malformed_bundle, self.cipher, self.root / "malformed-tenant-restore"
             )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_manifest_firm_status_drift(self):
         bundle = create_backup_bundle(
             self.runtime, self.cipher, self.backup_dir, quiesced=True
@@ -981,7 +994,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 drifted_bundle, self.cipher, self.root / "firm-status-drift-restore"
             )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_duplicate_manifest_json_keys(self):
         bundle = create_backup_bundle(
             self.runtime, self.cipher, self.backup_dir, quiesced=True
@@ -1007,7 +1020,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
                 ambiguous_bundle, self.cipher, self.root / "duplicate-manifest-restore"
             )
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_real_bundle_roundtrips_through_versioned_s3_archive_before_isolated_restore(self):
         import hashlib
         from database_backup import verify_backup_bundle
@@ -1108,7 +1121,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         finally:
             restored_runtime.close_current_thread()
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_verify_bundle_validates_all_profiles_without_retaining_plaintext(self):
         from database_backup import verify_backup_bundle
         bundle = create_backup_bundle(self.runtime, self.cipher, self.backup_dir, quiesced=True)
@@ -1121,7 +1134,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertFalse(result["plaintext_retained"])
         self.assertIn("not guaranteed secure erasure", result["warning"])
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_verify_bundle_rejects_wrong_key_without_persistent_restore(self):
         from database_backup import verify_backup_bundle
         bundle = create_backup_bundle(self.runtime, self.cipher, self.backup_dir, quiesced=True)
@@ -1130,7 +1143,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
             verify_backup_bundle(bundle, Fernet(Fernet.generate_key()))
         self.assertEqual({p.name for p in self.root.iterdir()}, before)
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_rejects_filesystem_root_as_target_parent(self):
         target = Path("/") / ("legal-copilot-restore-" + self.root.name)
         self.assertFalse(target.exists())
@@ -1229,7 +1242,7 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(list(self.backup_dir.glob("tenancy-*.dbbundle.enc")), [])
 
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    @unittest.skipUnless(sys.platform.startswith("linux") or sys.platform == "darwin", "requires Linux or macOS")
     def test_restore_preserves_disabled_firm_and_suspended_membership(self):
         from tenant_context import FirmContextError
 
