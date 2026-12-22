@@ -111,10 +111,10 @@ class LitigationWorkflowTests(unittest.TestCase):
     def test_existing_firm_database_migration_preserves_case_sessions_documents_and_membership(self):
         old_migrations = self.root / "old-migrations"
         shutil.copytree(ROOT / "migrations", old_migrations)
-        new_migration = old_migrations / "firm" / "0025_litigation_stages_and_hearing_history.sql"
-        new_migration.unlink(missing_ok=True)
-        (old_migrations / "firm" / "0026_unified_schedule_preferences.sql").unlink(missing_ok=True)
-        (old_migrations / "firm" / "0027_schedule_meetings.sql").unlink(missing_ok=True)
+        # Model the actual pre-Phase-2 historical schema as a strict prefix.
+        for migration in (old_migrations / "firm").glob("*.sql"):
+            if int(migration.name[:4]) > 24:
+                migration.unlink()
         database_root = self.root / "legacy-database"
         paths = (
             database_root / "control.sqlite3",
@@ -346,6 +346,24 @@ class LitigationWorkflowTests(unittest.TestCase):
         task=self._mutate(self.client_a,"post",f"/cases/{self.case_id}/tasks",json={"title":"Synthetic task"}).json()
         result=self._mutate(self.client_b,"put",f"/cases/{self.case_id}/schedule-preparation/task/{task.get('id',1)}",json={"document_ids":[doc_id]})
         self.assertEqual(result.status_code,404)
+
+    def test_meeting_contact_followup_and_print_export_contracts(self):
+        meeting=self._mutate(self.client_a,"post",f"/cases/{self.case_id}/meetings",json={"title":"Synthetic client meeting","starts_at":"2026-09-01T10:00:00Z","ends_at":"2026-09-01T11:00:00Z","priority":"high"})
+        self.assertEqual(meeting.status_code,201,meeting.text)
+        mid=meeting.json()["id"]
+        self.assertEqual(self.client_a.get(f"/cases/{self.case_id}/meetings").status_code,200)
+        self.assertEqual(self._mutate(self.client_a,"patch",f"/cases/{self.case_id}/meetings/{mid}",json={"status":"completed"}).status_code,200)
+        contact=self._mutate(self.client_a,"post",f"/cases/{self.case_id}/schedule-contacts",json={"name":"Synthetic witness"})
+        self.assertEqual(contact.status_code,201,contact.text)
+        self.assertEqual(self.client_a.get(f"/cases/{self.case_id}/schedule-contacts").status_code,200)
+        task=self._mutate(self.client_a,"post",f"/cases/{self.case_id}/tasks",json={"title":"Follow up","due":"2026-09-02","follow_up_of_type":"meeting","follow_up_of_id":mid})
+        self.assertEqual(task.status_code,200,task.text)
+        csv_response=self.client_a.get("/api/schedule/export.csv?start=2026-09-01&end=2026-09-30&activity_types=meeting")
+        self.assertEqual(csv_response.status_code,200,csv_response.text)
+        sheet=self.client_a.get("/api/hearings/print.html?start=2026-09-01&end=2026-09-30")
+        self.assertEqual(sheet.status_code,200,sheet.text); self.assertIn("dir='rtl'",sheet.text); self.assertIn("A4 landscape",sheet.text)
+        self.assertEqual(self._mutate(self.client_a,"delete",f"/cases/{self.case_id}/schedule-contacts/{contact.json()['id']}").status_code,200)
+        self.assertEqual(self._mutate(self.client_a,"delete",f"/cases/{self.case_id}/meetings/{mid}").status_code,200)
 
 
 if __name__ == "__main__":

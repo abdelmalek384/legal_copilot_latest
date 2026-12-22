@@ -3251,6 +3251,9 @@ class AdjournmentIn(BaseModel):
         return value
 class TaskIn(BaseModel):
     title: str = Field(min_length=1, max_length=300); assignee: int | None = None; due: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    priority: str = Field("normal", pattern=r"^(low|normal|high|urgent)$")
+    follow_up_of_type: str | None = Field(None, pattern=r"^(hearing|meeting)$")
+    follow_up_of_id: int | None = Field(None, gt=0)
     _valid_due = field_validator("due")(validate_calendar_date)
 class SchedulePreferencesIn(BaseModel):
     preferred_view: str = Field("calendar", pattern=r"^(calendar|cards|list)$")
@@ -8079,7 +8082,10 @@ def new_task(cid: int, b: TaskIn, u: dict = Depends(user)):
         (cid, b.assignee, u["firm_id"]),
     ).fetchone():
         raise HTTPException(422, "assignee must be an active firm member assigned to the case")
-    add_task(c, u, cid, b.title, b.assignee, b.due); return {"ok": True}
+    if b.follow_up_of_type and not b.follow_up_of_id: raise HTTPException(422,"follow_up_of_id is required")
+    if b.follow_up_of_id and (not b.follow_up_of_type or not c.execute("SELECT 1 FROM " + ("sessions" if b.follow_up_of_type=="hearing" else "schedule_meetings") + " WHERE id=? AND case_id=?",(b.follow_up_of_id,cid)).fetchone()): raise HTTPException(404,"follow-up source not found")
+    task_id=c.execute("INSERT INTO tasks(case_id,title,assignee,due,status,created_by,priority,follow_up_of_type,follow_up_of_id) VALUES(?,?,?,?, 'open',?,?,?,?)",(cid,b.title.strip(),b.assignee,b.due,u["id"],b.priority,b.follow_up_of_type,b.follow_up_of_id)).lastrowid
+    log(c,cid,u["name"],"مهمة متابعة: "+b.title); c.commit(); return {"ok":True,"id":task_id}
 
 
 @app.post("/tasks/{tid}/claim")
@@ -8141,7 +8147,7 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
         raise HTTPException(422, "start and end must be ISO dates")
     if end_date < start_date or (end_date - start_date).days > 366:
         raise HTTPException(422, "schedule range must be ordered and at most 12 months")
-    if activity_types and not set(activity_types) <= {"task", "hearing", "deadline"}:
+    if activity_types and not set(activity_types) <= {"task", "hearing", "deadline", "meeting"}:
         raise HTTPException(422, "unsupported activity type")
     c = conn()
     allowed = "(cs.firm_id=? AND (?='admin' OR EXISTS(SELECT 1 FROM members m WHERE m.case_id=cs.id AND m.user_id=?)))"
@@ -8195,6 +8201,30 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
         items.extend(dict(r) for r in c.execute(q,p).fetchall())
     items.sort(key=lambda x: (x["activity_date"] or "", {"deadline": 0, "hearing": 1, "meeting": 2, "task": 3}.get(x["activity_type"], 9), x["id"]), reverse=True)
     return {"items": items[offset:offset + limit], "offset": offset, "limit": limit, "total": len(items)}
+
+
+@app.get("/api/schedule/export.csv")
+def export_schedule_csv(start:str,end:str,activity_types:list[str]=Query(default=[]),case_ids:list[int]=Query(default=[]),client_ids:list[int]=Query(default=[]),u:dict=Depends(user)):
+    result=unified_schedule(start,end,client_ids,case_ids,activity_types,None,None,None,None,None,None,0,500,u)
+    fields=["activity_type","activity_date","case_title","title","status","court","litigation_stage","decision","official_note"]
+    buffer=io.StringIO(); writer=csv.DictWriter(buffer,fieldnames=fields,extrasaction="ignore"); writer.writeheader()
+    for item in result["items"]:
+        safe={k:("'"+str(item[k]) if isinstance(item.get(k),str) and item[k].lstrip().startswith(("=","+","-","@","\t","\r")) else item.get(k)) for k in fields}
+        writer.writerow(safe)
+    return Response(buffer.getvalue(),media_type="text/csv; charset=utf-8",headers={"Content-Disposition":"attachment; filename=schedule.csv"})
+
+
+@app.get("/api/hearings/print.html")
+def printable_hearing_sheet(start:str,end:str,u:dict=Depends(user)):
+    c=conn()
+    try: a=date.fromisoformat(start); b=date.fromisoformat(end)
+    except ValueError: raise HTTPException(422,"invalid date range")
+    if b<a or (b-a).days>366: raise HTTPException(422,"invalid date range")
+    rows=c.execute("SELECT cs.plaintiff,cs.defendant,CASE WHEN ls.id IS NULL THEN trim(cs.case_number || ' / ' || cs.circuit) ELSE trim(ls.case_number || ' / ' || ls.circuit) END AS case_display,s.date,s.decision,s.note FROM sessions s JOIN cases cs ON cs.id=s.case_id LEFT JOIN case_litigation_stages ls ON ls.id=s.litigation_stage_id WHERE cs.firm_id=? AND s.date BETWEEN ? AND ? AND (?='admin' OR EXISTS(SELECT 1 FROM members m WHERE m.case_id=cs.id AND m.user_id=?)) ORDER BY s.date,cs.id,s.id",(u["firm_id"],start,end,u["role"],u["id"])).fetchall()
+    labels=["المدعي","المدعى عليه","رقم القضية والدائرة","تاريخ الجلسة","القرار","ملاحظات الجلسة الرسمية"]
+    html="<!doctype html><html lang='ar' dir='rtl'><meta charset='utf-8'><title>كشف الجلسات</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:8px;text-align:right;vertical-align:top}th{background:#eee}</style><h1>كشف الجلسات</h1><table><thead><tr>"+"".join("<th>"+html_lib.escape(x)+"</th>" for x in labels)+"</tr></thead><tbody>"
+    for row in rows: html+="<tr>"+"".join("<td>"+html_lib.escape(str(v or ""))+"</td>" for v in row)+"</tr>"
+    return HTMLResponse(html+"</tbody></table></html>")
 
 
 @app.get("/cases/{cid}/meetings")
