@@ -11355,6 +11355,7 @@ def get_research_conversation(conversation_id: int, u: dict = Depends(user)):
         except (ValueError, TypeError): item["result"] = {}
         # Older assistant messages have no stable answer ID; preserve them unchanged.
         if row["role"] == "assistant" and isinstance(item["result"], dict):
+            need(c, u, item["result"].get("case_id"))
             answer_id = item["result"].get("answer_id")
             if isinstance(answer_id, str) and answer_id.strip():
                 item["answer_id"] = answer_id
@@ -11475,8 +11476,16 @@ def send_research_message(conversation_id: int, b: ResearchMessageIn, u: dict = 
     question_message_id = question_insert.lastrowid
     try:
         result = None
-        if not b.as_of and not context and b.scope == "verified_corpus":
-            result = _knowledge_match(c, question, b.case_id, u)
+        if not b.as_of and b.scope in ("verified_corpus", "firm_documents"):
+            lookup = question
+            if context and norm(question).strip(" ؟?") in ("كرر الاجابه", "اعد الاجابه", "نفس السؤال"):
+                previous = json.loads(prior[0]["message_json"] or "{}")
+                if previous.get("reused") and previous.get("reuse_question"):
+                    lookup = previous["reuse_question"]
+            if not context or lookup != question:
+                result = _knowledge_match(c, lookup, b.case_id, u, b.scope)
+                if result:
+                    result["reuse_question"] = lookup
         if not result:
             result = ask(c, question, case_id=b.case_id, firm_id=u["firm_id"], as_of=b.as_of, conversation_context=context, scope=b.scope)
     except ValueError as e:
@@ -11512,22 +11521,97 @@ class ApprovedKnowledgeIn(BaseModel):
     answer: str = Field(min_length=1,max_length=20000)
     sources: list[dict] = Field(min_length=1,max_length=50)
     case_id: int | None = None
+    scope: str = Field("verified_corpus", pattern="^(verified_corpus|firm_documents)$")
+
+
+def _checked_evidence(c, b, u):
+    need(c, u, b.case_id)
+    if not _knowledge_terms(b.question) or not b.answer.strip():
+        raise HTTPException(422, "question and answer required")
+    hits = _knowledge_sources(c, b.question, u["firm_id"], b.case_id, b.scope, b.sources)
+    checked = [hits.get(str(source.get("id"))) for source in b.sources]
+    if None in checked:
+        raise HTTPException(422, "verified corpus or reviewed matter citation required")
+    return checked
+
+
+@app.post("/research/reviews", status_code=201)
+@rollback_tenant_transaction_on_error
+def submit_review(b: ApprovedKnowledgeIn, u: dict = Depends(user)):
+    c = conn()
+    b.sources = _checked_evidence(c, b, u)
+    kid = c.execute("INSERT INTO research_reviews(firm_id,case_id,submitted_by,payload) VALUES(?,?,?,?)",
+                    (u["firm_id"], b.case_id, u["id"], b.model_dump_json())).lastrowid
+    c.commit()
+    return {"id": kid, "status": "pending"}
+
+
+def _review_access(c, u, case_id):
+    if u["role"] not in ("lawyer", "admin"):
+        raise HTTPException(403, "reviewer required")
+    need(c, u, case_id, lead=True)
+
+
+@app.get("/research/reviews")
+def review_queue(case_id: int | None = None, u: dict = Depends(user)):
+    c = conn()
+    _review_access(c, u, case_id)
+    rows = c.execute("SELECT id,payload,submitted_by,created_at FROM research_reviews "
+                     "WHERE firm_id=? AND case_id IS ? AND status='pending' ORDER BY id",
+                     (u["firm_id"], case_id))
+    return [{"id": r["id"], "submitted_by": r["submitted_by"], "created_at": r["created_at"],
+             **json.loads(r["payload"])} for r in rows]
+
+
+class ReviewDecision(BaseModel):
+    action: str = Field(pattern="^(approve|reject)$")
+    reason: str = Field("", max_length=2000)
+    answer: str | None = Field(None, min_length=1, max_length=20000)
+
+
+@app.post("/research/reviews/{review_id}/decision")
+@rollback_tenant_transaction_on_error
+def decide_review(review_id: int, b: ReviewDecision, u: dict = Depends(user)):
+    c = conn()
+    row = c.execute("SELECT * FROM research_reviews WHERE id=? AND firm_id=?",
+                    (review_id, u["firm_id"])).fetchone()
+    if not row:
+        raise HTTPException(404, "review not found")
+    _review_access(c, u, row["case_id"])
+    if b.action == "reject" and not b.reason.strip():
+        raise HTTPException(422, "rejection reason required")
+    status = "approved" if b.action == "approve" else "rejected"
+    if not c.execute("UPDATE research_reviews SET status=?,reviewed_by=?,reason=?,reviewed_at=CURRENT_TIMESTAMP "
+                     "WHERE id=? AND status='pending'", (status, u["id"], b.reason, review_id)).rowcount:
+        raise HTTPException(409, "already decided")
+    result = {"status": status}
+    if status == "approved":
+        proposal = ApprovedKnowledgeIn.model_validate_json(row["payload"])
+        if b.answer is not None:
+            proposal.answer = b.answer
+        current = _checked_evidence(c, proposal, u)
+        if any(new != (old | {"citation": new["citation"]}) for new, old in zip(current, proposal.sources)):
+            raise HTTPException(409, "evidence changed")
+        result = _save_knowledge(c, proposal, current, u)
+        c.execute("UPDATE research_reviews SET knowledge_id=? WHERE id=?", (result["id"], review_id))
+    c.commit()
+    return result
 
 
 @app.post("/research/knowledge",status_code=201)
 @rollback_tenant_transaction_on_error
 def propose_approved_knowledge(b:ApprovedKnowledgeIn,u:dict=Depends(user)):
     c = conn()
-    if u["role"] not in ("lawyer", "admin"):
-        raise HTTPException(403, "reviewer required")
-    need(c, u, b.case_id, lead=True)
-    if not _knowledge_terms(b.question) or not b.answer.strip():
-        raise HTTPException(422, "question and answer required")
-    hits = _knowledge_sources(c, b.question, u["firm_id"])
-    checked = [hits.get(str(source.get("id"))) for source in b.sources]
-    if None in checked:
-        raise HTTPException(422, "verified corpus citation required")
+    _review_access(c, u, b.case_id)
+    result = _save_knowledge(c, b, _checked_evidence(c, b, u), u)
+    c.commit()
+    return result
+
+
+def _save_knowledge(c, b, checked, u):
     key = json.dumps([b.case_id, norm(b.question).strip()])
+    if b.scope == "firm_documents":
+        key = "matter:" + key
     row = c.execute("""
         INSERT INTO approved_research_knowledge
         (firm_id,question_norm,original_question,case_id,answer,sources_json,approved_by)
@@ -11540,11 +11624,29 @@ def propose_approved_knowledge(b:ApprovedKnowledgeIn,u:dict=Depends(user)):
     c.execute("DELETE FROM research_feedback WHERE knowledge_id=?", (row[0],))
     c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
               (u["firm_id"], u["id"], "research_knowledge_approved"))
-    c.commit()
     return {"id": row[0], "status": "approved", "sources": checked}
 
 
-def _knowledge_sources(c, question, firm_id):
+def _knowledge_sources(c, question, firm_id, case_id, scope, sources):
+    if scope == "firm_documents":
+        if case_id is None:
+            raise HTTPException(422, "matter required")
+        hits = {}
+        for source in sources:
+            row = c.execute("""
+                SELECT h.id,h.text,h.page,d.id document_id,d.name,d.sha256,r.id review_id
+                FROM chunks h JOIN docs d ON d.id=h.document_id AND d.case_id=h.case_id
+                JOIN document_extraction_reviews r ON r.id=(
+                    SELECT MAX(id) FROM document_extraction_reviews
+                    WHERE document_id=d.id AND case_id=d.case_id AND firm_id=d.firm_id AND chunk_id=h.id)
+                WHERE h.id=? AND h.case_id=? AND d.firm_id=? AND r.reviewed_text=h.text
+                AND r.outcome IN ('accepted','corrected')
+            """, (str(source.get("id")), case_id, firm_id)).fetchone()
+            if row:
+                hits[str(row["id"])] = dict(id=row["id"], document_id=row["document_id"],
+                    case_id=case_id, citation=row["name"], page=row["page"], verified=False,
+                    sha256=sha(row["text"]), original_sha256=row["sha256"], review_id=row["review_id"])
+        return hits
     hits = search(c, question, firm_id=firm_id, k=50, scope="verified_corpus")
     return {str(h["id"]): {**{k: h.get(k) for k in
             ("id", "citation", "source_id", "document_version_id", "page", "ref")},
@@ -11556,7 +11658,10 @@ def _knowledge_sources(c, question, firm_id):
 
 def _knowledge_terms(question):
     words = re.findall(r"\w+", normalize_reference_digits(norm(question)))
-    return [word for word in words if word not in {"هل", "ما", "هو", "هي"}]
+    for prefix in (["من", "فضلك"], ["لو", "سمحت"], ["اريد", "معرفه"], ["ما", "هي"], ["ما", "هو"], ["هل"]):
+        if words[:len(prefix)] == prefix:
+            words = words[len(prefix):]
+    return words
 
 
 @app.get("/research/knowledge/reuse")
@@ -11568,7 +11673,7 @@ def reuse_approved_knowledge(question:str,case_id:int|None=None,u:dict=Depends(u
     return result or {"reused": False}
 
 
-def _knowledge_match(c, question, case_id, u):
+def _knowledge_match(c, question, case_id, u, scope="verified_corpus"):
     if not c.execute("SELECT 1 FROM sqlite_master WHERE name='research_feedback'").fetchone():
         return None
     terms = _knowledge_terms(question)
@@ -11591,7 +11696,9 @@ def _knowledge_match(c, question, case_id, u):
             ranked.append((score + .15 * math.tanh(row["votes"]), row["id"], row))
     for _, kid, row in sorted(ranked, reverse=True):
         stored = json.loads(row["sources_json"])
-        current = _knowledge_sources(c, row["original_question"], u["firm_id"])
+        if row["question_norm"].startswith("matter:") != (scope == "firm_documents"):
+            continue
+        current = _knowledge_sources(c, row["original_question"], u["firm_id"], case_id, scope, stored)
         # Citation display text contains today's evaluation date.
         fresh = [current.get(str(x["id"])) for x in stored]
         if stored and all(hit and hit == (old | {"citation": hit["citation"]})

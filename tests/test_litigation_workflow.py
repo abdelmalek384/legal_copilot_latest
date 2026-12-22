@@ -190,6 +190,40 @@ class LitigationWorkflowTests(unittest.TestCase):
                 self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
             self.assertFalse(save(remove_key=True).json()["api_key_masked"])
 
+    def test_review_queue_and_matter_reuse(self):
+        def post(url, **body):
+            return self._mutate(self.client_a, "post", url, json=body)
+        docs = f"/cases/{self.case_id}/docs"
+        did = post(docs, name="fixture.txt", text="fictional document evidence").json()["document_id"]
+        chunk = self.client_a.get("/documents/search-text?q=fictional").json()["items"][0]["chunk_id"]
+        review = f"{docs}/{did}/chunks/{chunk}/review"
+        queue = "/research/reviews"
+        body = dict(question="المستند التجريبي", answer="draft", case_id=self.case_id,
+                    scope="firm_documents", sources=[{"id": chunk}])
+        self.assertEqual(post(queue, **body).status_code, 422)
+        self.assertEqual(post(review, outcome="accepted").status_code, 201)
+        def submit():
+            result = post(queue, **body)
+            self.assertEqual(result.status_code, 201, result.text)
+            return queue + "/" + str(result.json()["id"]) + "/decision"
+        url = submit()
+        self.assertEqual(len(self.client_a.get(queue, params={"case_id":self.case_id}).json()), 1)
+        self.assertEqual(self.client_b.get(queue, params={"case_id":self.case_id}).status_code, 404)
+        self.assertEqual(post(url, action="reject", reason="incorrect").json()["status"], "rejected")
+        self.assertEqual(post(url, action="approve").status_code, 409)
+        url = submit()
+        self.assertEqual(post(url, action="approve", answer="corrected").status_code, 200)
+        cid = post("/research/conversations").json()["id"]
+        def message(text):
+            return post(f"/research/conversations/{cid}/messages", message=text,
+                        scope="firm_documents", case_id=self.case_id).json()
+        result = message("من فضلك المستند التجريبي")
+        self.assertEqual(result["answer"], "corrected")
+        self.assertFalse(result["sources"][0]["verified"])
+        self.assertTrue(message("كرر الإجابة")["reused"])
+        self.assertEqual(post(review, outcome="needs_recheck").status_code, 201)
+        self.assertFalse(message("كرر الإجابة").get("reused"))
+
     def test_knowledge_review_reuse_and_evidence_change(self):
         from unittest.mock import patch
         def post(path, **kwargs):
