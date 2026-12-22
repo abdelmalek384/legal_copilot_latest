@@ -109,61 +109,10 @@ def main():
     if os.environ.get("COPILOT_ENV", "development").strip().lower() != "development" or os.getenv("COPILOT_DB"):
         raise SystemExit("Preview only")
     os.environ["COPILOT_ALLOWED_HOSTS"] = "127.0.0.1"
-    import tkinter as tk
-    from tkinter import filedialog, messagebox, simpledialog
-    window = tk.Tk()
-    window.title("Legal Copilot — معاينة ببيانات تجريبية فقط")
-
-    def ask(label, secret=False):
-        value = simpledialog.askstring("Legal Copilot", label, show="*" if secret else None)
-        if not value:
-            raise InterruptedError
-        return value
-
-    def select(file=False):
-        selected = filedialog.askopenfilename() if file else filedialog.askdirectory()
-        if not selected:
-            raise InterruptedError
-        return Path(selected)
-
-    def run(action):
-        try:
-            if action == "new":
-                root = select() / "LegalCopilot"
-                firm, owner, email = ask("المكتب"), ask("المدير"), ask("البريد الإلكتروني")
-                password = ask("كلمة مرور المدير", True)
-                phrase = ask("عبارة استرداد مختلفة لا تقل عن 12 حرفاً", True)
-                if ask("تأكيد عبارة الاسترداد", True) != phrase:
-                    raise ValueError
-                initialize(root, firm, owner, email, password, phrase)
-                messagebox.showinfo("Legal Copilot", "احفظ نسخة آمنة منفصلة من recovery.lck وعبارة الاسترداد")
-            elif action == "restore":
-                messagebox.showinfo("Legal Copilot", "اختر النسخة الاحتياطية ثم ملف recovery.lck ثم مجلد الوجهة")
-                bundle, vault, target = select(True), select(True), select() / "RecoveredCopilot"
-                recover(bundle, vault, ask("عبارة الاسترداد", True), target)
-                messagebox.showinfo("Legal Copilot", str(target))
-                return
-            else:
-                root, phrase = select(), ask("عبارة الاسترداد", True)
-                if action == "backup":
-                    if messagebox.askyesno("Legal Copilot", "هل أوقفت التطبيق وكل عمليات الكتابة؟"):
-                        path = backup(root, select() / ("Backup-" + secrets.token_hex(6)), phrase)
-                        messagebox.showinfo("Legal Copilot", str(path))
-                    return
-            unlock(root / "recovery.lck", phrase)
-            window.withdraw()
-            launch(root, phrase)
-            window.destroy()
-        except InterruptedError:
-            return
-        except Exception:
-            window.deiconify()
-            messagebox.showerror("Legal Copilot", "تعذرت العملية. تحقق من البيانات والمسار وعبارة الاسترداد.")
-
-    for key, label in (("new", "إنشاء مكتب تجريبي"), ("open", "فتح المكتب"),
-                       ("backup", "نسخة احتياطية"), ("restore", "استعادة في مجلد جديد")):
-        tk.Button(window, text=label, width=38, command=lambda k=key: run(k)).pack(padx=20, pady=6)
-    window.mainloop()
+    from desktop_browser import run_setup
+    selection = run_setup()
+    if selection:
+        launch(*selection)
 
 
 if __name__ == "__main__":
