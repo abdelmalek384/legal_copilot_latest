@@ -1,0 +1,43 @@
+"""Provider-neutral optional research adapters. Callers must gate external consent."""
+from __future__ import annotations
+import json
+import urllib.request
+from dataclasses import dataclass
+from typing import Callable
+
+
+@dataclass(frozen=True)
+class ResearchProvider:
+    name: str
+    endpoint: str
+    model: str
+    key: str = ""
+    local: bool = False
+
+    def answer(self, prompt: str, *, opener: Callable | None = None, timeout: float = 30) -> str:
+        if not prompt or len(prompt) > 100_000:
+            raise ValueError("invalid research prompt")
+        if self.name == "claude":
+            body = {"model": self.model, "max_tokens": 2048, "messages": [{"role":"user","content":prompt}]}
+            headers = {"x-api-key": self.key, "anthropic-version":"2023-06-01"}
+        elif self.name == "gemini":
+            body = {"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"temperature":0}}
+            headers = {"x-goog-api-key":self.key}
+        elif self.name == "local":
+            body = {"model":self.model,"messages":[{"role":"user","content":prompt}],"stream":False}
+            headers = {}
+        else:
+            raise ValueError("unsupported provider")
+        req=urllib.request.Request(self.endpoint,json.dumps(body).encode(),{"Content-Type":"application/json",**headers})
+        response=(opener or urllib.request.urlopen)(req,timeout=timeout)
+        data=json.loads(response.read(2_000_001))
+        if self.name == "claude": text=data["content"][0]["text"]
+        elif self.name == "gemini": text=data["candidates"][0]["content"]["parts"][0]["text"]
+        else: text=data["choices"][0]["message"]["content"]
+        if not isinstance(text,str) or not text.strip(): raise ValueError("provider returned no answer")
+        return text[:100_000]
+
+
+def offline_answer(search, query: str):
+    """No provider configured: retain source-only retrieval behavior."""
+    return {"mode":"offline","sources":search(query),"answer":None}

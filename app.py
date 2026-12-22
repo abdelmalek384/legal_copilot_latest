@@ -36,6 +36,7 @@ from tools.database_release_acceptance import load_acceptance_manifest, original
 from fastapi import Request, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, HTMLResponse, Response, StreamingResponse
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -201,6 +202,7 @@ _t = _connection_provider._local
 _init_lock = threading.Lock()
 _schema_ready = False
 _active_firm_context = ContextVar("legal_copilot_active_firm_context", default=None)
+_active_research_firm_id = ContextVar("legal_copilot_active_research_firm_id", default=None)
 _database_runtime = None
 _database_runtime_lock = threading.Lock()
 
@@ -1571,6 +1573,28 @@ def llm(prompt):
     Unset URL or approval keeps the app in sources-only mode. Provider responses are
     bounded to MAX_LLM_RESPONSE_BYTES and malformed responses fail closed to sources-only.
     """
+    # Persistent firm configuration is read only from the authenticated tenant
+    # context established by the caller; deployments without it stay offline.
+    try:
+        from tools.research_providers import ResearchProvider
+        firm_cfg = _active_research_provider_config()
+    except (NameError, sqlite3.Error):
+        firm_cfg = None
+    if firm_cfg:
+        if not firm_cfg.get("external_processing_approved"):
+            return None
+        if not _safe_llm_endpoint(firm_cfg.get("endpoint")):
+            return None
+        tenant=conn(); firm_id=_active_research_firm_id.get()
+        reserved=tenant.execute("UPDATE firm_research_config SET monthly_used=monthly_used+1 WHERE firm_id=? AND (monthly_limit=0 OR monthly_used<monthly_limit)",(firm_id,)).rowcount
+        if not reserved: tenant.commit(); return None
+        tenant.commit()
+        try:
+            provider=ResearchProvider(firm_cfg["provider"],firm_cfg["endpoint"],firm_cfg["model"],firm_cfg.get("api_key", ""),firm_cfg["provider"]=="local")
+            return provider.answer(prompt, opener=lambda req,timeout=30: _llm_open(req,timeout=timeout), timeout=30)
+        except Exception as exc:
+            logger.warning("Configured research provider failed (%s)",type(exc).__name__)
+            return None
     url = os.environ.get("LLM_URL")
     # Do not even resolve a configured provider hostname until the operator has
     # explicitly approved model processing; DNS itself is an external disclosure.
@@ -1586,6 +1610,26 @@ def llm(prompt):
 
 
 LLM = llm
+
+
+def _research_config_key():
+    key=os.environ.get("RESEARCH_CONFIG_ENCRYPTION_KEY","").strip()
+    if not key: return None
+    try: Fernet(key.encode("ascii")); return key.encode("ascii")
+    except Exception: return None
+
+
+def _active_research_provider_config():
+    firm_id=_active_research_firm_id.get()
+    if not firm_id: return None
+    row=conn().execute("SELECT * FROM firm_research_config WHERE firm_id=?",(firm_id,)).fetchone()
+    if not row or row["provider"]=="offline" or not row["external_processing_approved"]: return None
+    result=dict(row); key=_research_config_key()
+    if result["encrypted_api_key"]:
+        if key is None: return None
+        try: result["api_key"]=Fernet(key).decrypt(result["encrypted_api_key"].encode()).decode()
+        except Exception: return None
+    return result
 
 
 def _prompt_provenance(hit):
@@ -3463,6 +3507,7 @@ def user(request: Request, response: Response,
          firm_cookie: str = Cookie(None, alias="lc_firm")):
     if _separate_runtime_enabled():
         authenticated = _user_separate(request, response, session_cookie, csrf_cookie, csrf_header, firm_cookie)
+        _active_research_firm_id.set(int(authenticated["firm_id"]))
         _enforce_subscription_write_access(request, authenticated)
         return authenticated
     tok = session_cookie or ""
@@ -3482,7 +3527,7 @@ def user(request: Request, response: Response,
         origin = request.headers.get("origin")
         if origin and not _origin_matches_request(origin, request):
             raise HTTPException(403, "cross-origin request blocked")
-    return dict(r)
+    authenticated=dict(r); _active_research_firm_id.set(int(authenticated["firm_id"])); return authenticated
 
 
 def need(c, u, cid, lead=False):
@@ -3491,6 +3536,9 @@ def need(c, u, cid, lead=False):
 
 def require_admin(u):
     if u["role"] != "admin": raise HTTPException(403, "admin only")
+
+
+
 
 
 def _user_can_review_legal(u: dict) -> bool:
@@ -4157,6 +4205,47 @@ def rollback_tenant_transaction_on_error(func):
             raise
     wrapped._rollback_transaction_domain = "tenant"
     return wrapped
+
+
+class ResearchConfigIn(BaseModel):
+    provider: str=Field(pattern=r"^(offline|claude|gemini|local)$")
+    model: str=Field("",max_length=100)
+    endpoint: str=Field("",max_length=2048)
+    api_key: str|None=Field(None,max_length=4096)
+    remove_key: bool=False
+    external_processing_approved: bool=False
+    monthly_limit: int=Field(0,ge=0,le=100000)
+
+
+@app.get("/admin/research-config")
+def get_research_config(u:dict=Depends(user)):
+    require_admin(u); row=conn().execute("SELECT provider,model,endpoint,external_processing_approved,monthly_limit,monthly_used,encrypted_api_key FROM firm_research_config WHERE firm_id=?",(u["firm_id"],)).fetchone()
+    return dict(row) | {"api_key_masked": bool(row["encrypted_api_key"])} if row else {"provider":"offline","model":"","endpoint":"","external_processing_approved":False,"monthly_limit":0,"monthly_used":0,"api_key_masked":False}
+
+
+@app.put("/admin/research-config")
+@rollback_tenant_transaction_on_error
+def put_research_config(b:ResearchConfigIn,u:dict=Depends(user)):
+    require_admin(u); key=_research_config_key()
+    if b.api_key and key is None: raise HTTPException(503,"research encryption key is unavailable")
+    c=conn(); old=c.execute("SELECT encrypted_api_key FROM firm_research_config WHERE firm_id=?",(u["firm_id"],)).fetchone(); encrypted=(Fernet(key).encrypt(b.api_key.encode()).decode() if b.api_key else ("" if b.remove_key else (old[0] if old else "")))
+    c.execute("INSERT INTO firm_research_config(firm_id,provider,model,endpoint,encrypted_api_key,external_processing_approved,monthly_limit) VALUES(?,?,?,?,?,?,?) ON CONFLICT(firm_id) DO UPDATE SET provider=excluded.provider,model=excluded.model,endpoint=excluded.endpoint,encrypted_api_key=excluded.encrypted_api_key,external_processing_approved=excluded.external_processing_approved,monthly_limit=excluded.monthly_limit,updated_at=datetime('now')",(u["firm_id"],b.provider,b.model,b.endpoint,encrypted,int(b.external_processing_approved),b.monthly_limit)); c.commit(); return {"ok":True,"api_key_masked":bool(encrypted)}
+
+
+@app.post("/admin/research-config/test")
+def test_research_config(u:dict=Depends(user)):
+    require_admin(u); config=_active_research_provider_config()
+    if not config: raise HTTPException(409,"approved provider configuration is required")
+    # Synthetic text only; no case, client or corpus content is sent.
+    from tools.research_providers import ResearchProvider
+    try:
+        answer=ResearchProvider(config["provider"],config["endpoint"],config["model"],config.get("api_key","")).answer("Reply with the single word OK.",opener=lambda req,timeout=10:_llm_open(req,timeout=timeout),timeout=10)
+    except Exception as exc:
+        logger.warning("Synthetic AI connection test failed (%s)",type(exc).__name__); raise HTTPException(502,"provider connection test failed") from exc
+    return {"ok":bool(answer.strip()),"message":"Synthetic connection test completed"}
+
+
+
 
 
 def rollback_corpus_transaction_on_error(func):
@@ -9498,12 +9587,18 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
 
 @app.get("/cases/{cid}/docs/{document_id}/original/preview")
 def preview_original_document(cid:int,document_id:int,u:dict=Depends(user)):
-    """Inline preview only for verified PDFs; active content and arbitrary paths are never rendered."""
+    """Preview verified PDF or extracted DOCX text; never render active office content."""
     response=download_original_document(cid,document_id,u)
     data=response.body
-    if not data.startswith(b"%PDF-"):
-        raise HTTPException(415,"inline preview is available only for PDF originals")
-    return Response(data,media_type="application/pdf",headers={"Content-Disposition":"inline","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
+    c=conn(); row=c.execute("SELECT name FROM docs WHERE id=? AND case_id=? AND firm_id=?",(document_id,cid,u["firm_id"])).fetchone()
+    if not row: raise HTTPException(404,"document not found")
+    if data.startswith(b"%PDF-"):
+        return Response(data,media_type="application/pdf",headers={"Content-Disposition":"inline","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
+    if str(row["name"]).lower().endswith(".docx"):
+        text=extract(row["name"],data)
+        escaped=html_lib.escape(str(text))
+        return HTMLResponse("<!doctype html><html lang='ar' dir='auto'><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\"><pre style='white-space:pre-wrap;font-family:Arial,sans-serif'>"+escaped+"</pre></html>",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+    raise HTTPException(415,"preview is available only for PDF and DOCX originals")
 
 
 class OriginalFileHoldIn(BaseModel):
