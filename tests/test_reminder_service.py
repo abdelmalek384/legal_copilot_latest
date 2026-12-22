@@ -440,6 +440,19 @@ class ReminderServiceTests(unittest.TestCase):
         self.assertTrue(all("Private matter title" not in str(payload) for payload in payloads))
         self.assertTrue(all("Second firm private matter" not in str(payload) for payload in payloads))
 
+    def test_tls_smtp_delivery_and_replay(self):
+        from dataclasses import replace
+        from tests.local_smtp_fixture import local_inbox
+        with local_inbox(self.root) as inbox:
+            reports = [run_scheduler(self.runtime, now=self.now, timezone_name="Africa/Cairo",
+                                     send=True, smtp_config=replace(self.smtp, security="ssl", port=465),
+                                     app_url="https://app.example.test", max_send=10) for _ in range(2)]
+            message = inbox.result(timeout=6)
+        self.assertEqual([report["smtp_accepted"] for report in reports], [1, 0])
+        self.assertEqual(message["To"], "reminder-user@example.test")
+        self.assertNotIn("Private", message.get_content())
+        self.assertIn("2026-10-27", message.get_content())
+
     def test_scheduler_through_smtp_boundary_and_replay(self):
         with patch("tools.reminder_email.smtplib.SMTP") as smtp:
             server = smtp.return_value.__enter__.return_value
