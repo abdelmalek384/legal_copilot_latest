@@ -7,7 +7,7 @@ Use the signed-in session and active firm cookies. Copy lc_csrf into X-CSRF-Toke
 - GET /admin/research-config returns provider, model, endpoint, external_processing_approved, monthly_limit, monthly_used and api_key_masked. The mask is a presence boolean. No secret is returned. Usage resets on the first provider reservation of a new Cairo month.
 - PUT the same path as admin with provider, model, endpoint, external_processing_approved (default false), monthly_limit (0 means unlimited), optional api_key or remove_key. Omit the key to retain it for the same provider. Changing providers clears it unless replaced. A missing encryption key prevents saving a credential (503). Offline requires an empty endpoint and no consent.
 - Claude accepts https://api.anthropic.com/v1/messages and Gemini accepts https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent. Local accepts HTTP on 127.0.0.1 ports 11434 and 1234 at /v1/chat/completions. POST /admin/research-config/test sends synthetic text. Expect 409 for unavailable configuration and 502 for provider failure.
-- POST /research/conversations then POST /research/conversations/{id}/messages with message and optional scope, case_id and as_of. New verified_corpus and firm_documents questions without an explicit date attempt reuse. In a continuing conversation, only explicit repeat requests such as كرر الإجابة can reuse the preceding approved turn in the same scope and matter. A hit includes reused=true, knowledge_id, answer, sources, approved_by and provider_independent=true. Handle abstentions and sources-only responses separately.
+- POST /research/conversations then POST /research/conversations/{id}/messages with message and optional scope, case_id and as_of. New verified_corpus and firm_documents questions without an explicit date attempt reuse. Within one scope and matter, an explicit repeat or a supported Arabic follow-up can reuse approved evidence. For example, وما موعده؟ can refer to a single previously identified request. The server rechecks the anchor and the new evidence. A hit includes reused=true, knowledge_id, answer, sources, approved_by and provider_independent=true. Handle abstentions and sources-only responses separately.
 - Explicit review uses POST /research/knowledge with question, answer, optional case_id and sources (1–50 objects with id). A lawyer or admin needs lead access for a case. The default scope requires verified versioned corpus hits. For firm_documents supply case_id and reviewed chunk IDs. A 201 response includes id, status and sources. Resubmitting the same normalized question in that scope replaces the answer and clears votes. Never post automatically. Approval does not confer legal verification.
 - GET /research/knowledge/reuse with question and optional case_id returns reused=false on a miss. POST /research/knowledge/{id}/feedback?helpful=true or false replaces the caller's vote. POST /research/knowledge/{id}/revoke withdraws approval. The separate pending queue is documented below. Migration 0032 invalidates older approvals without evidence hashes.
 
@@ -45,7 +45,7 @@ Send JSON unless a route specifies multipart or query parameters. Use ISO calend
 
 ## Research decisions and evidence
 
-To rotate a provider key, send the full settings PUT with a replacement api_key. Use printable ASCII without spaces. A blank key is invalid. Send remove_key=true without api_key for removal. Key events are recorded without credential values. Only administrators may read, change or test settings. A synthetic connection test is separate from the monthly answer counter.
+To rotate a provider key, send the full settings PUT with a replacement api_key. Use printable ASCII without spaces. Consent requires a JSON boolean. A blank key is invalid. Send remove_key=true without api_key for removal. Key events are recorded without credential values. Only administrators may read, change or test settings. A synthetic connection test is separate from the monthly answer counter.
 
 | Method and path | Request and result |
 |---|---|
@@ -69,7 +69,7 @@ A matter source carries id, document_id, case_id, citation, page, verified=false
 
 ## Library and original files
 
-Library records are text documents with their own IDs. They do not share IDs with retained original files. Use include_library=true on GET /documents/search-text to receive a separate library_items list with the same limit and offset. The total counts matter hits only. Never use a library ID in a matter attachment or extraction-review request.
+Library records have their own IDs and may retain private originals. They do not share IDs with retained original files. Use include_library=true on GET /documents/search-text to receive a separate library_items list with the same limit and offset. The total counts matter hits only. Never use a library ID in a matter attachment or extraction-review request.
 
 | Method and path | Request and result |
 |---|---|
@@ -119,6 +119,76 @@ The schedule returns items, total, offset and limit. Use an ordered range of at 
 
 The scheduler runs outside HTTP. SMTP acceptance is distinct from inbox delivery. Saving a preparation reminder object alone does not guarantee dispatch. Do not send email from the browser.
 
-## Desktop preview boundary
+## OpenAPI handoff
 
-DesktopPreview.command and DesktopPreview.bat require Python 3.12 with Tk and install the locked dependencies in .desktop-env. The local graphical manager creates an isolated fictional firm and starts the loopback application after unlock. Backup requires all writers stopped. Keep the encrypted recovery.lck file and its separate passphrase safe outside the backup. Restore requires both plus the encrypted bundle and a new destination. Windows restore publication is unsupported. These operations expose no HTTP endpoints. No production provisioning, OS sign-in startup or native installer is implied.
+The integration team can export the Phase 2 schema from the checkout with `.venv-phase2/bin/python -m tools.phase2_contracts`. It writes JSON to standard output and requires no database connection. Use the component references for request bodies, query fields, enums and limits. Success responses describe stable fields and permit additional metadata. Some nested records, including health checks and extracted intelligence, remain extensible objects. Error codes describe possible categories across routes. The service can return a detail string, a validation list with loc, type and msg, or a structured detail object. Handle 413 for oversize content, 415 for unsupported formats, 429 for throttling, 502 for failed provider tests and 503 for unavailable storage, keys or audit writes. Do not expose server exception text.
+
+### Account and setup operations
+
+| Method and path | Authorization, input and result |
+|---|---|
+| GET /setup/first-run | Admin. Returns the checklist, timing, firm profile and health. |
+| GET /setup/health | Admin. Returns checks, ready_for_test_reminder and all_configured. |
+| POST /setup/test-reminder | Admin. May send email to the signed-in user. Inspect status and localized messages even on HTTP 200. |
+| GET /users | Firm members. Non-admin users see active identities only. |
+| GET /invitations | Admin. Returns invitations with status and timestamps. |
+| POST /account/recovery/request | Public. email. Always present the generic message without confirming account existence. |
+| POST /account/recovery/consume | Public. token and new_password. On success prompt for sign-in. |
+| POST /account/password | Signed-in user. current_password and new_password. Success revokes sessions and requires login. |
+| POST /account/mfa/enroll | current_password. Show the secret or otpauth_uri only to the enrolling user. |
+| POST /account/mfa/confirm | current_password and code. Show recovery_codes once. |
+| POST /account/mfa/verify | code or recovery_code. Returns mfa_verified, factor and recovery_codes_remaining. |
+| POST /account/mfa/re-enroll | current_password and recent verification. Returns a new enrollment secret and expiry. |
+| POST /account/mfa/recovery-codes/rotate | current_password and verification factor. Replace the previous recovery codes. |
+| POST /account/mfa/disable | current_password and verification factor. Enforcement policy can prohibit disabling. |
+
+### Research and schedule operations
+
+| Method and path | Authorization, input and result |
+|---|---|
+| GET /admin/research-config | Admin. Masked credential state and monthly counters only. |
+| PUT /admin/research-config | Admin. Complete provider settings. Returns ok and api_key_masked. |
+| POST /admin/research-config/test | Admin. No body. Returns ok and message after synthetic processing. |
+| POST /research/conversations | Signed-in user. No body. Returns an owned conversation. |
+| POST /research/knowledge | Explicit reviewer operation. Body matches the submission schema. Returns 201 with id, approved status and checked sources. |
+| GET /research/answer-ratings | Admin. limit up to 500 and offset. Returns items, total, limit and offset. |
+| GET /research/answer-ratings/export.csv | Admin. Private firm CSV. Never forward to training services. |
+| GET /api/schedule | Authorized open cases only. See range and filters above. |
+| GET /api/schedule/export.csv | Same case and client authorization as list. Returns text/csv. |
+| GET /api/schedule/preferences | Signed-in user's display preferences. |
+| PUT /api/schedule/preferences | Full display settings including sidebar_expanded. Returns saved preferences. |
+| GET /reminder-preferences | Signed-in user's eight notification booleans. |
+| PUT /reminder-preferences | Full notification settings. Returns ok and the saved booleans. |
+| GET /cases/{cid}/litigation-stages | Case access. Ordered stages. |
+| GET /cases/{cid}/sessions | Case access. Hearing list. |
+
+### Binary storage and history
+
+| Method and path | Authorization, input and result |
+|---|---|
+| GET /clients/{client_id} | Accessible profile and visible matters. |
+| GET /documents/search | Authorized metadata matches, statuses and page counters. |
+| GET /documents/search-text | Extracted passage matches. Use include_library for the separate library list. |
+| POST /documents/library/upload | Multipart file plus the same location query fields as import-text. PDF or DOCX. Returns 201 with id, version, sha256, verified=false and original_file_retained=true. |
+| GET /documents/library/{document_id}/original | Current library read permission. Returns application/octet-stream attachment. |
+| GET /documents/library/{document_id}/original/preview | Same permission. Sandboxed PDF or escaped HTML. |
+| GET /cases/{cid}/docs/{document_id}/original/preview | Current matter access. Same preview formats. |
+| GET /cases/{cid}/docs/{document_id}/classification | Matter access. Returns classification, events and can_edit. |
+| PUT /cases/{cid}/docs/{document_id}/classification | Lead. Returns document_id, classification and saved. |
+| POST /cases/{cid}/docs/{document_id}/transfer | Admin. destination_case, expected_version (initially 1) and expected_sha256. Returns document_id, case_id, version and sha256. |
+| POST /cases/{cid}/docs/{document_id}/original/legal-hold | Admin. reason. Returns document_id, legal_hold and hold_set_at. |
+| POST /cases/{cid}/docs/{document_id}/original/legal-hold/release | Admin. reason. Returns document_id, legal_hold and hold_released_at. |
+| GET /cases/{cid}/docs/{document_id}/original/legal-hold/events | Admin. limit up to 200 and offset. Returns events and pagination. |
+| POST /cases/{cid}/docs/{document_id}/original/deletion-requests | Admin. reason. Returns document_id, request_id and status. |
+| POST /cases/{cid}/docs/{document_id}/original/deletion-requests/{request_id}/approve | Different admin. reason. Approval is separate from purging bytes. |
+| GET /cases/{cid}/docs/{document_id}/original/deletion-requests | Admin. limit up to 200 and offset. Returns requests and pagination. |
+
+Library search and detail include original_sha256 when ready. A null hash means no ready original. Library moves preserve the original and increment the record version. Case originals move only between cases. Holds, changed hashes or versions, deletion requests, extraction reviews, classifications, linked research passages and preparation links can prevent transfers. On 409 reload and review the existing records. Never remove a hold or audit record to force a move.
+
+## Desktop and managed distribution
+
+The preview launchers use Python 3.12 and a temporary loopback browser form. They refuse production mode. The form accepts one successful operation and expires after ten minutes. Its token is private to the local launcher. Do not integrate that form into the hosted API. Use the existing first-run checklist after sign-in.
+
+New installations create independent keys in recovery.lck protected by a separate recovery phrase. Keep an offline copy and store the phrase separately. Stop all writers before backup. Recovery requires the encrypted bundle, the recovery file, the phrase and a new directory. Account-password reset cannot replace the vault. Windows exclusive restore requires native acceptance before release.
+
+The managed client uses the firm's approved HTTPS deployment. Release engineering runs tools.package_managed_client on the native build host with the release evidence, signing identity and version. Customers install the signed platform package and sign in. The package opens the service at desktop login and contains no Python runtime, credentials or case data. The service must be reachable. Server updates remain subject to the existing deployment gates. Client updates require a newer signed package. A preview build or an unsigned test fixture must never be distributed as production.

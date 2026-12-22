@@ -234,6 +234,41 @@ class LitigationWorkflowTests(unittest.TestCase):
                 self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
             self.assertFalse(save(remove_key=True).json()["api_key_masked"])
 
+    def test_handoff_live_responses(self):
+        from tools.phase2_contracts import export
+        spec = export()
+        def matches(value, schema):
+            if "anyOf" in schema:
+                return any(matches(value, child) for child in schema["anyOf"])
+            if "const" in schema:
+                return value == schema["const"]
+            if "enum" in schema:
+                return value in schema["enum"]
+            if schema["type"] == "object":
+                return (isinstance(value, dict) and set(schema.get("required", ())) <= value.keys()
+                        and all(matches(value[k], v) for k,v in schema.get("properties",{}).items() if k in value))
+            if schema["type"] == "array":
+                return isinstance(value,list) and all(matches(item,schema["items"]) for item in value)
+            return type(value) is {"integer":int,"boolean":bool,"null":type(None),"string":str}[schema["type"]]
+        requests = [
+            ("post","/documents/library",dict(location="confidential",category="contract",name="Fixture",text="fictional")),
+            ("post","/research/conversations",{}),
+            ("post",f"/cases/{self.case_id}/tasks",dict(title="Fixture",due="2026-01-01")),
+        ]
+        requests += [("get",url,None) for url in (
+            "/research/conversations","/research/reviews","/clients","/users","/admin/research-config",
+            "/api/schedule/preferences","/reminder-preferences","/documents/library",
+            "/api/schedule?start=2026-01-01&end=2026-01-31","/setup/health","/setup/first-run",
+            "/firm/profile","/invitations","/documents/search","/documents/search-text?q=fixture&include_library=true")]
+        for method,url,body in requests:
+            with self.subTest(url=url):
+                response = (self.client_a.get(url) if method=="get" else
+                            self._mutate(self.client_a,method,url,json=body))
+                self.assertIn(response.status_code,(200,201),response.text[:100])
+                path = url.partition("?")[0].replace(f"/cases/{self.case_id}/", "/cases/{cid}/")
+                contract = spec["paths"][path][method]["responses"][str(response.status_code)]
+                self.assertTrue(matches(response.json(),contract["content"]["application/json"]["schema"]),url)
+
     def test_transfer_existing_original(self):
         import io
         import hashlib

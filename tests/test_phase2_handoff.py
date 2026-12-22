@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from app import app
+from tools.phase2_contracts import export
 
 
 class HandoffTests(unittest.TestCase):
@@ -14,3 +15,16 @@ class HandoffTests(unittest.TestCase):
         self.assertIn(("POST", "/research/reviews"), operations)
         self.assertIn(("PUT", "/documents/library/{document_id}/location"), operations)
         self.assertFalse(operations - routes, operations - routes)
+        schema = export()
+        documented = {(m.upper(),path) for path,methods in schema["paths"].items() for m in methods}
+        self.assertEqual(operations, documented)
+        for method, path in operations:
+            operation = schema["paths"][path][method.lower()]
+            live = app.openapi()["paths"][path][method.lower()]
+            for field in ("parameters","requestBody"):
+                self.assertEqual(operation.get(field),live.get(field))
+            success = [v for k,v in operation["responses"].items() if k.startswith("2")]
+            self.assertTrue(success)
+            for response in success:
+                for media in response["content"].values():
+                    self.assertTrue(media["schema"],path)
