@@ -1,0 +1,318 @@
+"""Fictional litigation-stage, hearing-history, and tenant-boundary tests."""
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+import app
+from database_runtime import DatabaseRuntime
+from schema_profiles import apply_profile_migrations
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class LitigationWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="legal-copilot-litigation-")
+        self.root = Path(self.temp.name)
+        self.env_names = (
+            "COPILOT_DB", "COPILOT_CONTROL_DB", "COPILOT_TENANT_DB_ROOT",
+            "COPILOT_CORPUS_DB", "COPILOT_OBJECT_STORAGE_ROOT",
+            "COPILOT_OBJECT_STORAGE_BACKEND", "COPILOT_ENV", "ADMIN_TOKEN",
+        )
+        self.old_env = {name: os.environ.get(name) for name in self.env_names}
+        for name in self.env_names:
+            os.environ.pop(name, None)
+        os.environ.update({
+            "COPILOT_CONTROL_DB": str(self.root / "control.sqlite3"),
+            "COPILOT_TENANT_DB_ROOT": str(self.root / "tenants"),
+            "COPILOT_CORPUS_DB": str(self.root / "corpus.sqlite3"),
+            "COPILOT_OBJECT_STORAGE_ROOT": str(self.root / "objects"),
+            "COPILOT_OBJECT_STORAGE_BACKEND": "local",
+            "COPILOT_ENV": "development",
+            "ADMIN_TOKEN": "litigation-workflow-test-admin-token",
+        })
+        app._database_runtime = None
+        self.runtime = DatabaseRuntime.from_env()
+        self.runtime.initialize()
+        self.firm_a, _ = self.runtime.provision_firm("Fictional Litigation Firm A")
+        self.firm_b, _ = self.runtime.provision_firm("Fictional Litigation Firm B")
+        self.password_a = "Litigation-Firm-A-Owner-2026!"
+        self.password_b = "Litigation-Firm-B-Owner-2026!"
+        self.user_a = self.runtime.create_initial_firm_owner(
+            self.firm_a, "Fictional Owner A", "litigation-a@example.test", app.hash_pw(self.password_a)
+        )
+        self.user_b = self.runtime.create_initial_firm_owner(
+            self.firm_b, "Fictional Owner B", "litigation-b@example.test", app.hash_pw(self.password_b)
+        )
+        self.client_a = TestClient(app.app)
+        self.client_b = TestClient(app.app)
+        self._login(self.client_a, "litigation-a@example.test", self.password_a)
+        self._login(self.client_b, "litigation-b@example.test", self.password_b)
+        created = self._mutate(self.client_a, "post", "/cases", json={
+            "title": "Synthetic matter with explicit parties",
+            "client": "Fictional Firm Client", "plaintiff": "Fictional Opposing Applicant",
+            "defendant": "Fictional Firm Client",
+        })
+        self.assertEqual(created.status_code, 200, created.text)
+        self.case_id = created.json()["id"]
+
+    def tearDown(self):
+        self.client_a.close()
+        self.client_b.close()
+        if app._database_runtime is not None:
+            try:
+                app._database_runtime.close_current_thread()
+            except Exception:
+                pass
+        try:
+            self.runtime.close_current_thread()
+        except Exception:
+            pass
+        app._database_runtime = None
+        for name, value in self.old_env.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        self.temp.cleanup()
+
+    def _login(self, client, email, password):
+        response = client.post("/login", json={"email": email, "password": password})
+        self.assertEqual(response.status_code, 200, response.text)
+
+    @staticmethod
+    def _mutate(client, method, url, **kwargs):
+        headers = dict(kwargs.pop("headers", {}) or {})
+        headers["X-CSRF-Token"] = client.cookies.get("lc_csrf", "")
+        return getattr(client, method)(url, headers=headers, **kwargs)
+
+    def _create_stage(self, stage_type, case_number, **extra):
+        payload = {
+            "stage_type": stage_type,
+            "case_number": case_number,
+            "case_year": "2026",
+            "circuit": f"Synthetic {case_number} Circuit",
+            "court": f"Synthetic {case_number} Court",
+            **extra,
+        }
+        response = self._mutate(
+            self.client_a, "post", f"/cases/{self.case_id}/litigation-stages", json=payload
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()
+
+    def test_existing_firm_database_migration_preserves_case_sessions_documents_and_membership(self):
+        old_migrations = self.root / "old-migrations"
+        shutil.copytree(ROOT / "migrations", old_migrations)
+        new_migration = old_migrations / "firm" / "0025_litigation_stages_and_hearing_history.sql"
+        new_migration.unlink(missing_ok=True)
+        database_root = self.root / "legacy-database"
+        paths = (
+            database_root / "control.sqlite3",
+            database_root / "tenants",
+            database_root / "corpus.sqlite3",
+        )
+        legacy = DatabaseRuntime(*paths, migrations_root=old_migrations)
+        legacy.initialize()
+        firm_id, _ = legacy.provision_firm("Fictional Legacy Firm")
+        user_id = legacy.create_initial_firm_owner(
+            firm_id, "Fictional Legacy Owner", "legacy-litigation@example.test", "test-hash"
+        )
+        context = legacy.resolve_context(user_id, firm_id)
+        tenant = legacy.firm_connection(context)
+        case_id = tenant.execute(
+            "INSERT INTO cases(title,client,stage,firm_id,case_number,case_year,court,circuit) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            ("Existing synthetic matter", "Existing client", "existing phase", firm_id,
+             "OLD-17", "2024", "Existing fictional court", "Existing circuit"),
+        ).lastrowid
+        tenant.execute("INSERT INTO members(case_id,user_id,role) VALUES(?,?,'lead')", (case_id, user_id))
+        tenant.execute(
+            "INSERT INTO sessions(case_id,date,note,done) VALUES(?,?,?,0)",
+            (case_id, "2024-06-15", "Existing hearing note",),
+        )
+        tenant.execute(
+            "INSERT INTO docs(case_id,name,firm_id,extraction_status) VALUES(?,?,?,'text_extracted')",
+            (case_id, "existing-fictional-document.txt", firm_id),
+        )
+        tenant.commit()
+        legacy.close_current_thread()
+
+        upgraded = DatabaseRuntime(*paths, migrations_root=ROOT / "migrations")
+        upgraded.initialize()
+        upgraded_context = upgraded.resolve_context(user_id, firm_id)
+        tenant = upgraded.firm_connection(upgraded_context)
+        apply_profile_migrations(tenant, "firm", ROOT / "migrations")
+        self.assertIn(25, {row[0] for row in tenant.execute("SELECT version FROM schema_migrations")})
+        case_row = tenant.execute("SELECT * FROM cases WHERE id=?", (case_id,)).fetchone()
+        session = tenant.execute("SELECT * FROM sessions WHERE case_id=?", (case_id,)).fetchone()
+        self.assertEqual(case_row["title"], "Existing synthetic matter")
+        self.assertEqual(case_row["case_number"], "OLD-17")
+        self.assertEqual(case_row["stage"], "existing phase")
+        self.assertEqual(case_row["plaintiff"], "")
+        self.assertEqual(case_row["defendant"], "")
+        self.assertEqual(session["date"], "2024-06-15")
+        self.assertEqual(session["note"], "Existing hearing note")
+        self.assertIsNone(session["litigation_stage_id"])
+        self.assertEqual(session["decision"], "")
+        self.assertEqual(tenant.execute("SELECT COUNT(*) FROM case_litigation_stages").fetchone()[0], 0)
+        self.assertEqual(tenant.execute("SELECT COUNT(*) FROM docs WHERE case_id=?", (case_id,)).fetchone()[0], 1)
+        self.assertTrue(tenant.execute(
+            "SELECT 1 FROM members WHERE case_id=? AND user_id=?", (case_id, user_id)
+        ).fetchone())
+        upgraded.close_current_thread()
+
+    def test_multiple_proceedings_preserve_each_stage_and_explicit_parties(self):
+        first = self._create_stage("first_instance", "FI-001")
+        appeal = self._create_stage("appeal", "AP-002")
+        cassation = self._create_stage("cassation", "CA-003")
+        additional = self._create_stage("other", "OT-004", proceeding_name="Synthetic interim proceeding")
+
+        detail = self.client_a.get(f"/cases/{self.case_id}")
+        self.assertEqual(detail.status_code, 200, detail.text)
+        body = detail.json()
+        self.assertEqual(body["plaintiff"], "Fictional Opposing Applicant")
+        self.assertEqual(body["defendant"], "Fictional Firm Client")
+        self.assertEqual(
+            [stage["stage_type"] for stage in body["litigation_stages"]],
+            ["first_instance", "appeal", "cassation", "other"],
+        )
+        self.assertEqual(
+            [stage["stage_order"] for stage in body["litigation_stages"]], [1, 2, 3, 4]
+        )
+        self.assertEqual(
+            [stage["case_number"] for stage in body["litigation_stages"]],
+            ["FI-001", "AP-002", "CA-003", "OT-004"],
+        )
+        self.assertEqual(body["litigation_stages"][3]["proceeding_name"], "Synthetic interim proceeding")
+        self.assertEqual([first["id"], appeal["id"], cassation["id"], additional["id"]],
+                         [stage["id"] for stage in body["litigation_stages"]])
+
+    def test_multiple_hearings_decisions_notes_and_newest_first_compatibly_extend_sessions_api(self):
+        stage = self._create_stage("first_instance", "FI-010")
+        first = self._mutate(self.client_a, "post", f"/cases/{self.case_id}/sessions", json={
+            "date": "2026-03-10", "note": "First fictional hearing", "litigation_stage_id": stage["id"],
+        })
+        second = self._mutate(self.client_a, "post", f"/cases/{self.case_id}/sessions", json={
+            "date": "2026-04-12", "note": "Second fictional hearing", "decision": "Synthetic procedural order",
+            "litigation_stage_id": stage["id"],
+        })
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json(), {"ok": True})
+        self.assertEqual(second.status_code, 200, second.text)
+
+        sessions = self.client_a.get(f"/cases/{self.case_id}/sessions")
+        self.assertEqual(sessions.status_code, 200, sessions.text)
+        self.assertEqual([item["date"] for item in sessions.json()], ["2026-04-12", "2026-03-10"])
+        self.assertTrue(all(item["litigation_stage_id"] == stage["id"] for item in sessions.json()))
+        self.assertEqual(sessions.json()[0]["decision"], "Synthetic procedural order")
+        self.assertEqual(sessions.json()[0]["note"], "Second fictional hearing")
+
+        legacy = self._mutate(self.client_a, "post", f"/cases/{self.case_id}/sessions", json={
+            "date": "2026-02-01", "note": "Unassigned historical hearing",
+        })
+        self.assertEqual(legacy.status_code, 200, legacy.text)
+        latest = self.client_a.get(f"/cases/{self.case_id}/sessions").json()
+        self.assertEqual(latest[-1]["date"], "2026-02-01")
+        self.assertIsNone(latest[-1]["litigation_stage_id"])
+        self.assertEqual(latest[-1]["decision"], "")
+
+    def test_adjournment_keeps_previous_hearing_and_records_history(self):
+        stage = self._create_stage("appeal", "AP-020")
+        original = self._mutate(self.client_a, "post", f"/cases/{self.case_id}/sessions", json={
+            "date": "2026-05-01", "note": "Initial hearing note", "decision": "Initial decision note",
+            "litigation_stage_id": stage["id"],
+        })
+        self.assertEqual(original.status_code, 200, original.text)
+        session_id = next(item["id"] for item in self.client_a.get(
+            f"/cases/{self.case_id}/sessions"
+        ).json() if item["date"] == "2026-05-01")
+        adjourned = self._mutate(
+            self.client_a, "post", f"/cases/{self.case_id}/sessions/{session_id}/adjournments",
+            json={"next_date": "2026-06-20", "reason": "Synthetic adjournment reason", "note": "Next hearing note"},
+        )
+        self.assertEqual(adjourned.status_code, 201, adjourned.text)
+        self.assertEqual(adjourned.json()["previous_session_id"], session_id)
+        self.assertNotEqual(adjourned.json()["session"]["id"], session_id)
+
+        sessions = self.client_a.get(f"/cases/{self.case_id}/sessions").json()
+        by_id = {item["id"]: item for item in sessions}
+        old = by_id[session_id]
+        next_hearing = by_id[adjourned.json()["session"]["id"]]
+        self.assertEqual(old["date"], "2026-05-01")
+        self.assertEqual(old["note"], "Initial hearing note")
+        self.assertEqual(old["decision"], "Initial decision note")
+        self.assertEqual(old["status"], "adjourned")
+        self.assertEqual(old["adjourned_to_session_id"], next_hearing["id"])
+        self.assertEqual(next_hearing["date"], "2026-06-20")
+        self.assertEqual(next_hearing["note"], "Next hearing note")
+        self.assertEqual(next_hearing["litigation_stage_id"], stage["id"])
+
+        history = self.client_a.get(f"/cases/{self.case_id}/sessions/{session_id}/history")
+        self.assertEqual(history.status_code, 200, history.text)
+        self.assertEqual(history.json()["events"][0]["event_type"], "adjourned")
+        self.assertEqual(history.json()["events"][0]["reason"], "Synthetic adjournment reason")
+        self.assertEqual(history.json()["events"][0]["related_session_id"], next_hearing["id"])
+        tenant = self.runtime.firm_connection(self.runtime.resolve_context(self.user_a, self.firm_a))
+        with self.assertRaisesRegex(Exception, "hearing history is immutable"):
+            tenant.execute(
+                "UPDATE case_hearing_history SET reason='changed' WHERE session_id=?", (session_id,)
+            )
+        tenant.rollback()
+
+    def test_stage_and_hearing_access_obey_case_membership_and_tenant_scope(self):
+        stage = self._create_stage("first_instance", "FI-030")
+        outsider_id = self.runtime.create_global_identity(
+            "Fictional Case Outsider", "litigation-outsider@example.test", app.hash_pw("Litigation-Outsider-2026!")
+        )
+        self.runtime.create_firm_membership(outsider_id, self.firm_a, "lawyer")
+        outsider = TestClient(app.app)
+        try:
+            self._login(outsider, "litigation-outsider@example.test", "Litigation-Outsider-2026!")
+            hidden = outsider.get(f"/cases/{self.case_id}/litigation-stages")
+            self.assertEqual(hidden.status_code, 404, hidden.text)
+            denied = self._mutate(
+                outsider, "post", f"/cases/{self.case_id}/litigation-stages", json={"stage_type": "appeal"}
+            )
+            self.assertEqual(denied.status_code, 404, denied.text)
+        finally:
+            outsider.close()
+
+        cross_tenant = self.client_b.get(f"/cases/{self.case_id}/litigation-stages")
+        self.assertEqual(cross_tenant.status_code, 404, cross_tenant.text)
+        denied_hearing = self._mutate(
+            self.client_b, "post", f"/cases/{self.case_id}/sessions", json={
+                "date": "2026-07-01", "note": "Cross-tenant attempt", "litigation_stage_id": stage["id"],
+            }
+        )
+        self.assertEqual(denied_hearing.status_code, 404, denied_hearing.text)
+
+    def test_case_deletion_cascades_hearing_history_after_case_audit_snapshot(self):
+        stage = self._create_stage("first_instance", "FI-040")
+        self._mutate(self.client_a, "post", f"/cases/{self.case_id}/sessions", json={
+            "date": "2026-07-01", "note": "Fictional retained hearing", "litigation_stage_id": stage["id"],
+        })
+        deleted = self._mutate(self.client_a, "delete", f"/cases/{self.case_id}")
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        tenant = self.runtime.firm_connection(self.runtime.resolve_context(self.user_a, self.firm_a))
+        self.assertEqual(tenant.execute(
+            "SELECT COUNT(*) FROM case_litigation_stages WHERE case_id=?", (self.case_id,)
+        ).fetchone()[0], 0)
+        self.assertEqual(tenant.execute(
+            "SELECT COUNT(*) FROM case_hearing_history WHERE case_id=?", (self.case_id,)
+        ).fetchone()[0], 0)
+        audit = tenant.execute(
+            "SELECT related_counts_json FROM case_deletion_audit WHERE case_id=?", (self.case_id,)
+        ).fetchone()
+        self.assertIsNotNone(audit)
+
+
+if __name__ == "__main__":
+    unittest.main()

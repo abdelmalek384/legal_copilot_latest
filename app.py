@@ -683,9 +683,9 @@ def _ensure_client_profile(c, u, client_name="", client_id=None):
     return client_profile_id, name
 
 
-def add_case(c, u, title, client="", stage="", case_number="", case_year="", court="", circuit="", opposing_party="", client_id=None):
-    cid = c.execute("INSERT INTO cases(title,client,stage,created_by,firm_id,case_number,case_year,court,circuit,opposing_party,client_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                    (title, client, stage, u["id"], u["firm_id"], case_number, case_year, court, circuit, opposing_party, client_id)).lastrowid
+def add_case(c, u, title, client="", stage="", case_number="", case_year="", court="", circuit="", opposing_party="", client_id=None, plaintiff="", defendant=""):
+    cid = c.execute("INSERT INTO cases(title,client,stage,created_by,firm_id,case_number,case_year,court,circuit,opposing_party,client_id,plaintiff,defendant) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (title, client, stage, u["id"], u["firm_id"], case_number, case_year, court, circuit, opposing_party, client_id, plaintiff, defendant)).lastrowid
     c.execute("INSERT INTO members VALUES(?,?,'lead')", (cid, u["id"])); log(c, cid, u["name"], "فتح القضية"); c.commit(); return cid
 
 
@@ -883,8 +883,25 @@ def add_task(c, u, cid, title, assignee, due):
     log(c, cid, u["name"], "مهمة جديدة: " + title); c.commit()
 
 
-def add_session(c, u, cid, date, note=""):
-    c.execute("INSERT INTO sessions(case_id,date,note) VALUES(?,?,?)", (cid, date, note)); log(c, cid, u["name"], "جلسة بتاريخ " + date); c.commit()
+def add_session(c, u, cid, date, note="", litigation_stage_id=None, decision=""):
+    if litigation_stage_id is not None and not c.execute(
+        "SELECT 1 FROM case_litigation_stages WHERE id=? AND case_id=?", (litigation_stage_id, cid)
+    ).fetchone():
+        raise HTTPException(404, "litigation stage not found")
+    cursor = c.execute(
+        "INSERT INTO sessions(case_id,date,note,litigation_stage_id,decision,created_by) VALUES(?,?,?,?,?,?)",
+        (cid, date, note, litigation_stage_id, decision, int(u["id"])),
+    )
+    session_id = int(cursor.lastrowid)
+    c.execute(
+        "INSERT INTO case_hearing_history(case_id,session_id,event_type,next_date,next_note,next_decision,actor_user_id) "
+        "VALUES(?,?,'created',?,?,?,?)", (cid, session_id, date, note, decision, int(u["id"])),
+    )
+    log(c, cid, u["name"], "جلسة بتاريخ " + date)
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
+              (int(u["firm_id"]), int(u["id"]), f"hearing_created:{cid}:{session_id}"))
+    c.commit()
+    return session_id
 
 
 def upcoming(c, u, days=14):
@@ -915,7 +932,7 @@ def delete_case(c, u, cid):
             c.rollback()
             return False
         case_row = c.execute(
-            "SELECT id,title,client,stage,status,created_by,firm_id,case_number,case_year,court,circuit,opposing_party "
+            "SELECT id,title,client,stage,status,created_by,firm_id,case_number,case_year,court,circuit,opposing_party,plaintiff,defendant "
             "FROM cases WHERE id=? AND firm_id=?", (cid, u["firm_id"])
         ).fetchone()
         if not case_row:
@@ -2970,6 +2987,7 @@ class CaseIn(BaseModel):
     client_id: int | None = Field(None, gt=0)
     case_number: str = Field("", max_length=100); case_year: str = Field("", max_length=20)
     court: str = Field("", max_length=200); circuit: str = Field("", max_length=200); opposing_party: str = Field("", max_length=200)
+    plaintiff: str = Field("", max_length=200); defendant: str = Field("", max_length=200)
 
     @field_validator("client", mode="before")
     @classmethod
@@ -3013,6 +3031,7 @@ class CasePatch(BaseModel):
     case_number: str | None = Field(None, max_length=100); case_year: str | None = Field(None, max_length=20)
     court: str | None = Field(None, max_length=200); circuit: str | None = Field(None, max_length=200)
     opposing_party: str | None = Field(None, max_length=200)
+    plaintiff: str | None = Field(None, max_length=200); defendant: str | None = Field(None, max_length=200)
 class NoteIn(BaseModel): text: str = Field(min_length=1, max_length=10000)
 class CommunicationIn(BaseModel):
     channel: str = Field(pattern=r"^(call|email|meeting|other)$")
@@ -3196,7 +3215,40 @@ class DocIn(BaseModel):
 
 class SessIn(BaseModel):
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); note: str = Field("", max_length=500)
+    decision: str = Field("", max_length=5000)
+    litigation_stage_id: int | None = Field(None, gt=0)
     _valid_date = field_validator("date")(validate_calendar_date)
+
+class LitigationStageIn(BaseModel):
+    stage_type: str = Field(pattern=r"^(first_instance|appeal|cassation|other)$")
+    proceeding_name: str = Field("", max_length=200)
+    case_number: str = Field("", max_length=100)
+    case_year: str = Field("", max_length=20)
+    circuit: str = Field("", max_length=200)
+    court: str = Field("", max_length=200)
+
+    @field_validator("proceeding_name")
+    @classmethod
+    def require_other_name(cls, value, info):
+        return value.strip()
+
+class HearingPatch(BaseModel):
+    note: str | None = Field(None, max_length=500)
+    decision: str | None = Field(None, max_length=5000)
+
+class AdjournmentIn(BaseModel):
+    next_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    reason: str = Field(min_length=1, max_length=1000)
+    note: str = Field("", max_length=500)
+    _valid_next_date = field_validator("next_date")(validate_calendar_date)
+
+    @field_validator("reason")
+    @classmethod
+    def trim_reason(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("adjournment reason cannot be blank")
+        return value
 class TaskIn(BaseModel):
     title: str = Field(min_length=1, max_length=300); assignee: int | None = None; due: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     _valid_due = field_validator("due")(validate_calendar_date)
@@ -7728,7 +7780,7 @@ def search_cases(
 def new_case(b: CaseIn, u: dict = Depends(user)):
     c = conn()
     client_id, client_name = _ensure_client_profile(c, u, b.client, b.client_id)
-    case_id = add_case(c, u, b.title, client_name, b.stage, b.case_number, b.case_year, b.court, b.circuit, b.opposing_party, client_id)
+    case_id = add_case(c, u, b.title, client_name, b.stage, b.case_number, b.case_year, b.court, b.circuit, b.opposing_party, client_id, b.plaintiff, b.defendant)
     _meter_pilot_metric(u, "cases_created")
     return {"id": case_id, "client_id": client_id}
 
@@ -7757,7 +7809,8 @@ def case(cid: int, u: dict = Depends(user)):
     return {**dict(c.execute("SELECT * FROM cases WHERE id=?", (cid,)).fetchone()),
             "members": rows("SELECT m.user_id, m.role, u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.case_id=?"),
             "tasks": rows("SELECT t.*, u.name AS assignee_name FROM tasks t LEFT JOIN users u ON u.id=t.assignee WHERE t.case_id=? ORDER BY t.status DESC, t.due"),
-            "sessions": rows("SELECT * FROM sessions WHERE case_id=? ORDER BY date"),
+            "sessions": rows("SELECT * FROM sessions WHERE case_id=? ORDER BY date DESC,id DESC"),
+            "litigation_stages": rows("SELECT * FROM case_litigation_stages WHERE case_id=? ORDER BY stage_order,id"),
             "docs": documents,
             "notes": rows("SELECT n.id,n.text,n.created_at,u.name AS author FROM notes n JOIN users u ON u.id=n.created_by WHERE n.case_id=? ORDER BY n.id DESC"),
             "deadlines": rows("SELECT * FROM deadlines WHERE case_id=? ORDER BY due"),
@@ -7950,7 +8003,7 @@ def case_brief(cid: int, body: CaseBriefAuthorizationIn, u: dict = Depends(user)
 @rollback_tenant_transaction_on_error
 def patch_case(cid: int, b: CasePatch, u: dict = Depends(user)):
     c = conn(); need(c, u, cid, lead=True)
-    for f in ("stage", "status", "case_number", "case_year", "court", "circuit", "opposing_party"):
+    for f in ("stage", "status", "case_number", "case_year", "court", "circuit", "opposing_party", "plaintiff", "defendant"):
         if getattr(b, f) is not None:
             c.execute("UPDATE cases SET %s=? WHERE id=?" % f, (getattr(b, f), cid)); log(c, cid, u["name"], "%s: %s" % (f, getattr(b, f)))
     c.commit(); return {"ok": True}
@@ -8031,7 +8084,112 @@ def finish(tid: int, u: dict = Depends(user)):
 @app.post("/cases/{cid}/sessions")
 @rollback_tenant_transaction_on_error
 def new_session(cid: int, b: SessIn, u: dict = Depends(user)):
-    c = conn(); need(c, u, cid); add_session(c, u, cid, b.date, b.note); return {"ok": True}
+    c = conn(); need(c, u, cid); add_session(c, u, cid, b.date, b.note, b.litigation_stage_id, b.decision); return {"ok": True}
+
+
+@app.get("/cases/{cid}/litigation-stages")
+def list_litigation_stages(cid: int, u: dict = Depends(user)):
+    c = conn(); need(c, u, cid)
+    return [dict(row) for row in c.execute(
+        "SELECT * FROM case_litigation_stages WHERE case_id=? ORDER BY stage_order,id", (cid,)
+    ).fetchall()]
+
+
+@app.post("/cases/{cid}/litigation-stages", status_code=201)
+@rollback_tenant_transaction_on_error
+def create_litigation_stage(cid: int, b: LitigationStageIn, u: dict = Depends(user)):
+    c = conn(); need(c, u, cid, lead=True)
+    if b.stage_type == "other" and not b.proceeding_name:
+        raise HTTPException(422, "proceeding_name is required for an additional proceeding")
+    c.execute("BEGIN IMMEDIATE")
+    # Recheck access once the write lock is held, matching case deletion semantics.
+    if not is_lead(c, u, cid):
+        c.rollback(); raise HTTPException(404, "case not found")
+    order = int(c.execute("SELECT COALESCE(MAX(stage_order),0)+1 FROM case_litigation_stages WHERE case_id=?", (cid,)).fetchone()[0])
+    cursor = c.execute(
+        "INSERT INTO case_litigation_stages(case_id,stage_order,stage_type,proceeding_name,case_number,case_year,circuit,court,created_by) "
+        "VALUES(?,?,?,?,?,?,?,?,?)",
+        (cid, order, b.stage_type, b.proceeding_name.strip(), b.case_number.strip(), b.case_year.strip(),
+         b.circuit.strip(), b.court.strip(), int(u["id"])),
+    )
+    stage_id = int(cursor.lastrowid)
+    log(c, cid, u["name"], "إضافة مرحلة تقاضٍ")
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
+              (int(u["firm_id"]), int(u["id"]), f"litigation_stage_created:{cid}:{stage_id}"))
+    c.commit()
+    return dict(c.execute("SELECT * FROM case_litigation_stages WHERE id=?", (stage_id,)).fetchone())
+
+
+@app.get("/cases/{cid}/sessions")
+def list_case_sessions(cid: int, u: dict = Depends(user)):
+    c = conn(); need(c, u, cid)
+    return [dict(row) for row in c.execute(
+        "SELECT * FROM sessions WHERE case_id=? ORDER BY date DESC,id DESC", (cid,)
+    ).fetchall()]
+
+
+@app.patch("/cases/{cid}/sessions/{session_id}")
+@rollback_tenant_transaction_on_error
+def patch_case_session(cid: int, session_id: int, b: HearingPatch, u: dict = Depends(user)):
+    c = conn(); need(c, u, cid)
+    current = c.execute("SELECT * FROM sessions WHERE id=? AND case_id=?", (session_id, cid)).fetchone()
+    if current is None: raise HTTPException(404, "hearing not found")
+    updates = b.model_dump(exclude_unset=True)
+    if not updates: raise HTTPException(422, "at least one hearing detail is required")
+    note = current["note"] if "note" not in updates else (updates["note"] or "")
+    decision = current["decision"] if "decision" not in updates else (updates["decision"] or "")
+    c.execute("UPDATE sessions SET note=?,decision=? WHERE id=? AND case_id=?", (note, decision, session_id, cid))
+    c.execute(
+        "INSERT INTO case_hearing_history(case_id,session_id,event_type,previous_date,next_date,previous_note,next_note,previous_decision,next_decision,actor_user_id) "
+        "VALUES(?,?,'details_updated',?,?,?,?,?,?,?)",
+        (cid, session_id, current["date"], current["date"], current["note"] or "", note,
+         current["decision"] or "", decision, int(u["id"])),
+    )
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
+              (int(u["firm_id"]), int(u["id"]), f"hearing_updated:{cid}:{session_id}"))
+    c.commit()
+    return {"ok": True}
+
+
+@app.post("/cases/{cid}/sessions/{session_id}/adjournments", status_code=201)
+@rollback_tenant_transaction_on_error
+def adjourn_case_session(cid: int, session_id: int, b: AdjournmentIn, u: dict = Depends(user)):
+    c = conn(); need(c, u, cid)
+    if c.in_transaction: c.rollback()
+    c.execute("BEGIN IMMEDIATE")
+    if not can(c, u, cid): c.rollback(); raise HTTPException(404, "case not found")
+    previous = c.execute("SELECT * FROM sessions WHERE id=? AND case_id=?", (session_id, cid)).fetchone()
+    if previous is None: c.rollback(); raise HTTPException(404, "hearing not found")
+    if previous["status"] != "scheduled": c.rollback(); raise HTTPException(409, "only a scheduled hearing can be adjourned")
+    cursor = c.execute(
+        "INSERT INTO sessions(case_id,date,note,done,litigation_stage_id,decision,status,created_by) "
+        "VALUES(?,?,?,0,?,?,'scheduled',?)",
+        (cid, b.next_date, b.note.strip(), previous["litigation_stage_id"], "", int(u["id"])),
+    )
+    next_id = int(cursor.lastrowid)
+    c.execute("UPDATE sessions SET status='adjourned',done=1,adjourned_to_session_id=? WHERE id=? AND case_id=?",
+              (next_id, session_id, cid))
+    c.execute(
+        "INSERT INTO case_hearing_history(case_id,session_id,related_session_id,event_type,reason,previous_date,next_date,previous_note,next_note,previous_decision,next_decision,actor_user_id) "
+        "VALUES(?,?,?,'adjourned',?,?,?,?,?,?,?,?)",
+        (cid, session_id, next_id, b.reason, previous["date"], b.next_date, previous["note"] or "", b.note.strip(),
+         previous["decision"] or "", "", int(u["id"])),
+    )
+    log(c, cid, u["name"], "تأجيل جلسة")
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
+              (int(u["firm_id"]), int(u["id"]), f"hearing_adjourned:{cid}:{session_id}:{next_id}"))
+    c.commit()
+    return {"previous_session_id": session_id, "session": dict(c.execute("SELECT * FROM sessions WHERE id=?", (next_id,)).fetchone())}
+
+
+@app.get("/cases/{cid}/sessions/{session_id}/history")
+def case_session_history(cid: int, session_id: int, u: dict = Depends(user)):
+    c = conn(); need(c, u, cid)
+    if not c.execute("SELECT 1 FROM sessions WHERE id=? AND case_id=?", (session_id, cid)).fetchone():
+        raise HTTPException(404, "hearing not found")
+    return {"events": [dict(row) for row in c.execute(
+        "SELECT * FROM case_hearing_history WHERE session_id=? AND case_id=? ORDER BY id DESC", (session_id, cid)
+    ).fetchall()]}
 
 
 @app.post("/cases/{cid}/notes")
@@ -9967,7 +10125,7 @@ def export_firm_data_zip(u: dict = Depends(user)):
         with zipfile.ZipFile(export_file, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("cases.csv", _firm_export_csv_bytes(tenant.execute(
                 "SELECT c.id,c.title,c.client,c.stage,c.status,c.created_by,c.firm_id,"
-                "c.case_number,c.case_year,c.court,c.circuit,c.opposing_party,c.created_at "
+                "c.case_number,c.case_year,c.court,c.circuit,c.opposing_party,c.plaintiff,c.defendant,c.created_at "
                 "FROM cases c ORDER BY c.id"
             )))
             archive.writestr("clients.csv", _firm_export_csv_bytes(tenant.execute(
@@ -9984,8 +10142,14 @@ def export_firm_data_zip(u: dict = Depends(user)):
                 "JOIN cases c ON c.id=d.case_id ORDER BY d.id"
             )))
             archive.writestr("sessions.csv", _firm_export_csv_bytes(tenant.execute(
-                "SELECT s.id,s.case_id,s.date,s.note,s.done FROM sessions s "
+                "SELECT s.id,s.case_id,s.date,s.note,s.done,s.litigation_stage_id,s.decision,s.status,s.created_by,s.adjourned_to_session_id FROM sessions s "
                 "JOIN cases c ON c.id=s.case_id ORDER BY s.id"
+            )))
+            archive.writestr("litigation_stages.csv", _firm_export_csv_bytes(tenant.execute(
+                "SELECT s.* FROM case_litigation_stages s JOIN cases c ON c.id=s.case_id ORDER BY s.case_id,s.stage_order"
+            )))
+            archive.writestr("hearing_history.csv", _firm_export_csv_bytes(tenant.execute(
+                "SELECT h.* FROM case_hearing_history h JOIN cases c ON c.id=h.case_id ORDER BY h.case_id,h.id"
             )))
             archive.writestr("fees.csv", _firm_export_csv_bytes(tenant.execute(
                 "SELECT f.id,f.case_id,f.title,f.amount,f.paid,f.due,f.note,f.created_by FROM fees f "
