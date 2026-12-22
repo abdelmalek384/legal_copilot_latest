@@ -211,6 +211,8 @@ class LitigationWorkflowTests(unittest.TestCase):
             def reuse(client):
                 return client.get("/research/knowledge/reuse", params={"question":question}).json()["reused"]
             self.assertFalse(reuse(self.client_b))
+            hit["citation"] = "fixture as of another day"
+            self.assertTrue(reuse(self.client_a))
             hit["text"] = "changed"
             self.assertFalse(reuse(self.client_a))
             hit["text"] = "fixture"

@@ -11548,7 +11548,8 @@ def _knowledge_sources(c, question, firm_id):
     hits = search(c, question, firm_id=firm_id, k=50, scope="verified_corpus")
     return {str(h["id"]): {**{k: h.get(k) for k in
             ("id", "citation", "source_id", "document_version_id", "page", "ref")},
-            "sha256": sha(h["text"])} for h in hits
+            "sha256": sha(h["text"]),
+            "provenance_sha256": sha(json.dumps(h.get("provenance"), sort_keys=True))} for h in hits
             if h.get("verified") is True and h.get("source_status") == STATUS_VERIFIED and h.get("citation") and h.get("text")
             and h.get("case_id") is None and h.get("document_version_id")}
 
@@ -11591,9 +11592,12 @@ def _knowledge_match(c, question, case_id, u):
     for _, kid, row in sorted(ranked, reverse=True):
         stored = json.loads(row["sources_json"])
         current = _knowledge_sources(c, row["original_question"], u["firm_id"])
-        if stored and all(current.get(str(x["id"])) == x for x in stored):
+        # Citation display text contains today's evaluation date.
+        fresh = [current.get(str(x["id"])) for x in stored]
+        if stored and all(hit and hit == (old | {"citation": hit["citation"]})
+                          for old, hit in zip(stored, fresh)):
             return {"reused": True, "knowledge_id": kid, "provider_independent": True,
-                    "answer": row["answer"], "sources": stored, "approved_by": row["approved_by"]}
+                    "answer": row["answer"], "sources": fresh, "approved_by": row["approved_by"]}
         c.execute("UPDATE approved_research_knowledge SET status='invalidated' WHERE id=? AND sources_json=?",
                   (kid, row["sources_json"]))
     return None
