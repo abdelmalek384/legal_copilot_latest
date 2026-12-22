@@ -1,5 +1,7 @@
 """One-time loopback bootstrap for the desktop preview, before a firm login exists."""
 import hmac
+from contextlib import ExitStack
+from desktop_upgrade import office_lock, upgrade_office
 from http.server import BaseHTTPRequestHandler
 from socketserver import TCPServer
 import json
@@ -54,7 +56,7 @@ def local_path(value):
     return path
 
 
-def execute(fields):
+def execute(fields, lease):
     phrase = fields["phrase"]
     action = fields["action"]
     root = local_path(fields.get("root") or str(Path.home() / "LegalCopilotPreview"))
@@ -64,7 +66,8 @@ def execute(fields):
         initialize(root, fields["firm"], fields["owner"], fields["email"], fields["password"], phrase)
     elif action == "backup":
         destination = root.parent / ("Backup-" + secrets.token_hex(8))
-        bundle = backup(root, destination, phrase)
+        with office_lock(root):
+            bundle = backup(root, destination, phrase)
         return None, str(bundle)
     elif action == "restore":
         recover(local_path(fields["bundle"]), local_path(fields["vault"]), phrase, root)
@@ -75,7 +78,12 @@ def execute(fields):
         item = local_path(str(root / name))
         if not item.exists():
             raise ValueError("Incomplete installation")
-    return (root, phrase), "جارٍ فتح التطبيق من " + str(root)
+    lease.enter_context(office_lock(root))
+    snapshot = upgrade_office(root, phrase)
+    message = "جارٍ فتح التطبيق من " + str(root)
+    if snapshot:
+        message += " — نسخة ما قبل التحديث " + str(snapshot)
+    return (root, phrase), message
 
 
 class SetupHandler(BaseHTTPRequestHandler):
@@ -117,7 +125,11 @@ class SetupHandler(BaseHTTPRequestHandler):
             fields = json.loads(self.rfile.read(size))
             if not isinstance(fields, dict) or not all(isinstance(v, str) for v in fields.values()):
                 raise ValueError
-            selection, message = execute(fields)
+            with ExitStack() as lease:
+                selection, message = execute(fields, lease)
+                self.server.lease.enter_context(lease.pop_all())
+        except BlockingIOError:
+            return self.reply(409, "المكتب مفتوح بالفعل. أغلق التطبيق قبل النسخ أو التحديث.")
         except Exception:
             return self.reply(422, "تعذرت العملية. تحقق من البيانات والمسار وعبارة الاسترداد.")
         self.server.selection = selection
@@ -132,9 +144,15 @@ class SetupServer(TCPServer):
         super().__init__(("127.0.0.1", 0), SetupHandler)
         self.authority = f"127.0.0.1:{self.server_address[1]}"
         self.token = secrets.token_urlsafe(32)
+        self.lease = ExitStack()
         self.done = False
         self.selection = None
         self.timeout = 1
+
+    def server_close(self):
+        if hasattr(self, "lease"):
+            self.lease.close()
+        super().server_close()
 
     def get_request(self):
         sock, addr = super().get_request()
@@ -142,7 +160,7 @@ class SetupServer(TCPServer):
         return sock, addr
 
 
-def run_setup():
+def run_setup(lease=None):
     if os.getenv("COPILOT_ENV", "development").strip().lower() != "development" or os.getenv("COPILOT_DB"):
         raise SystemExit("Preview only")
     with SetupServer() as server:
@@ -150,4 +168,6 @@ def run_setup():
         deadline = time.monotonic() + 600
         while not server.done and time.monotonic() < deadline:
             server.handle_request()
+        if lease is not None:
+            lease.enter_context(server.lease.pop_all())
         return server.selection

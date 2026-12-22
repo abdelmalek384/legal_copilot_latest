@@ -81,10 +81,7 @@ def recover(bundle, recovery_file, password, target):
     _write_new(target / "recovery.lck", recovery_file.read_bytes())
 
 
-def launch(root, password):
-    import threading
-    import webbrowser
-    import uvicorn
+def configure(root, password):
     keys = unlock(root / "recovery.lck", password)
     os.environ.update(keys, COPILOT_CONTROL_DB=str(root / "control_plane.sqlite3"),
                       COPILOT_TENANT_DB_ROOT=str(root / "tenants"),
@@ -93,12 +90,26 @@ def launch(root, password):
                       COPILOT_OBJECT_STORAGE_BACKEND="local", COPILOT_ALLOWED_HOSTS="127.0.0.1")
     import app
     app._database_runtime = None
-    server = uvicorn.Server(uvicorn.Config(app.app, host="127.0.0.1", port=8000, access_log=False))
+    return app.app
+
+
+def launch(root, password, *, on_ready=None):
+    import threading
+    import webbrowser
+    import uvicorn
+    application = configure(root, password)
+    server = uvicorn.Server(uvicorn.Config(application, host="127.0.0.1", port=0, access_log=False,
+                                          proxy_headers=False, log_config=None))
     def open_when_ready():
         import time
         for _ in range(300):
             if server.started:
-                webbrowser.open("http://127.0.0.1:8000/")
+                port = server.servers[0].sockets[0].getsockname()[1]
+                url = f"http://127.0.0.1:{port}/"
+                if on_ready is None:
+                    webbrowser.open(url)
+                else:
+                    on_ready(url, server)
                 return
             time.sleep(.1)
     threading.Thread(target=open_when_ready, daemon=True).start()
@@ -110,9 +121,11 @@ def main():
         raise SystemExit("Preview only")
     os.environ["COPILOT_ALLOWED_HOSTS"] = "127.0.0.1"
     from desktop_browser import run_setup
-    selection = run_setup()
-    if selection:
-        launch(*selection)
+    from contextlib import ExitStack
+    with ExitStack() as lease:
+        selection = run_setup(lease)
+        if selection:
+            launch(*selection)
 
 
 if __name__ == "__main__":
