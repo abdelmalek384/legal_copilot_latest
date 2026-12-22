@@ -197,7 +197,7 @@ The managed client uses the firm's approved HTTPS deployment. Release engineerin
 
 ## Session and matter navigation
 
-Target backend `cb5bbb330a940c4e4b8fe0ec4ec4919a13b0ace2`. Use the exporter from this handoff revision. See [standalone acceptance](PHASE2_ACCEPTANCE.md) for setup and fictional workflows.
+Target backend `7e35af44f013fd67afbdcb39c2baa02b5648504d`. Use the exporter from this handoff revision. See [standalone acceptance](PHASE2_ACCEPTANCE.md) for setup and fictional workflows.
 
 | Method and path | Client behavior |
 | --- | --- |
@@ -209,3 +209,18 @@ Target backend `cb5bbb330a940c4e4b8fe0ec4ec4919a13b0ace2`. Use the exporter from
 | GET /cases/{cid} | Read the authorized matter and nested collections. Fees are visible to admins and leads. Gate file actions on original_available and refresh after transfer. |
 
 Use same-origin browser requests. The server manages lc_firm and lc_session. Cancel pending requests and discard responses for a prior firm on switch. Require server authorization on every operation even when an action is hidden. Re-read versioned resources on conflict before offering another edit. Keep exports, previews and recovery codes out of offline caches. Persist sidebar_expanded through schedule preferences. Distinguish account recovery from local office recovery.
+
+## Freeze acceptance
+
+Generate phase2-openapi.json with the command above. Expect 113 operations on 88 paths and SHA-256 fbd6f4dd8dbefb62098edee049468fb51c6deac523709fe96ce9207a6b36a394 in the locked environment. Use the existing Arabic RTL layout, typography and navigation. Keep the managed HTTPS and standalone experiences separate. Preserve the agreed design.
+
+Use the fictional contract, correspondence and judgment under `tests/fixtures/demo_firm/` (also in the handoff archive). Never import them into the shared corpus. The [acceptance runbook](PHASE2_ACCEPTANCE.md) specifies the user journeys. Verify loading, empty, success, denied, conflict and retry behavior without leaking prior-firm state. Compare against the following executable examples in `tests/test_litigation_workflow.py`.
+
+| Journey | Fixture test |
+| --- | --- |
+| Session, matter, logout and response shapes | test_handoff_live_responses |
+| Hearing history | test_adjournment_keeps_previous_hearing_and_records_history |
+| Private export, preferences and visibility | test_complete_private_schedule_export, test_schedule_filters_preferences_views_and_preparation_privacy |
+| Preview, transfer and recovery | test_sidebar_and_sandboxed_previews, test_transfer_existing_original, test_library_original_move_and_backup |
+| Scoped Arabic reuse and human review | test_arabic_scoped_research_scenarios, test_review_queue_and_matter_reuse |
+| Consent, masking and roles | test_provider_consent_quota_and_credentials, test_provider_rotation_and_nonadmin_denial |

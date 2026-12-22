@@ -88,3 +88,21 @@ class HandleContractTests(unittest.TestCase):
                 list(win.inventory(root))
             alias.unlink()
             self.assertTrue(store.delete(7,key))
+
+    @unittest.skipUnless(os.name=='nt','requires Windows junctions')
+    def test_native_junction_rejected_before_stage_or_backup(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            store = LocalPrivateObjectStore(base/'objects')
+            outside = base/'outside'
+            outside.mkdir()
+            subprocess.run(['cmd.exe','/d','/c','mklink','/J','objects\\firm-7','outside'],
+                           cwd=base, check=True, capture_output=True)
+            link = store.root/'firm-7'
+            self.assertTrue(link.is_junction())
+            with self.assertRaises(ObjectStorageError):
+                store.stage(7,b'fictional')
+            with self.assertRaises(OSError):
+                list(win.inventory(store.root))
+            self.assertEqual(list(outside.iterdir()),[])

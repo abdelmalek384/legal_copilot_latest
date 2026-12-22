@@ -1,10 +1,10 @@
 # Standalone acceptance and Antigravity handoff
 
-Backend cb5bbb330a940c4e4b8fe0ec4ec4919a13b0ace2. Use [the companion API guide](ANTIGRAVITY_PHASE2.md) and phase2-openapi.json together. Only use fictional data in this test edition. Keep production gates, OS security policies and managed HTTPS deployment unchanged.
+Backend 7e35af44f013fd67afbdcb39c2baa02b5648504d. Use [the companion API guide](ANTIGRAVITY_PHASE2.md) and phase2-openapi.json together. Only use fictional data in this test edition. Keep production gates, OS security policies and managed HTTPS deployment unchanged.
 
 ## Graphical workflow
 
-On an isolated approved test Mac, use Installer with LegalCopilot-Standalone-Test-2.0.2-arm64.pkg. Stop if platform policy blocks installation. Open Legal Copilot Standalone Test in Applications. The login agent requests launch in each graphical login session. The unlock form opens in the default browser. No customer Python, terminal or environment setup is required. The app serves a random loopback port. Never forward it. Use a private OS account and encrypted disk. Local SQLite and originals require filesystem protection even with an encrypted backup.
+On an isolated approved test Mac, use Installer with LegalCopilot-Standalone-Test-2.0.3-arm64.pkg. Stop if platform policy blocks installation. Open Legal Copilot Standalone Test in Applications. The login agent requests launch in each graphical login session. The unlock form opens in the default browser. No customer Python, terminal or environment setup is required. The app serves a random loopback port. Never forward it. Use a private OS account and encrypted disk. Local SQLite and originals require filesystem protection even with an encrypted backup.
 
 1. Choose new office. Use a new local folder (default LegalCopilotPreview under the user's home), Fictional Delta, Test Owner and owner@example.test. Choose a unique login password and a different strong recovery phrase, confirming the latter. Save the phrase separately from an offline copy of recovery.lck. The office creates independent backup, MFA and provider keys. Sign in and complete the first-run checklist.
 2. Quit the app via its Dock menu or Command-Q before copying or upgrading. Closing the browser alone leaves the server running. Reopen and select backup with the office folder and phrase. Record the displayed bundle path in the sibling Backup-* directory. Store a protected copy separately.
@@ -22,18 +22,54 @@ Use the same origin as the browser application. Integrators with the existing lo
 
 ## Windows owner acceptance
 
-Build on a clean Windows host with Git, Python 3.12, a fresh environment from requirements-py312.lock, PyInstaller 6.16.0, reviewed tzdata and Inno Setup 6 with ISCC on PATH. Record dependency versions and installer SHA-256. Build engineering runs `python -m tools.build_standalone 2.0.2 LegalCopilot-Standalone-Test.exe` from the repository root. This procedure has not run on Windows.
+Use a disposable Windows 11 x64 VM or separate test machine with a fixed local NTFS volume. Do not use a network drive, OneDrive, a junction or a real office. Keep the test directory private to your account. Production signing and native acceptance remain release gates.
 
-**Release blocker.** The original store and backup object traversal require descriptor-relative no-follow operations. Windows needs equivalent native protection and acceptance for these paths. Exclusive restore publication alone does not satisfy this requirement. Do not disable the checks. Record failures and stop any data-bearing trial.
+### Build and security checks for the owner
+
+From the feature branch repository root in PowerShell, use Git, Python 3.12 x64 and Inno Setup 6 with ISCC on PATH. Start with no existing .venv-freeze or output files. Run each command separately. Stop on any error, unexpected skip, dependency mismatch or policy warning. The additional build tools are separate from the locked application packages. Verify them against the approved package source before use.
+
+```powershell
+git branch --show-current
+git merge-base --is-ancestor 7e35af44f013fd67afbdcb39c2baa02b5648504d HEAD
+git diff --exit-code 7e35af44f013fd67afbdcb39c2baa02b5648504d HEAD -- "*.py" "packaging" "migrations" "static" ":(exclude)tests"
+py -3.12 -m venv .venv-freeze
+$py = ".\.venv-freeze\Scripts\python.exe"
+& $py -m pip install --require-hashes --no-deps -r requirements-py312.lock
+& $py -m pip install PyInstaller==6.16.0 tzdata==2025.2 colorama==0.4.6
+& $py -m pip check
+& $py -m unittest -v tests.test_windows_objects tests.test_windows_publication tests.test_desktop_setup tests.test_desktop_upgrade
+& $py standalone.py --live-test
+& $py -m tools.build_standalone 2.0.3 LegalCopilot-Standalone-Test-203.exe
+& $py -m tools.build_standalone 2.0.4 LegalCopilot-Standalone-Test-204.exe
+Get-FileHash -Algorithm SHA256 LegalCopilot-Standalone-Test-*.exe
+```
+
+Expect feature/litigation-workflow, successful ancestry, empty runtime diff, 11 passing tests without skips, a successful live test and two distinct installers. Version 2.0.4 is a local upgrade rehearsal using the same code. Confirm the exclusive rename leaves a competing directory intact. Inspect the NTFS tests for collision refusal, cross-firm denial, hard-link rejection, junction refusal, authenticated object copy and deletion. NTFS child opens are now handle-relative. These tests require actual Windows and cannot be accepted from layout tests alone.
+
+### Installed customer workflow
+
+Transfer both installers to a clean offline standard test account and compare SHA-256 values. Install 203 first. Exit all writers before installing 204. Try 203 again after the upgrade and require rejection. End the trial if the app has no clean way to exit or policy blocks installation. Never use forced termination as evidence of a clean stop.
 
 1. Use a disposable standard account on NTFS without Python, disconnected from the network. Check installer identity and policy. Verify per-user installation, Start menu launch, optional startup shortcut both enabled and disabled, sign-out and re-login. Startup must prompt for unlock. Check no external listener or bundled shared key.
 2. Run the graphical checks above. Confirm a second process cannot write the same office. Confirm a clean shutdown releases the lock before backup. Record any shutdown issue with the windowless launcher.
 3. On disposable fixtures test restore to a fresh destination, an existing empty directory, a competing target created just before publication, a junction and a symlink. Only the fresh destination may succeed. Check no partial publication, overwrite or change outside the target. Repeat with tampered ciphertext and interrupted restore. Compare restored original hashes.
 4. Try equal, older and newer versions, a running instance, failed backup and an interrupted upgrade. Verify the previous office remains recoverable and migration 0035 is applied once. Uninstall and check office data survives. Record OS build, architecture, installer hash and per-step result without passwords, prompts or file contents.
 
-## Mac evidence
+## Freeze evidence
 
-The test package SHA-256 is b804bd743f750d3cefc7891b1cef08d7e03c6c6758617379512bea47826e72f4. It is unsigned with ad hoc app integrity only. Distribution signing, notarization, real OS installation, graphical login and upgrade remain unverified. Do not bypass Gatekeeper.
+The unsigned 2.0.3 arm64 test installer has SHA-256 aa1c91ed1c4a1da47bf4f643c320230661baab7110f47f350d073877eea9ffd9. Its extracted helper passed the bundled self-test. A separate Applications directory received the extracted 2.0.2 app, followed by a full 2.0.3 bundle replacement while stopped. The signed bundle integrity check passed for both ad hoc apps. A visible isolated Chrome profile exercised the Swift launcher and Arabic setup form. Creation, reopen after replacement, backup, fresh restore, authenticated session and 0034 to 0035 upgrade with snapshot passed. The harness directed browser launches to the test profile and stopped only the test server between runs. This did not exercise Installer receipts, Dock quit, automatic login or system installation. Installer reported only the live system volume as a target.
+
+The 29 previously skipped backup checks and 15 original-store checks now run on macOS. After fixing five broken test fixtures or assertions all 44 passed. Remaining platform skips in this selection cover native exclusive restore, NTFS object lifecycle and junction refusal. Native Windows results must be recorded separately.
+
+```sh
+PYINSTALLER_CONFIG_DIR=/private/tmp/lc-build-cache PYTHONPATH=/private/tmp/lc-freezer-bade4a6d8 .venv-phase2/bin/python -m tools.build_standalone 2.0.3 /private/tmp/LegalCopilot-Standalone-Test-2.0.3-arm64.pkg
+.venv-phase2/bin/python -m unittest -v tests.test_database_backup_bundle tests.test_original_file_reconciliation tests.test_firm_offboarding_preflight tests.test_windows_publication tests.test_original_file_storage tests.test_windows_objects tests.test_desktop_upgrade tests.test_desktop_setup
+.venv-phase2/bin/python -m unittest tests.test_litigation_workflow tests.test_phase2_handoff tests.test_research_providers
+```
+
+## Earlier Mac evidence for 2.0.2
+
+The test package SHA-256 is b804bd743f750d3cefc7891b1cef08d7e03c6c6758617379512bea47826e72f4. It is unsigned with ad hoc app integrity only. Distribution signing, notarization, real OS installation, login registration and installer upgrades remain unverified. Do not bypass Gatekeeper.
 
 Build and extracted-runtime commands used on the Apple silicon host were
 
