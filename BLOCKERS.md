@@ -193,3 +193,6 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+
+- 2026-12-22: Local original-file backup now bounds per-tenant metadata materialization at 100,000 rows. The backup preflight reads at most limit+1 rows with SQLite fetchmany and fails before object-storage access when the ceiling is exceeded. Added synthetic exact-limit and limit-plus-one regressions in tests/test_database_backup_metadata_bounds.py. Source/test authoring is committed on branch ai2/bound-backup-original-metadata-20261222; repository tests, full backup/restore and production acceptance remain unexecuted. GitHub Actions were not used. See docs/AI2_manual_progress_2026-12-22_backup_metadata_bound.md.
