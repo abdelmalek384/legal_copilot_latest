@@ -517,6 +517,17 @@ class LitigationWorkflowTests(unittest.TestCase):
         ).fetchone()
         self.assertIsNotNone(audit)
 
+    def test_schedule_rejects_foreign_references(self):
+        path = f"/cases/{self.case_id}"
+        meeting = self._mutate(self.client_a, "post", path + "/meetings", json={
+            "title":"Fixture", "starts_at":"2026-01-01T08:00", "ends_at":"2026-01-01T09:00"})
+        url = path + "/meetings/" + str(meeting.json()["id"])
+        for changes in ({"assignee":self.user_b}, {"starts_at":None}):
+            self.assertEqual(self._mutate(self.client_a, "patch", url, json=changes).status_code,422)
+        task = self._mutate(self.client_a, "post", path + "/tasks", json={"title":"Fixture"}).json()
+        prep = path + "/schedule-preparation/task/" + str(task["id"])
+        self.assertEqual(self._mutate(self.client_a,"put",prep,json={"contact_ids":[999]}).status_code,404)
+
     def test_complete_private_schedule_export(self):
         import csv
         from io import StringIO

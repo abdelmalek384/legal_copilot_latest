@@ -8219,7 +8219,7 @@ def remove_member(cid: int, uid: int, u: dict = Depends(user)):
 @rollback_tenant_transaction_on_error
 def new_task(cid: int, b: TaskIn, u: dict = Depends(user)):
     c = conn(); need(c, u, cid)
-    if b.assignee and not c.execute(
+    if b.assignee is not None and not c.execute(
         "SELECT 1 FROM members m JOIN users u ON u.id=m.user_id "
         "WHERE m.case_id=? AND m.user_id=? AND u.firm_id=? AND u.active=1",
         (cid, b.assignee, u["firm_id"]),
@@ -8398,10 +8398,18 @@ def patch_schedule_meeting(cid:int,meeting_id:int,b:ScheduleMeetingPatch,u:dict=
     c=conn(); need(c,u,cid,lead=True); row=c.execute("SELECT * FROM schedule_meetings WHERE id=? AND case_id=?",(meeting_id,cid)).fetchone()
     if not row: raise HTTPException(404,"meeting not found")
     values=b.model_dump(exclude_unset=True)
-    if not values: raise HTTPException(422,"meeting changes required")
+    if not values or any(v is None and k != "assignee" for k, v in values.items()):
+        raise HTTPException(422, "non-null meeting changes required")
+    if "title" in values and not values["title"].strip():
+        raise HTTPException(422, "meeting title required")
+    if values.get("assignee") is not None and not c.execute(
+        "SELECT 1 FROM members m JOIN users u ON u.id=m.user_id "
+        "WHERE m.case_id=? AND m.user_id=? AND u.firm_id=? AND u.active=1",
+        (cid, values["assignee"], u["firm_id"]),
+    ).fetchone():
+        raise HTTPException(422, "assignee must be an active case member")
     starts=values.get("starts_at",row["starts_at"]); ends=values.get("ends_at",row["ends_at"])
     if ends < starts: raise HTTPException(422,"meeting end must follow its start")
-    allowed=set(ScheduleMeetingPatch.model_fields)
     c.execute("UPDATE schedule_meetings SET title=?,starts_at=?,ends_at=?,assignee=?,location=?,notes=?,priority=?,status=? WHERE id=? AND case_id=?",(values.get("title",row["title"]),starts,ends,values.get("assignee",row["assignee"]),values.get("location",row["location"]),values.get("notes",row["notes"]),values.get("priority",row["priority"]),values.get("status",row["status"]),meeting_id,cid)); c.commit()
     return {"ok":True}
 
@@ -8503,6 +8511,9 @@ def put_schedule_preparation(cid: int, activity_type: str, activity_id: int, b: 
         if not c.execute("SELECT 1 FROM docs WHERE id=? AND case_id=? AND firm_id=?", (doc_id,cid,u["firm_id"])).fetchone(): raise HTTPException(404,"document not found")
     checklist = b.checklist if b.checklist is not None else (json.loads(current["checklist_json"]) if current else [])
     contacts = b.contact_ids if b.contact_ids is not None else (json.loads(current["contact_ids_json"]) if current else [])
+    for contact_id in contacts:
+        if not c.execute("SELECT 1 FROM schedule_contacts WHERE id=? AND case_id=?", (contact_id, cid)).fetchone():
+            raise HTTPException(404, "contact not found")
     reminder = b.reminder if b.reminder is not None else (json.loads(current["reminder_json"]) if current else {})
     c.execute("INSERT INTO schedule_preparation(case_id,activity_type,activity_id,owner_user_id,personal_notes,shared_notes,checklist_json,document_ids_json,contact_ids_json,reminder_json) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(activity_type,activity_id,owner_user_id) DO UPDATE SET personal_notes=excluded.personal_notes,shared_notes=excluded.shared_notes,checklist_json=excluded.checklist_json,document_ids_json=excluded.document_ids_json,contact_ids_json=excluded.contact_ids_json,reminder_json=excluded.reminder_json,updated_at=datetime('now')", (cid,activity_type,activity_id,u["id"],personal,shared,json.dumps(checklist,ensure_ascii=False),json.dumps(docs),json.dumps(contacts),json.dumps(reminder)))
     c.commit(); return {"ok":True}
