@@ -8317,7 +8317,7 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
         if priority and kind == "hearing": q += " AND COALESCE(s.priority,'normal')=?"; p.append(priority)
         items.extend(dict(r) for r in c.execute(q, p).fetchall())
     if "meeting" in types:
-        q = "SELECT 'meeting' AS activity_type,m.id,m.case_id,cs.title AS case_title,m.title,m.starts_at AS activity_date,m.status,m.assignee AS assignee_id,NULL AS decision,m.notes AS official_note,cs.court,cs.stage AS litigation_stage FROM schedule_meetings m JOIN cases cs ON cs.id=m.case_id WHERE " + base + " AND m.starts_at BETWEEN ? AND ?"
+        q = "SELECT 'meeting' AS activity_type,m.id,m.case_id,cs.title AS case_title,m.title,m.starts_at AS activity_date,m.status,m.assignee AS assignee_id,NULL AS decision,m.notes AS official_note,cs.court,cs.stage AS litigation_stage FROM schedule_meetings m JOIN cases cs ON cs.id=m.case_id WHERE " + base + " AND substr(m.starts_at,1,10) BETWEEN ? AND ?"
         p = [*params, start, end]
         if status: q += " AND m.status=?"; p.append(status)
         if assignee_id is not None: q += " AND m.assignee=?"; p.append(assignee_id)
@@ -8329,10 +8329,14 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
 
 @app.get("/api/schedule/export.csv")
 def export_schedule_csv(start:str,end:str,activity_types:list[str]=Query(default=[]),case_ids:list[int]=Query(default=[]),client_ids:list[int]=Query(default=[]),u:dict=Depends(user)):
-    result=unified_schedule(start,end,client_ids,case_ids,activity_types,None,None,None,None,None,None,0,500,u)
+    # One authorized snapshot, without the interactive page limit.
+    result = unified_schedule(start, end, client_ids, case_ids, activity_types,
+                              None, None, None, None, None, None, 0, 2**63 - 1, u)
     fields=["activity_type","activity_date","case_title","title","status","court","litigation_stage","decision","official_note"]
     buffer=io.StringIO(); writer=csv.DictWriter(buffer,fieldnames=fields,extrasaction="ignore"); writer.writeheader()
     for item in result["items"]:
+        if item["activity_type"] != "hearing":
+            item["official_note"] = None
         safe={k:("'"+str(item[k]) if isinstance(item.get(k),str) and item[k].lstrip().startswith(("=","+","-","@","\t","\r")) else item.get(k)) for k in fields}
         writer.writerow(safe)
     return Response(buffer.getvalue(),media_type="text/csv; charset=utf-8",headers={"Content-Disposition":"attachment; filename=schedule.csv"})

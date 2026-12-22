@@ -493,6 +493,25 @@ class LitigationWorkflowTests(unittest.TestCase):
         ).fetchone()
         self.assertIsNotNone(audit)
 
+    def test_complete_private_schedule_export(self):
+        import csv
+        from io import StringIO
+        c = self.runtime.firm_connection(self.runtime.resolve_context(self.user_a, self.firm_a))
+        c.executemany("INSERT INTO tasks(case_id,title,due) VALUES(?,?,'2026-08-01')",
+                      [(self.case_id, f"=fixture{i}") for i in range(501)])
+        c.execute("INSERT INTO schedule_meetings(case_id,created_by,title,starts_at,ends_at,notes) "
+                  "VALUES(?,?,'Fixture','2026-08-31T18:00','2026-08-31T19:00','PRIVATE meeting')",
+                  (self.case_id, self.user_a))
+        c.commit()
+        path = f"/api/schedule/export.csv?start=2026-08-01&end=2026-08-31&case_ids={self.case_id}&activity_types=meeting&activity_types=task"
+        response = self.client_a.get(path)
+        self.assertEqual(response.status_code, 200, response.text[:100])
+        rows = list(csv.DictReader(StringIO(response.text)))
+        self.assertEqual(len(rows), 502)
+        self.assertNotIn("PRIVATE", response.text)
+        self.assertTrue(rows[-1]["title"].startswith("'="))
+        self.assertEqual(self.client_b.get(path).status_code, 404)
+
     def test_schedule_filters_preferences_views_and_preparation_privacy(self):
         self._mutate(self.client_a, "post", f"/cases/{self.case_id}/tasks", json={"title":"Synthetic task", "due":"2026-08-10"})
         self._mutate(self.client_a, "post", f"/cases/{self.case_id}/sessions", json={"date":"2026-08-11", "note":"Official hearing note"})
