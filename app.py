@@ -11738,3 +11738,101 @@ def revoke_approved_knowledge(knowledge_id:int,u:dict=Depends(user)):
     if not changed: raise HTTPException(404,"approved knowledge not found")
     c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",(u["firm_id"],u["id"],"research_knowledge_revoked")); c.commit(); return {"ok":True}
 
+
+class LibraryLocation(BaseModel):
+    location: str = Field(pattern="^(client|case|confidential)$")
+    client_id: int | None = Field(None, gt=0)
+    case_id: int | None = Field(None, gt=0)
+    category: str = Field(pattern="^(unclassified|court_judgment|contract|pleading|correspondence|evidence_or_receipt)$")
+
+
+class LibraryDocument(LibraryLocation, DocIn):
+    pass
+
+
+class LibraryMove(LibraryLocation):
+    expected_version: int = Field(gt=0)
+
+
+def _library_target(c, b, u):
+    if (b.location == "client") != (b.client_id is not None) or (b.location == "case") != (b.case_id is not None):
+        raise HTTPException(422, "location must match exactly one destination")
+    if b.client_id:
+        if not get_client(b.client_id, u)["can_edit"]:
+            raise HTTPException(403, "client edit access required")
+    elif b.case_id:
+        need(c, u, b.case_id, lead=True)
+    else:
+        require_admin(u)
+
+
+def _library_event(c, document_id, version, b, u):
+    c.execute("INSERT INTO library_events(document_id,version,actor,client_id,case_id,category) VALUES(?,?,?,?,?,?)",
+              (document_id, version, u["id"], b.client_id, b.case_id, b.category))
+    c.commit()
+    return {"id": document_id, "version": version}
+
+
+@app.post("/documents/library", status_code=201)
+@rollback_tenant_transaction_on_error
+def create_library_document(b: LibraryDocument, u: dict = Depends(user)):
+    c = conn()
+    _library_target(c, b, u)
+    document_id = c.execute("""
+        INSERT INTO library_documents(firm_id,client_id,case_id,category,name,body,search_text,created_by)
+        VALUES(?,?,?,?,?,?,?,?)
+    """, (u["firm_id"], b.client_id, b.case_id, b.category, b.name, b.text,
+          norm(b.name + " " + b.text), u["id"])).lastrowid
+    return _library_event(c, document_id, 1, b, u)
+
+
+def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
+                  document_id=None, limit=50, offset=0):
+    # A client-visible record requires membership in at least one current matter.
+    columns = "d.id,d.name,d.category,d.client_id,d.case_id,d.version"
+    if document_id is not None:
+        columns += ",d.body AS text"
+    return [dict(r) for r in c.execute(f"""
+        SELECT {columns} FROM library_documents d WHERE d.firm_id=?
+        AND (?='admin' OR EXISTS (
+            SELECT 1 FROM cases cs JOIN members m ON m.case_id=cs.id
+            WHERE cs.firm_id=d.firm_id AND m.user_id=?
+            AND (cs.id=d.case_id OR cs.client_id=d.client_id)))
+        AND (? IS NULL OR d.id=?) AND (? IS NULL OR d.client_id=?)
+        AND (? IS NULL OR d.case_id=?) AND (?='' OR category=?)
+        AND instr(d.search_text,?)>0 ORDER BY d.id DESC LIMIT ? OFFSET ?
+    """, (u["firm_id"], u["role"], u["id"], document_id, document_id, client_id, client_id,
+          case_id, case_id, category, category, norm(query.strip()), limit, offset))]
+
+
+@app.get("/documents/library")
+def search_library(q: str = Query("", max_length=200), category: str = "", client_id: int | None = None,
+                   case_id: int | None = None, limit: int = Query(50, ge=1, le=100),
+                   offset: int = Query(0, ge=0), u: dict = Depends(user)):
+    return {"items": _library_rows(conn(), u, q, category, client_id, case_id, limit=limit, offset=offset)}
+
+
+@app.get("/documents/library/{document_id}")
+def read_library_document(document_id: int, u: dict = Depends(user)):
+    rows = _library_rows(conn(), u, document_id=document_id)
+    if not rows:
+        raise HTTPException(404, "document not found")
+    return rows[0]
+
+
+@app.put("/documents/library/{document_id}/location")
+@rollback_tenant_transaction_on_error
+def move_library_document(document_id: int, b: LibraryMove, u: dict = Depends(user)):
+    c = conn()
+    old = read_library_document(document_id, u)
+    # Moving across access boundaries may disclose content to new readers.
+    if (old["case_id"], old["client_id"]) != (b.case_id, b.client_id):
+        require_admin(u)
+    _library_target(c, b, u)
+    if not c.execute("""
+        UPDATE library_documents SET case_id=?,client_id=?,category=?,version=version+1
+        WHERE id=? AND firm_id=? AND version=? AND case_id IS ? AND client_id IS ?
+    """, (b.case_id, b.client_id, b.category, document_id, u["firm_id"], b.expected_version,
+          old["case_id"], old["client_id"])).rowcount:
+        raise HTTPException(409, "document changed")
+    return _library_event(c, document_id, b.expected_version + 1, b, u)

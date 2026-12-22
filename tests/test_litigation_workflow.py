@@ -190,6 +190,37 @@ class LitigationWorkflowTests(unittest.TestCase):
                 self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
             self.assertFalse(save(remove_key=True).json()["api_key_masked"])
 
+    def test_library_permissions_and_movement(self):
+        path = "/documents/library"
+        def save(url, **body):
+            return self._mutate(self.client_a, "post" if url == path else "put", url, json=body)
+        client = self._mutate(
+            self.client_a, "post", "/clients", json={"name": "Fictional independent client"}).json()
+        result = save(path, location="client", client_id=client["id"], category="contract",
+                      name="fixture", text="إثبات تجريبي")
+        self.assertEqual(result.status_code, 201, result.text)
+        detail = path + "/" + str(result.json()["id"])
+        self.assertEqual(self.client_b.get(detail).status_code, 404)
+        self.assertEqual(len(self.client_a.get(path, params={"q":"اثبات","category":"contract"}).json()["items"]), 1)
+        move = detail + "/location"
+        self.assertEqual(save(move, location="case", case_id=self.case_id, category="pleading",
+                              expected_version=1).status_code, 200)
+        self.assertEqual(save(move, location="confidential", category="contract",
+                              expected_version=1).status_code, 409)
+        uid = self.runtime.create_global_identity("Fixture","library@example.test",app.hash_pw("Library-Fixture-2026!"))
+        self.runtime.create_firm_membership(uid,self.firm_a,"lawyer")
+        c = self.runtime.firm_connection(self.runtime.resolve_context(self.user_a,self.firm_a))
+        c.execute("INSERT INTO members(case_id,user_id,role) VALUES(?,?,'lead')",(self.case_id,uid))
+        c.commit()
+        with TestClient(app.app) as lawyer:
+            self._login(lawyer,"library@example.test","Library-Fixture-2026!")
+            self.assertEqual(lawyer.get(detail).json()["text"], "إثبات تجريبي")
+            target = dict(location="confidential", category="contract", expected_version=2)
+            self.assertEqual(self._mutate(lawyer,"put",move,json=target).status_code,403)
+            self.assertEqual(save(move, **target).status_code, 200)
+            self.assertEqual(lawyer.get(detail).status_code,404)
+            self.assertEqual(lawyer.get(path).json()["items"], [])
+
     def test_review_queue_and_matter_reuse(self):
         def post(url, **body):
             return self._mutate(self.client_a, "post", url, json=body)
