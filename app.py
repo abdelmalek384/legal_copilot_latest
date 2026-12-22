@@ -947,6 +947,10 @@ def delete_case(c, u, cid):
                 "WHERE d.case_id=? AND o.firm_id=?",
                 (cid, int(u["firm_id"])),
             ).fetchone()[0])
+            if c.execute("SELECT 1 FROM library_documents WHERE case_id=? AND firm_id=? LIMIT 1",
+                         (cid,u["firm_id"])).fetchone():
+                c.rollback()
+                raise HTTPException(409, "move library records before deleting this case")
             if retained_originals:
                 c.rollback()
                 raise HTTPException(
@@ -9616,10 +9620,11 @@ def download_original_document(cid: int, document_id: int, u: dict = Depends(use
     ).fetchone()
     if row is None:
         raise HTTPException(404, "original document not found")
-    return _release_original(c, row, u, "original_document_download:" + str(document_id))
+    return _release_original(c, row, u, "original_document_download:" + str(document_id), case_id=cid)
 
 
-def _release_original(c, row, u, event):
+@rollback_tenant_transaction_on_error
+def _release_original(c, row, u, event, *, case_id=None, library=None):
     store = _original_file_store()
     try:
         with store.open(u["firm_id"], row["object_id"]) as handle:
@@ -9631,6 +9636,20 @@ def _release_original(c, row, u, event):
         logger.error("Original document integrity verification failed")
         raise HTTPException(503, "original document failed integrity verification")
     try:
+        # Storage reads can outlive a transfer. Recheck access under the audit write lock.
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
+        if library is not None:
+            current = read_library_document(library["id"], u)
+            if current["version"] != library["version"] or current["original_sha256"] != row["sha256"]:
+                raise HTTPException(404, "original unavailable")
+        else:
+            need(c, u, case_id)
+            if not c.execute("SELECT 1 FROM original_file_objects o JOIN docs d ON d.id=o.document_id "
+                             "WHERE o.object_id=? AND d.case_id=? AND d.firm_id=? AND o.firm_id=d.firm_id "
+                             "AND o.state='ready' AND o.purged_at IS NULL AND o.sha256=?",
+                             (row["object_id"],case_id,u["firm_id"],row["sha256"])).fetchone():
+                raise HTTPException(404, "original unavailable")
         c.execute(
             "INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
             (u["firm_id"], u["id"], event),
@@ -11935,7 +11954,7 @@ def _library_download(document_id, u):
                     (document_id, u["firm_id"], document["version"])).fetchone()
     if not row:
         raise HTTPException(404, "original not found")
-    return row, _release_original(c, row, u, f"library_original_download:{document_id}")
+    return row, _release_original(c, row, u, f"library_original_download:{document_id}", library=document)
 
 
 @app.get("/documents/library/{document_id}/original")
@@ -11989,11 +12008,25 @@ def read_library_document(document_id: int, u: dict = Depends(user)):
 @rollback_tenant_transaction_on_error
 def move_library_document(document_id: int, b: LibraryMove, u: dict = Depends(user)):
     c = conn()
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
     old = read_library_document(document_id, u)
     # Moving across access boundaries may disclose content to new readers.
     if (old["case_id"], old["client_id"]) != (b.case_id, b.client_id):
         require_admin(u)
     _library_target(c, b, u)
+    original = c.execute("SELECT * FROM library_originals WHERE document_id=? AND firm_id=?",
+                         (document_id,u["firm_id"])).fetchone()
+    if original:
+        if original["state"] != "ready":
+            raise HTTPException(409, "original unavailable")
+        try:
+            valid = _original_file_store().verify(u["firm_id"], original["object_id"],
+                        expected_sha256=original["sha256"], expected_size=original["byte_size"])
+        except (ObjectStorageError, ValueError) as exc:
+            raise HTTPException(503, "original verification unavailable") from exc
+        if not valid:
+            raise HTTPException(503, "original integrity check failed")
     if not c.execute("""
         UPDATE library_documents SET case_id=?,client_id=?,category=?,version=version+1
         WHERE id=? AND firm_id=? AND version=? AND case_id IS ? AND client_id IS ?
@@ -12061,3 +12094,31 @@ def transfer_original(cid: int, document_id: int, b: OriginalTransfer, u: dict =
               "VALUES(?,?,?,?,?,?)", (document_id,version,cid,b.destination_case,u["id"],row["sha256"]))
     c.commit()
     return {"document_id":document_id,"case_id":b.destination_case,"version":version,"sha256":row["sha256"]}
+
+
+@app.get("/cases/{cid}/docs/{document_id}/transfer")
+def original_transfer_history(cid: int, document_id: int, u: dict = Depends(user)):
+    require_admin(u)
+    c = conn()
+    need(c, u, cid)
+    row = c.execute("""
+        SELECT o.sha256,o.legal_hold,o.state,o.purged_at FROM docs d
+        JOIN original_file_objects o ON o.document_id=d.id AND o.firm_id=d.firm_id
+        WHERE d.id=? AND d.case_id=? AND d.firm_id=?
+    """, (document_id, cid, u["firm_id"])).fetchone()
+    if not row:
+        raise HTTPException(404, "original unavailable")
+    events = [dict(r) for r in c.execute("SELECT * FROM original_case_moves WHERE document_id=? ORDER BY version",
+                                         (document_id,))]
+    return {**dict(row), "version": len(events)+1, "events": events, "document_id": document_id, "case_id": cid}
+
+
+@app.get("/documents/library/{document_id}/history")
+def library_history(document_id: int, u: dict = Depends(user)):
+    require_admin(u)
+    c = conn()
+    document = read_library_document(document_id, u)
+    events = [dict(r) for r in c.execute("SELECT * FROM library_events WHERE document_id=? ORDER BY version",
+                                         (document_id,))]
+    return {"id": document_id, "version": document["version"], "original_sha256": document["original_sha256"],
+            "events": events}

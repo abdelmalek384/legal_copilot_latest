@@ -175,6 +175,8 @@ The integration team can export the Phase 2 schema from the checkout with `.venv
 | GET /cases/{cid}/docs/{document_id}/original/preview | Current matter access. Same preview formats. |
 | GET /cases/{cid}/docs/{document_id}/classification | Matter access. Returns classification, events and can_edit. |
 | PUT /cases/{cid}/docs/{document_id}/classification | Lead. Returns document_id, classification and saved. |
+| GET /documents/library/{document_id}/history | Admin. Returns version, original_sha256 and ordered location and category events. Move all library records before deleting a case. A remaining link returns 409. |
+| GET /cases/{cid}/docs/{document_id}/transfer | Admin at the current case. Read version, sha256, hold and storage state and ordered transfer events before moving. |
 | POST /cases/{cid}/docs/{document_id}/transfer | Admin. destination_case, expected_version (initially 1) and expected_sha256. Returns document_id, case_id, version and sha256. |
 | POST /cases/{cid}/docs/{document_id}/original/legal-hold | Admin. reason. Returns document_id, legal_hold and hold_set_at. |
 | POST /cases/{cid}/docs/{document_id}/original/legal-hold/release | Admin. reason. Returns document_id, legal_hold and hold_released_at. |

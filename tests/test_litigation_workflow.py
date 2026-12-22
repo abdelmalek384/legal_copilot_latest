@@ -290,6 +290,10 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(post(before+"/transfer",json=body | {"expected_version":2}).status_code,409)
         result = post(before+"/transfer",json=body)
         self.assertEqual(result.status_code,200,result.text)
+        history = self.client_a.get(after+"/transfer").json()
+        self.assertEqual(history["version"],2)
+        self.assertEqual(history["events"][0]["source_case"],self.case_id)
+        self.assertEqual(self.client_b.get(after+"/transfer").status_code,404)
         self.assertEqual(self.client_a.get(before+"/original").status_code,404)
         self.assertEqual(self.client_a.get(after+"/original").content,data.getvalue())
         self.assertEqual(self.client_a.get("/documents/search-text?q=searchable").json()["items"][0]["case_id"],dest)
@@ -327,6 +331,8 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.runtime.create_firm_membership(uid,self.firm_a,"lawyer")
         with TestClient(app.app) as lawyer:
             self._login(lawyer,"storage@example.test","Storage-Fixture-2026!")
+            self.assertEqual(lawyer.get(url+"/history").status_code,403)
+            self.assertEqual(len(self.client_a.get(url+"/history").json()["events"]),2)
             self.assertEqual(lawyer.get(original).status_code,404)
             self.assertEqual(lawyer.get(original+"/preview").status_code,404)
             self.assertEqual(self._mutate(lawyer,"post","/documents/library/upload?location=confidential&category=contract",
@@ -347,6 +353,10 @@ class LitigationWorkflowTests(unittest.TestCase):
             runtime.close_current_thread()
         blob = self.root/"objects"/f"firm-{self.firm_a}"/(oid+".blob")
         blob.write_bytes(b"changed")
+        blocked = self._mutate(self.client_a,"put",url+"/location",json=dict(
+            location="case",case_id=self.case_id,category="contract",expected_version=2))
+        self.assertEqual(blocked.status_code,503)
+        self.assertEqual(self.client_a.get(url).json()["version"],2)
         self.assertEqual(self.client_a.get(original).status_code,503)
 
     def test_library_text_import_and_combined_search(self):
@@ -381,6 +391,7 @@ class LitigationWorkflowTests(unittest.TestCase):
         move = detail + "/location"
         self.assertEqual(save(move, location="case", case_id=self.case_id, category="pleading",
                               expected_version=1).status_code, 200)
+        self.assertEqual(self._mutate(self.client_a,"delete",f"/cases/{self.case_id}").status_code,409)
         self.assertEqual(save(move, location="confidential", category="contract",
                               expected_version=1).status_code, 409)
         uid = self.runtime.create_global_identity("Fixture","library@example.test",app.hash_pw("Library-Fixture-2026!"))

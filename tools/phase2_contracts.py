@@ -144,6 +144,13 @@ register("upload_library_original import_library_text",FILE)
 register("search_library",obj("items",items=array(RECORD)))
 register("read_library_document",obj("id name text version",text=S,**LIBRARY))
 register("doc upload",ORIGINAL)
+register("original_transfer_history",obj("document_id case_id version sha256 events",document_id=I,
+    case_id=I,version=I,sha256=S,legal_hold=FLAG,state=S,purged_at=NS,events=array(obj(
+    "version source_case destination_case actor sha256",version=I,source_case=I,destination_case=I,
+    actor=I,sha256=S,created_at=S,document_id=I))))
+register("library_history",obj("id version original_sha256 events",id=I,version=I,original_sha256=NS,
+    events=array(obj("version actor category",id=I,document_id=I,version=I,actor=I,case_id=NI,
+    client_id=NI,category=S,created_at=S))))
 register("transfer_original",obj("document_id case_id version sha256",document_id=I,case_id=I,version=I,sha256=S))
 register("search_accessible_documents",obj("items total limit offset",items=array(O),statuses=array(S),**PAGE))
 register("search_accessible_document_text",obj("items total limit offset",items=array(O),library_items=array(RECORD),warning=S,**PAGE))
