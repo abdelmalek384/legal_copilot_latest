@@ -7,7 +7,7 @@ import secrets
 
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
-from database_backup import create_backup_bundle, restore_backup_bundle, verify_backup_bundle
+from database_backup import write_new_recovery_file, create_backup_bundle, restore_backup_bundle, verify_backup_bundle
 from database_runtime import DatabaseRuntime
 
 KEY_NAMES = ("BACKUP_KEY", "MFA_ENCRYPTION_KEY", "RESEARCH_CONFIG_ENCRYPTION_KEY")
@@ -18,14 +18,7 @@ def _cipher(password, salt):
     return Fernet(base64.urlsafe_b64encode(raw))
 
 
-def _write_new(path, data):
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
-        out.write(data)
-        out.flush()
-        os.fsync(out.fileno())
-
-
-def unlock(path, password):
+def _read_vault(path, password):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
         raise ValueError("Invalid recovery file")
     data = path.read_bytes()
@@ -34,7 +27,11 @@ def unlock(path, password):
         raise ValueError("Incomplete key set")
     for key in keys.values():
         Fernet(key.encode())
-    return keys
+    return keys, data
+
+
+def unlock(path, password):
+    return _read_vault(path, password)[0]
 
 
 def runtime_for(root):
@@ -51,7 +48,7 @@ def initialize(root, firm, owner, email, password, recovery):
     (root / "objects").mkdir(mode=0o700)
     salt = secrets.token_bytes(16)
     keys = {name: Fernet.generate_key().decode() for name in KEY_NAMES}
-    _write_new(root / "recovery.lck", salt + _cipher(recovery, salt).encrypt(json.dumps(keys).encode()))
+    write_new_recovery_file(root / "recovery.lck", salt + _cipher(recovery, salt).encrypt(json.dumps(keys).encode()))
     runtime = runtime_for(root)
     try:
         runtime.initialize()
@@ -76,9 +73,9 @@ def backup(root, destination, password):
 
 
 def recover(bundle, recovery_file, password, target):
-    keys = unlock(recovery_file, password)
-    restore_backup_bundle(bundle, Fernet(keys["BACKUP_KEY"].encode()), target)
-    _write_new(target / "recovery.lck", recovery_file.read_bytes())
+    keys, vault = _read_vault(recovery_file, password)
+    restore_backup_bundle(bundle, Fernet(keys["BACKUP_KEY"].encode()), target,
+                          recovery_vault=vault)
 
 
 def configure(root, password):

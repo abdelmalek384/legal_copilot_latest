@@ -1,6 +1,7 @@
 """Fictional litigation-stage, hearing-history, and tenant-boundary tests."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
@@ -221,6 +222,7 @@ class LitigationWorkflowTests(unittest.TestCase):
             request()
             request()
             transport.assert_called_once()
+            self.assertEqual(json.loads(transport.call_args.args[0].data)["system"], app.SYS)
             self.assertEqual(transport.call_args.args[0].get_header("X-api-key"), "fictional-key")
             self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
             from concurrent.futures import ThreadPoolExecutor

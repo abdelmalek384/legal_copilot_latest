@@ -1604,7 +1604,7 @@ def llm(prompt):
         tenant.commit()
         try:
             provider=ResearchProvider(firm_cfg["provider"],firm_cfg["endpoint"],firm_cfg["model"],firm_cfg.get("api_key", ""),firm_cfg["provider"]=="local")
-            return provider.answer(prompt, opener=lambda req,timeout=30: _llm_open(req,timeout=timeout), timeout=30)
+            return provider.answer(prompt, system_instruction=SYS, opener=lambda req,timeout=30: _llm_open(req,timeout=timeout), timeout=30)
         except Exception as exc:
             logger.warning("Configured research provider failed (%s)",type(exc).__name__)
             return None

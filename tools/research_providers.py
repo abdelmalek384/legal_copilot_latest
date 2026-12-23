@@ -14,17 +14,24 @@ class ResearchProvider:
     key: str = field(default="", repr=False)
     local: bool = False
 
-    def answer(self, prompt: str, *, opener: Callable | None = None, timeout: float = 30) -> str:
+    def answer(self, prompt: str, *, system_instruction: str = "",
+               opener: Callable | None = None, timeout: float = 30) -> str:
         if not prompt or len(prompt) > 100_000:
             raise ValueError("invalid research prompt")
         if self.name == "claude":
             body = {"model": self.model, "max_tokens": 2048, "messages": [{"role":"user","content":prompt}]}
+            if system_instruction:
+                body["system"] = system_instruction
             headers = {"x-api-key": self.key, "anthropic-version":"2023-06-01"}
         elif self.name == "gemini":
             body = {"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"temperature":0}}
+            if system_instruction:
+                body["systemInstruction"] = {"parts": [{"text": system_instruction}]}
             headers = {"x-goog-api-key":self.key}
         elif self.name == "local":
             body = {"model":self.model,"messages":[{"role":"user","content":prompt}],"stream":False}
+            if system_instruction:
+                body["messages"].insert(0, {"role": "system", "content": system_instruction})
             headers = {}
         else:
             raise ValueError("unsupported provider")

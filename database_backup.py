@@ -1198,15 +1198,23 @@ def _publish_restore_directory_no_replace(
         ) from exc
 
 
+def write_new_recovery_file(path, data):
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+        out.write(data)
+        out.flush()
+        os.fsync(out.fileno())
+
+
 def restore_backup_bundle(
     backup_file: str | Path,
     cipher: Fernet,
     target_root: str | Path,
+    *, recovery_vault: bytes | None = None,
 ) -> dict[str, Path]:
     """Restore a verified bundle into a new directory without overwriting live files."""
     destination, _parent = _validated_restore_destination(target_root)
     encrypted = _read_encrypted_backup(backup_file)
-    return _restore_backup_bundle_bytes(encrypted, cipher, destination)
+    return _restore_backup_bundle_bytes(encrypted, cipher, destination, recovery_vault=recovery_vault)
 
 
 def _validated_manifest_tenants(value: Any) -> list[dict[str, Any]]:
@@ -1258,6 +1266,7 @@ def _restore_backup_bundle_bytes(
     encrypted: bytes,
     cipher: Fernet,
     target_root: str | Path,
+    *, recovery_vault: bytes | None = None,
 ) -> dict[str, Path]:
     """Restore already-read encrypted bytes without reopening their source path."""
     destination, parent = _validated_restore_destination(target_root)
@@ -1434,6 +1443,8 @@ def _restore_backup_bundle_bytes(
             except OSError:
                 if os.name == "posix":
                     raise DatabaseBundleError("Could not restrict permissions on restored object directory")
+        if recovery_vault is not None:
+            write_new_recovery_file(staged_root / "recovery.lck", recovery_vault)
         _publish_restore_directory_no_replace(staged_root, destination, parent)
 
     return {

@@ -1,6 +1,6 @@
 import json
 import unittest
-from app import _safe_llm_endpoint
+from app import SYS, _safe_llm_endpoint
 from tools.research_providers import ResearchProvider, offline_answer
 
 class FakeResponse:
@@ -11,8 +11,29 @@ class ProviderTests(unittest.TestCase):
     def test_claude_gemini_local_shapes_with_mock_transport(self):
         samples={"claude":{"content":[{"text":"answer"}]},"gemini":{"candidates":[{"content":{"parts":[{"text":"answer"}]}}]},"local":{"choices":[{"message":{"content":"answer"}}]}}
         for name,endpoint in (("claude","https://api.anthropic.com/v1/messages"),("gemini","https://generativelanguage.googleapis.com/v1beta/models/x:generateContent"),("local","http://127.0.0.1:11434/v1/chat/completions")):
-            result=ResearchProvider(name,endpoint,"fictional-model","secret").answer("fictional prompt",opener=lambda *a,**k:FakeResponse(samples[name]))
-            self.assertEqual(result,"answer")
+            bodies = []
+
+            def capture(req, timeout):
+                bodies.append(json.loads(req.data))
+                return FakeResponse(samples[name])
+
+            provider = ResearchProvider(name, endpoint, "fictional-model", "secret")
+            prompt = "fictional prompt"
+            result = provider.answer(prompt, system_instruction=SYS, opener=capture)
+            self.assertEqual(result, "answer")
+            body = bodies.pop()
+            user = {"role": "user", "content": prompt}
+            if name == "claude":
+                self.assertEqual(body["system"], SYS)
+                self.assertEqual(body["messages"], [user])
+            elif name == "gemini":
+                self.assertEqual(body["systemInstruction"], {"parts": [{"text": SYS}]})
+                self.assertEqual(body["contents"], [{"parts": [{"text": prompt}]}])
+            else:
+                self.assertEqual(body["messages"], [{"role": "system", "content": SYS}, user])
+            provider.answer("Reply with the single word OK.", opener=capture)
+            self.assertNotIn(SYS, str(bodies.pop()))
+
     def test_offline_fallback_does_not_invoke_provider(self):
         self.assertEqual(offline_answer(lambda q:[{"source":"fictional"}],"question"),{"mode":"offline","sources":[{"source":"fictional"}],"answer":None})
     def test_endpoint_rejects_credentials_query_and_non_loopback_http(self):
