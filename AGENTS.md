@@ -1,3 +1,8 @@
+# Active coordination instructions — 2026-12-23
+This branch is the authoritative control plane, not an implementation checkout. Owner authorized maintaining this branch only; no writes to main or frozen feature branch under this authorization. The historical direct-main exception below is superseded for all current assignments. Read these instructions, docs/PROJECT_STATUS.md and docs/AI_TASK_BOARD.md from origin/coordination/project-control before selecting work. Historical queues are not actionable. If the control branch cannot be read, stop task selection.
+Use git fetch origin coordination/project-control and git show FETCH_HEAD:AGENTS.md (and the two docs paths); do not checkout or merge coordination into a working application branch. Pin the fetched SHA for the session. Locate intended existing worktree with git worktree list; never edit a wrong or dirty checkout. The known pre-existing untracked .venv-phase2/ alone may be preserved and used in the authorized Phase 2 worktree; any other dirty state requires owner clarification. No reset, stash, clean, force push or merge. Read-only review may proceed remotely.
+Technical lead owns queue and status; Codex owns native validation and approved backend fixes; Antigravity owns frontend on a separate branch once available. No concurrent edits to same files. Report evidence via a separate clean coordination worktree or authorized GitHub file update, append-only WORK_REPORT.md, fetch latest first and reconcile conflicts. No public secrets, local paths containing personal information, customer data or raw sensitive logs. Do not publish implementation changes without explicit branch-specific permission. Blocked tasks are recorded once; move to independent authorized work. No unattended execution implied.
+ 
 # Agent instructions — Legal Copilot
 
 ## Project purpose
@@ -6,7 +11,7 @@ Legal Copilot is an Arabic-first legal case-management and research assistant fo
 ## Working agreement
 - Work only in the currently opened Legal Copilot checkout. Never treat the user's home directory as a project root.
 - Before editing, inspect `git status --short --branch`, the current branch, recent commits, relevant files, and existing tests.
-- Normally create one focused branch per task (for example `fix/<short-task-name>`). The repository owner has explicitly authorized narrow direct commits to `main` while GitHub billing prevents hosted CI/PR merges; this exception remains in effect until the owner revokes it. Do not force-push or rewrite shared history.
+- Normally create one focused branch per task (for example `fix/<short-task-name>`). Direct commits to main are not authorized for the current release. Do not force-push or rewrite shared history.
 - Do not overwrite, reset, clean, or discard pre-existing user changes. If the worktree is not clean, stop and report the exact files before proceeding.
 - Keep changes small and scoped. Do not refactor unrelated code or repeat completed work.
 - Do not run two agents on the same files at the same time. Coordinate ownership before editing; if concurrent changes cause a conflict, refetch and reconcile rather than overwrite.
