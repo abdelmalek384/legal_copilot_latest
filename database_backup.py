@@ -636,6 +636,7 @@ def _validate_original_object_inventory(
     extracted: Path, files: dict, tenant_records: list[dict]
 ) -> set[str]:
     expected: set[str] = set()
+    total_rows = 0
     for record in tenant_records:
         relative = record.get("archive_path")
         if not relative:
@@ -648,10 +649,20 @@ def _validate_original_object_inventory(
             )}
             if "original_file_objects" not in tables:
                 continue
-            rows = db.execute(
+            cursor = db.execute(
                 "SELECT object_id,firm_id,sha256,byte_size,state,purged_at,"
                 "purged_by_user_id,purge_reason FROM original_file_objects"
-            ).fetchall()
+            )
+            rows = cursor.fetchmany(_MAX_ORIGINAL_OBJECT_METADATA_ROWS + 1)
+            if len(rows) > _MAX_ORIGINAL_OBJECT_METADATA_ROWS:
+                raise DatabaseBundleError(
+                    f"Firm {firm_id} has too many original-file metadata rows for restore"
+                )
+            total_rows += len(rows)
+            if total_rows > _MAX_ORIGINAL_OBJECT_METADATA_ROWS:
+                raise DatabaseBundleError(
+                    "Backup has too many aggregate original-file metadata rows for restore"
+                )
             for row in rows:
                 object_id = row["object_id"]
                 if row["firm_id"] != firm_id or not isinstance(object_id, str) or not re.fullmatch(r"[0-9a-f]{32}", object_id):
