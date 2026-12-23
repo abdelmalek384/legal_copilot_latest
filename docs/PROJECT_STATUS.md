@@ -5,7 +5,7 @@ Application baseline: feature/litigation-workflow at 88da42f808d01a5d0a39077ddd9
 GitHub commits and comparison against recorded main d94222bd7 verified: 35 commits, 51 files. Owner-supplied Codex report: isolated Mac graphical setup/restart/recovery/upgrade passed; 104 security/handoff tests passed, 3 native Windows skips; 29 integration/provider tests passed; 44 previously skipped storage checks passed on Mac. Overlapping counts, not independent execution by technical lead. Unsigned 2.0.3 arm64 package reported preserved locally. See frozen docs/PHASE2_ACCEPTANCE.md and docs/ANTIGRAVITY_PHASE2.md (113 operations, 88 paths reported).
 Codex R04 report received directly on coordination branch: 19 MFA and 6 isolation/document API tests reported passing, zero skips, on frozen 88da42f80, Darwin arm64 Python 3.12.16. Integrated UI acceptance remains pending; do not repeat these checks solely for reporting. Technical lead read report, did not execute tests.
 ## Gates
-- Backend implemented, independent security review pending.
+- Backend implemented; independent static review in progress. F03 recovery publication and F02 provider policy parity require correction after owner authorization; F01/F04 contract decisions pending. See WORK_REPORT.md. R05 evaluation design published; execution pending.
 - Windows native handle/restore/junction tests and clean installation/upgrade/startup pending.
 - Mac actual Installer, Dock quit and login registration pending; isolated extraction is not system installation.
 - Frontend integration pending (Antigravity target Dec 29, not guaranteed).
