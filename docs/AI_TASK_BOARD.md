@@ -3,13 +3,13 @@ Read AGENTS.md and PROJECT_STATUS.md on this branch first. Only the active assig
 
 | ID | Owner | Status | Assignment / acceptance |
 |---|---|---|---|
-| R01 | ChatGPT | Ready | Independent static review of frozen backend: storage/Windows handles, backup/restore, tenant authorization, migration and AI consent; exact file/line, severity, reproduction and proposed fix. No application edits. |
+| R01 | ChatGPT | Partial review recorded; continue remaining files | Independent static review of frozen backend: storage/Windows handles, backup/restore, tenant authorization, migration and AI consent; exact file/line, severity, reproduction and proposed fix. No application edits. |
 | R02 | Codex | Ready with owner-approved isolated Mac | Follow frozen PHASE2_ACCEPTANCE.md; actual Installer, Dock quit, login startup, clean upgrade and recovery; stop on OS policy or live-volume risk. Do not repeat passed extracted-app tests. |
 | R03 | Codex + owner | Blocked until Windows available | Run native Windows security tests and clean NTFS installer acceptance per runbook. Record actual outcomes and skips. |
 | R04 | Codex | Partial API acceptance recorded; remaining UI checks R08 | Review outstanding fictional workflow acceptance (MFA, two-firm isolation, document original/extraction, schedule, offline research); run only missing checks on isolated data, classify failures. |
-| R05 | ChatGPT | Ready | Prepare Arabic fictional relevance/evidence evaluation and frontend acceptance matrix; no new corpus. |
+| R05 | ChatGPT | Evaluation matrix published; execution pending | Prepare Arabic fictional relevance/evidence evaluation and frontend acceptance matrix; no new corpus. |
 | R06 | Antigravity | Waiting for availability | Separate UI branch from frozen revision, integrate documented APIs; premium navy login, collapsible sidebar, modern palette, Arabic RTL/English LTR, litigation, schedule, docs, research settings, onboarding. Real API contracts; no backend security edits. Obtain owner approval for branch writes. |
-| R07 | Codex | Waiting for findings | Fix confirmed defects only after owner authorizes application branch changes; targeted regression and broader relevant tests. |
+| R07 | Codex | F01 contract decision and owner authorization pending; F02 investigation | Fix confirmed defects only after owner authorizes application branch changes; targeted regression and broader relevant tests. |
 | R08 | All + owner | Waiting for integration | Full fictional acceptance; review before any main merge. |
 | R09 | Owner | Deferred | Production signing/notarization, operational readiness and lawyer review; no purchase or gate bypass. |
 
