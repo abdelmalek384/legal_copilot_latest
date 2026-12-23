@@ -3,7 +3,7 @@ Read AGENTS.md and PROJECT_STATUS.md on this branch first. Only the active assig
 
 | ID | Owner | Status | Assignment / acceptance |
 |---|---|---|---|
-| R01 | ChatGPT | Infrastructure and R07 patch reviewed; remaining route authorization checks | Independent static review of frozen backend: storage/Windows handles, backup/restore, tenant authorization, migration and AI consent; exact file/line, severity, reproduction and proposed fix. No application edits. |
+| R01 | ChatGPT | Planned static review checkpoint published; F07 high priority; exhaustive legacy audit not claimed | Independent static review of frozen backend: storage/Windows handles, backup/restore, tenant authorization, migration and AI consent; exact file/line, severity, reproduction and proposed fix. No application edits. |
 | R02 | Codex | Ready with owner-approved isolated Mac | Follow frozen PHASE2_ACCEPTANCE.md; actual Installer, Dock quit, login startup, clean upgrade and recovery; stop on OS policy or live-volume risk. Do not repeat passed extracted-app tests. |
 | R03 | Codex + owner | Blocked until Windows available | Run native Windows security tests and clean NTFS installer acceptance per runbook. Record actual outcomes and skips. |
 | R04 | Codex | Partial API acceptance recorded; remaining UI checks R08 | Review outstanding fictional workflow acceptance (MFA, two-firm isolation, document original/extraction, schedule, offline research); run only missing checks on isolated data, classify failures. |
@@ -14,6 +14,7 @@ Read AGENTS.md and PROJECT_STATUS.md on this branch first. Only the active assig
 | R07-F04 | Codex | Approved | Allow case AI with separate explicit, revocable firm-admin consent and current case access. Default off. Preserve provider consent, deployment restrictions, audit, redaction and quotas. Test denial, revocation and firm isolation using mocks only. No automatic global approval. |
 | R07-F05 | Codex | Assigned, conditional fix | Run one targeted fictional fleet recovery test. Inject manifest persistence failure after the first tenant migration, inspect durable state and verify safe restart. Fix only a confirmed defect. |
 | R07-F06 | Codex | Assigned, conditional fix | Investigate backup retention once, including directory ownership, concurrent changes and file identity. Record the conclusion. Fix only a demonstrated defect. |
+| R07-F07 | Codex | Awaiting owner authorization | Revalidate source matter access before saving research memo; prevent unauthorized cross-matter disclosure; fictional revocation regression. See WORK_REPORT.md. |
 | R08 | All + owner | Waiting for integration | Full fictional acceptance; review before any main merge. |
 | R09 | Owner | Deferred | Production signing/notarization, operational readiness and lawyer review; no purchase or gate bypass. |
 
