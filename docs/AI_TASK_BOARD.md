@@ -17,10 +17,11 @@ Read AGENTS.md and PROJECT_STATUS.md on this branch first. Only the active assig
 | R07-F07 | Codex | Implemented; selected source review complete | Revalidate source matter access before saving research memo; prevent unauthorized cross-matter disclosure; fictional revocation regression. See WORK_REPORT.md. |
 | R07-F08 | Codex | Authorized | Resolve three baseline failures: classification retention integrity, identity migration version expectation, OCR prompt fixture. Preserve security checks; focused evidence then broad regression. |
 | R10 | Codex + Antigravity | Logo asset confirmation pending | Actual approved logo in Mac ICNS, Windows ICO, installer and shortcuts, Dock/taskbar, favicon and login. Verify packaged appearance on native OS. |
+| R11 | Codex + Antigravity + ChatGPT | Owner-approved; after F08 | Centralized users, invitations, client/case assignments, module/action permissions, backend enforcement and audit. See R11 specification in AGENTS.md. Required before R08. |
 | R08 | All + owner | Waiting for integration | Full fictional acceptance; review before any main merge. |
 | R09 | Owner | Deferred | Production signing/notarization, operational readiness and lawyer review; no purchase or gate bypass. |
 
-Codex: prioritize R07-F08, then outstanding acceptance under the explicit authorization in AGENTS.md. Otherwise select R02 if safe and approved, otherwise consult R04 evidence in WORK_REPORT.md; do not repeat the recorded checks. R03 only on native Windows. Read existing runbook before execution. No new feature development. Local test execution in authorized isolated worktree is allowed; no application branch commits/pushes except fix/phase2-final-backend under the latest authorization. Report defects for approval. Technical lead starts R01 then R05. Antigravity waits for availability and branch authorization.
+Codex: prioritize R07-F08, then R11 backend, then outstanding acceptance under the explicit authorization in AGENTS.md. Otherwise select R02 if safe and approved, otherwise consult R04 evidence in WORK_REPORT.md; do not repeat the recorded checks. R03 only on native Windows. Read existing runbook before execution. No new feature development. Local test execution in authorized isolated worktree is allowed; no application branch commits/pushes except fix/phase2-final-backend under the latest authorization. Report defects for approval. Technical lead starts R01 then R05. Antigravity waits for availability and branch authorization.
 
 Report format: task ID, date, exact application SHA, environment, changes, exact commands and results, skips/not-run, risks, next task. Append sanitized evidence to coordination WORK_REPORT.md only. Fetch latest and reconcile before pushing; never force-push. If reporting access fails, return a concise report to owner. Do not claim tests passed from static inspection.
 
@@ -46,3 +47,5 @@ Checkpoint: 2026-11-28. Continuity baseline merged in #2048 (`2a16454`). Estimat
 - Record SHA, runtime, command, outcome and execution context.
 - Do not loosen verified-corpus or tenant-isolation policy.
 - Avoid main writes; branch and PR integration.
+
+R11 exception to correction-only publication: separate fix/phase2-access-management branch from recorded reviewed F08-complete SHA, per AGENTS.md. No merges.
