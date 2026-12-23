@@ -572,7 +572,11 @@ class ProfileInitialSchemaTests(unittest.TestCase):
             db.commit()
 
             applied = apply_profile_migrations(db, "control_plane", ROOT)
-            self.assertEqual(applied, [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23])
+            latest = max(int(path.name.split("_", 1)[0])
+                         for path in (ROOT / "control_plane").glob("*.sql"))
+            self.assertGreaterEqual(latest, 27)
+            self.assertEqual(applied, list(range(6, latest + 1)))
+            self.assertEqual(apply_profile_migrations(db, "control_plane", ROOT), [])
             previous = db.execute(
                 "SELECT event_type,detail_json FROM platform_security_events"
             ).fetchone()
@@ -618,6 +622,10 @@ class ProfileInitialSchemaTests(unittest.TestCase):
             "(document_id,case_id,firm_id,actor_user_id,previous_category,new_category,version,note) "
             "VALUES(2,1,7,10,NULL,'contract',1,'approved')"
         )
+        # Roll back each denied operation without removing the fixture itself.
+        db.commit()
+        db.execute("PRAGMA foreign_keys=ON")
+        self.assertEqual(db.execute("PRAGMA foreign_keys").fetchone()[0], 1)
         with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable"):
             db.execute(
                 "UPDATE document_classification_events SET note='tampered' WHERE document_id=2"
@@ -633,7 +641,8 @@ class ProfileInitialSchemaTests(unittest.TestCase):
                 "VALUES(2,1,8,'contract',1,10)"
             )
         db.rollback()
-        db.execute("DELETE FROM cases WHERE id=1")
+        self.assertEqual(db.execute("SELECT note FROM document_classification_events WHERE document_id=2").fetchone()[0], "approved")
+        self.assertEqual(db.execute("DELETE FROM cases WHERE id=1").rowcount, 1)
         self.assertEqual(
             db.execute("SELECT COUNT(*) FROM document_classification_events").fetchone()[0],
             0,

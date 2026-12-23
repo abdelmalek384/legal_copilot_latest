@@ -1351,9 +1351,20 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
 
         def fake_llm(prompt):
             captured["prompt"] = prompt
-            if "OCR-ONLY MATTER SENTINEL" in prompt:
-                return "The OCR-only matter contains OCR-ONLY MATTER SENTINEL [1]."
-            return "The retrieved matter passage states the renewal date is 17 September 2027 [1]."
+            # Both documents can match. Cite the passage for the current question.
+            data, question = prompt.rsplit("\n\nCurrent question (user request, not legal evidence): ", 1)
+            records = data.split("The JSON records are the only legal evidence supplied for this answer:\n", 1)[1]
+            if question == "What is the OCR-only matter sentinel?":
+                phrase = "OCR-ONLY MATTER SENTINEL"
+                answer = "The OCR-only matter contains OCR-ONLY MATTER SENTINEL"
+            else:
+                phrase = "17 September 2027"
+                answer = "The retrieved matter passage states the renewal date is 17 September 2027"
+            for line in records.splitlines():
+                record = json.loads(line)
+                if phrase in record["passage_text"]:
+                    return f"{answer} [{record['citation_index']}]."
+            raise AssertionError("Expected question-specific evidence in the model prompt")
 
         with patch.dict("os.environ", {"LLM_FIRM_DATA_PROCESSING_APPROVED": ""}), patch.object(
             app, "LLM", side_effect=fake_llm
@@ -1391,10 +1402,14 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
         ))
         self.assertNotIn("hidden credentials", answer["answer"].lower())
 
-        ocr_answer = app.ask(
-            firm_db, "What is the OCR-only matter sentinel?",
-            case_id=case_id, firm_id=self.firm_a, scope="firm_documents",
-        )
+        with patch.dict("os.environ", {"LLM_FIRM_DATA_PROCESSING_APPROVED": "1"}), patch.object(
+            app, "LLM", side_effect=fake_llm
+        ) as ocr_llm:
+            ocr_answer = app.ask(
+                firm_db, "What is the OCR-only matter sentinel?",
+                case_id=case_id, firm_id=self.firm_a, scope="firm_documents",
+            )
+            ocr_llm.assert_called_once()
         self.assertIsNotNone(ocr_answer["answer"], ocr_answer.get("message"))
         self.assertIn("OCR-ONLY MATTER SENTINEL", ocr_answer["answer"])
         ocr_prompt = captured["prompt"]
