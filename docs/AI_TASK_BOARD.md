@@ -9,7 +9,11 @@ Read AGENTS.md and PROJECT_STATUS.md on this branch first. Only the active assig
 | R04 | Codex | Partial API acceptance recorded; remaining UI checks R08 | Review outstanding fictional workflow acceptance (MFA, two-firm isolation, document original/extraction, schedule, offline research); run only missing checks on isolated data, classify failures. |
 | R05 | ChatGPT | Evaluation matrix published; execution pending | Prepare Arabic fictional relevance/evidence evaluation and frontend acceptance matrix; no new corpus. |
 | R06 | Antigravity | Waiting for availability | Separate UI branch from frozen revision, integrate documented APIs; premium navy login, collapsible sidebar, modern palette, Arabic RTL/English LTR, litigation, schedule, docs, research settings, onboarding. Real API contracts; no backend security edits. Obtain owner approval for branch writes. |
-| R07 | Codex | Ready — F03 then F02 authorized on isolated correction branch | Fix confirmed defects only after owner authorizes application branch changes; targeted regression and broader relevant tests. |
+| R07 | Codex | F03/F02 published for review | Preserve the existing correction branch. Owner approved the following four assignments on 2026-12-23. |
+| R07-F01 | Codex | Approved | Align direct and conversational reuse of approved answers. Require explicit scope and an authorized case for firm documents. Recheck access, approval and current evidence. Test revocation and cross-firm denial. Update API contract and handoff. |
+| R07-F04 | Codex | Approved | Allow case AI with separate explicit, revocable firm-admin consent and current case access. Default off. Preserve provider consent, deployment restrictions, audit, redaction and quotas. Test denial, revocation and firm isolation using mocks only. No automatic global approval. |
+| R07-F05 | Codex | Assigned, conditional fix | Run one targeted fictional fleet recovery test. Inject manifest persistence failure after the first tenant migration, inspect durable state and verify safe restart. Fix only a confirmed defect. |
+| R07-F06 | Codex | Assigned, conditional fix | Investigate backup retention once, including directory ownership, concurrent changes and file identity. Record the conclusion. Fix only a demonstrated defect. |
 | R08 | All + owner | Waiting for integration | Full fictional acceptance; review before any main merge. |
 | R09 | Owner | Deferred | Production signing/notarization, operational readiness and lawyer review; no purchase or gate bypass. |
 
