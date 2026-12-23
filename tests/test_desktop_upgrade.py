@@ -17,6 +17,7 @@ class DesktopUpgradeTests(unittest.TestCase):
             root = base / "fixture"
             old = base / "old"
             shutil.copytree(Path(__file__).resolve().parents[1] / "migrations", old)
+            (old / "firm/0037_access_policy.sql").unlink()
             (old / "firm/0036_matter_processing_consent.sql").unlink()
             (old / "firm/0035_library_originals.sql").unlink()
             phrase = "Synthetic-Recovery-2026!"
@@ -33,7 +34,7 @@ class DesktopUpgradeTests(unittest.TestCase):
                     upgrade_office(root, phrase)
                 self.assertEqual(version(root), 34)
                 bundle = upgrade_office(root, phrase)
-                self.assertEqual(version(root), 36)
+                self.assertEqual(version(root), 37)
                 self.assertIsNone(upgrade_office(root, phrase))
                 recover(bundle, root/"recovery.lck", phrase, base/"rollback")
                 self.assertEqual(version(base/"rollback"), 34)

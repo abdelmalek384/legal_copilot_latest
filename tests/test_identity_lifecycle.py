@@ -198,9 +198,10 @@ class IdentityLifecycleTests(unittest.TestCase):
         ).fetchone()["id"]
         control = self.runtime.control_connection()
         membership = control.execute(
-            "SELECT firm_id,firm_role,status FROM firm_memberships WHERE user_id=?",
+            "SELECT firm_id,firm_role,status,requires_access_policy FROM firm_memberships WHERE user_id=?",
             (new_user_id,),
         ).fetchone()
+        self.assertEqual(membership["requires_access_policy"], 1)
         self.assertEqual((membership["firm_id"], membership["firm_role"], membership["status"]),
                          (self.firm_a, "lawyer", "active"))
         self.assertEqual(control.execute(

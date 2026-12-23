@@ -101,6 +101,16 @@ register("change_password",obj("ok sessions_revoked login_required",ok=B,session
 register("mfa_confirm mfa_rotate_recovery_codes",CODES)
 register("mfa_verify",obj("mfa_verified factor",mfa_verified=B,factor=S,recovery_codes_remaining=I))
 register("request_account_recovery consume_account_recovery",obj("message",message=S))
+ACCESS = obj("user_id firm_id role active version scope inherited actions administrator confidential memberships effective_case_ids case_ids future_client_ids",
+    user_id=I,firm_id=I,role=S,active=B,version=I,scope=S,inherited=B,actions=array(S),
+    administrator=B,confidential=B,memberships=array(obj("case_id role",case_id=I,role=NS)),
+    effective_case_ids=array(I),case_ids=array(I),future_client_ids=array(I))
+register("my_access read_access preview_access write_access set_admin_limits",ACCESS)
+register("access_catalog",obj("actions scopes reserved routes",actions=array(S),scopes=array(S),reserved=array(S),routes=O))
+register("access_history",array(obj("id firm_id actor target occurred_at before_json after_json",
+    id=I,firm_id=I,actor=I,target=I,occurred_at=S,before_json=S,after_json=S)))
+register("add_member remove_member",OK)
+register("search_clients",obj("items", items=array(obj("id name",id=I,name=S))))
 register("users",array(obj("id name role",id=I,name=S,email=S,role=S,active=FLAG)))
 register("create_firm_invitation revoke_firm_invitation",obj("invitation_id status",invitation_id=I,status=S,expires_at=I))
 register("list_firm_invitations",obj("invitations",invitations=array(obj("id email role status",id=I,

@@ -34,6 +34,7 @@ from database_runtime import DatabaseRuntime, DatabaseRuntimeError
 from tenant_context import FirmContext, FirmContextError
 from tools.database_release_acceptance import load_acceptance_manifest, original_storage_config_fingerprint
 from fastapi import Request, Query
+import access_policy as access
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
@@ -628,13 +629,13 @@ def log(c, cid, who, text):
 def can(c, u, cid):
     row = c.execute("SELECT firm_id FROM cases WHERE id=?", (cid,)).fetchone()
     if not row or row["firm_id"] != u["firm_id"]: return False
-    return u["role"] == "admin" or c.execute("SELECT 1 FROM members WHERE case_id=? AND user_id=?", (cid, u["id"])).fetchone() is not None
+    return u["role"] == "admin" or c.execute("SELECT 1 FROM effective_members WHERE case_id=? AND user_id=?", (cid, u["id"])).fetchone() is not None
 
 
 def is_lead(c, u, cid):
     row = c.execute("SELECT firm_id FROM cases WHERE id=?", (cid,)).fetchone()
     if not row or row["firm_id"] != u["firm_id"]: return False
-    return u["role"] == "admin" or c.execute("SELECT 1 FROM members WHERE case_id=? AND user_id=? AND role='lead'", (cid, u["id"])).fetchone() is not None
+    return u["role"] == "admin" or c.execute("SELECT 1 FROM effective_members WHERE case_id=? AND user_id=? AND role='lead'", (cid, u["id"])).fetchone() is not None
 
 
 def _client_normalized_name(c, name):
@@ -653,7 +654,7 @@ def _ensure_client_profile(c, u, client_name="", client_id=None):
         if name and _client_normalized_name(c, name) != row["normalized_name"]:
             raise HTTPException(422, "client name does not match the selected profile")
         if u["role"] != "admin" and not c.execute(
-            "SELECT 1 FROM cases cs JOIN members m ON m.case_id=cs.id "
+            "SELECT 1 FROM cases cs JOIN effective_members m ON m.case_id=cs.id "
             "WHERE cs.client_id=? AND cs.firm_id=? AND m.user_id=? LIMIT 1",
             (int(client_id), int(u["firm_id"]), int(u["id"])),
         ).fetchone():
@@ -667,7 +668,7 @@ def _ensure_client_profile(c, u, client_name="", client_id=None):
     ).fetchone()
     if row is not None:
         if u["role"] != "admin" and not c.execute(
-            "SELECT 1 FROM cases cs JOIN members m ON m.case_id=cs.id "
+            "SELECT 1 FROM cases cs JOIN effective_members m ON m.case_id=cs.id "
             "WHERE cs.client_id=? AND cs.firm_id=? AND m.user_id=? LIMIT 1",
             (int(row["id"]), int(u["firm_id"]), int(u["id"])),
         ).fetchone():
@@ -911,7 +912,7 @@ def upcoming(c, u, days=14):
     horizon = today + timedelta(days=days)
     return [dict(r) for r in c.execute(
         "SELECT s.*, c.title FROM sessions s JOIN cases c ON c.id=s.case_id WHERE s.done=0 AND c.status='open' "
-        "AND s.date BETWEEN ? AND ? AND c.firm_id=? AND (?='admin' OR s.case_id IN (SELECT case_id FROM members WHERE user_id=?)) "
+        "AND s.date BETWEEN ? AND ? AND c.firm_id=? AND (?='admin' OR s.case_id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "ORDER BY s.date", (today.isoformat(), horizon.isoformat(), u["firm_id"], u["role"], u["id"]))]
 
 
@@ -930,6 +931,7 @@ def delete_case(c, u, cid):
         c.rollback()
     c.execute("BEGIN IMMEDIATE")
     try:
+        access.recheck(c, u)
         if not is_lead(c, u, cid):
             c.rollback()
             return False
@@ -3565,6 +3567,17 @@ def user(request: Request, response: Response,
         authenticated = _user_separate(request, response, session_cookie, csrf_cookie, csrf_header, firm_cookie)
         _active_research_firm_id.set(int(authenticated["firm_id"]))
         _enforce_subscription_write_access(request, authenticated)
+        handler = getattr(request.scope.get("endpoint"), "__name__", "")
+        if authenticated.get("firm_id") and authenticated["role"] == "admin" and access.ROUTES.get(handler) != {"account"}:
+            access.enforce_admin(conn(), authenticated, handler)
+        elif authenticated.get("firm_id") and access.ROUTES.get(handler) != {"account"}:
+            tenant = conn()
+            member = tenant.execute("SELECT requires_access_policy FROM users WHERE id=? AND active=1",
+                                    (authenticated["id"],)).fetchone()
+            if not member:
+                raise HTTPException(403, "Inactive membership")
+            authenticated["requires_access_policy"] = bool(member[0])
+            access.enforce(tenant, authenticated, handler)
         return authenticated
     tok = session_cookie or ""
     if not tok:
@@ -4237,6 +4250,12 @@ def rollback_tenant_transaction_on_error(func):
     @wraps(func)
     def wrapped(*args, **kwargs):
         try:
+            actor = kwargs.get("u")
+            if isinstance(actor, dict) and "_access_version" in actor:
+                tenant = conn()
+                if not tenant.in_transaction:
+                    tenant.execute("BEGIN IMMEDIATE")
+                access.recheck(tenant, actor)
             return func(*args, **kwargs)
         except sqlite3.Error as exc:
             # Keep the client response generic, but preserve the original SQLite
@@ -5492,7 +5511,7 @@ def conflict_check(b: Q, u: dict = Depends(user)):
     c = conn()
     rows = c.execute(
         "SELECT id,title,client,case_number,case_year,court,circuit,opposing_party,status,"
-        "CASE WHEN id IN (SELECT case_id FROM members WHERE user_id=?) OR ?='admin' THEN 1 ELSE 0 END AS visible "
+        "CASE WHEN id IN (SELECT case_id FROM effective_members WHERE user_id=?) OR ?='admin' THEN 1 ELSE 0 END AS visible "
         "FROM cases WHERE firm_id=? ORDER BY id DESC",
         (u["id"], u["role"], u["firm_id"]))
     found, hidden_match = [], False
@@ -6608,8 +6627,8 @@ def accept_invitation_new_identity(b: InvitationAcceptNewIn):
         user_id = int(cursor.lastrowid)
         try:
             control.execute(
-                "INSERT INTO firm_memberships(user_id,firm_id,firm_role,status,created_by_user_id) "
-                "VALUES(?,?,?,'active',?)",
+                "INSERT INTO firm_memberships(user_id,firm_id,firm_role,status,created_by_user_id,requires_access_policy) "
+                "VALUES(?,?,?,'active',?,1)",
                 (user_id, invitation["firm_id"], invitation["invited_role"], invitation["invited_by_user_id"]),
             )
         except sqlite3.IntegrityError as exc:
@@ -6688,8 +6707,8 @@ def accept_invitation_existing_identity(b: InvitationAcceptExistingIn, u: dict =
             raise HTTPException(409, "this identity already has a membership; invitations do not reactivate memberships")
         try:
             control.execute(
-                "INSERT INTO firm_memberships(user_id,firm_id,firm_role,status,created_by_user_id) "
-                "VALUES(?,?,?,'active',?)",
+                "INSERT INTO firm_memberships(user_id,firm_id,firm_role,status,created_by_user_id,requires_access_policy) "
+                "VALUES(?,?,?,'active',?,1)",
                 (u["id"], invitation["firm_id"], invitation["invited_role"], invitation["invited_by_user_id"]),
             )
         except sqlite3.IntegrityError as exc:
@@ -6933,6 +6952,111 @@ def consume_account_recovery(b: RecoveryConsumeIn):
     return {"message": "Password reset successful. Sign in again."}
 
 
+@app.get("/access/me")
+def my_access(u: dict = Depends(user)):
+    state = access.describe(conn(), u["id"], u["firm_id"])
+    visible = set(state["effective_case_ids"])
+    state["memberships"] = [m for m in state["memberships"] if m["case_id"] in visible]
+    state["case_ids"] = sorted(visible.intersection(state["case_ids"]))
+    state["future_client_ids"] = []
+    return state
+
+
+@app.get("/admin/access/catalog")
+def access_catalog(u: dict = Depends(user)):
+    require_admin(u)
+    return {"actions": sorted(access.ACTIONS), "scopes": ["all", "assigned", "selected"],
+            "reserved": ["admin", "confidential"],
+            "routes": {k: sorted(v) for k, v in access.ROUTES.items()}}
+
+
+@app.get("/admin/access/{uid}")
+def read_access(uid: int, u: dict = Depends(user)):
+    require_admin(u)
+    return access.describe(conn(), uid, u["firm_id"])
+
+
+@app.get("/admin/access/{uid}/history")
+def access_history(uid: int, limit: int = Query(50, ge=1, le=100), u: dict = Depends(user)):
+    require_admin(u)
+    return [dict(row) for row in conn().execute(
+        "SELECT * FROM access_audit WHERE firm_id=? AND target=? ORDER BY id DESC LIMIT ?",
+        (u["firm_id"], uid, limit))]
+
+
+def _access_writer(c, u, uid):
+    require_admin(u)
+    if uid == u["id"]:
+        raise HTTPException(403, "Cannot modify own access")
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
+    access.recheck(c, u)
+    if not access.limits(c, u["id"])[1]:
+        raise HTTPException(403, "Administration restricted")
+    if not c.execute("SELECT 1 FROM users WHERE id=? AND firm_id=? AND active=1 AND role='admin'",
+                     (u["id"], u["firm_id"])).fetchone():
+        raise HTTPException(403, "Active administrator required")
+
+
+@app.put("/admin/access/{uid}/limits")
+@rollback_tenant_transaction_on_error
+def set_admin_limits(uid: int, b: access.AdminLimits, u: dict = Depends(user)):
+    # Serialize with firm role changes so concurrent administrators cannot
+    # each remove the other's management rights.
+    control = control_conn()
+    control.execute("BEGIN IMMEDIATE")
+    try:
+        return _apply_admin_limits(uid, b, u)
+    finally:
+        control.rollback()
+
+
+def _apply_admin_limits(uid, b, u):
+    c = conn()
+    _access_writer(c, u, uid)
+    before = access.describe(c, uid, u["firm_id"])
+    if before["role"] != "admin" or not before["active"]:
+        raise HTTPException(403, "Active admin target required")
+    if before["version"] != b.expected_version:
+        raise HTTPException(409, "Stale permissions")
+    # Only another full administrator can change these limits. The actor
+    # remains active, so the transaction cannot remove the last manager.
+    if not access.limits(c, u["id"])[2]:
+        raise HTTPException(403, "Full administrator required")
+    if (b.administration or b.confidential) and not b.confirm_broad:
+        raise HTTPException(422, "Confirm administrator capabilities")
+    c.execute("INSERT INTO admin_limits(user_id,administration,confidential,version) VALUES(?,?,?,1) "
+              "ON CONFLICT(user_id) DO UPDATE SET administration=excluded.administration,"
+              "confidential=excluded.confidential,version=version+1",
+              (uid, int(b.administration), int(b.confidential)))
+    after = access.describe(c, uid, u["firm_id"])
+    access.audit(c, u, uid, before, after)
+    c.commit()
+    return after
+
+
+@app.post("/admin/access/{uid}/preview")
+@rollback_tenant_transaction_on_error
+def preview_access(uid: int, b: access.AccessChange, u: dict = Depends(user)):
+    c = conn()
+    _access_writer(c, u, uid)
+    try:
+        # Run exactly the write validation, including case selection and role ceilings.
+        return access.replace(c, u, uid, b.model_copy(update={"confirm_broad": True}))
+    finally:
+        c.rollback()
+
+
+@app.put("/admin/access/{uid}")
+@rollback_tenant_transaction_on_error
+def write_access(uid: int, b: access.AccessChange, u: dict = Depends(user)):
+    c = conn()
+    _access_writer(c, u, uid)
+    state = access.replace(c, u, uid, b)
+    c.commit()
+    return state
+
+
 @app.get("/users")
 def users(u: dict = Depends(user)):
     if _separate_runtime_enabled():
@@ -6954,6 +7078,7 @@ def update_firm_member_role(uid: int, b: FirmRoleUpdateIn, u: dict = Depends(use
     control = control_conn()
     try:
         control.execute("BEGIN IMMEDIATE")
+        access.enforce_admin(conn(), u, "update_firm_member_role")
         actor = control.execute(
             "SELECT 1 FROM firm_memberships fm "
             "JOIN users actor_user ON actor_user.id=fm.user_id "
@@ -7197,20 +7322,20 @@ def dashboard(u: dict = Depends(user)):
         "SELECT t.id,t.title,t.due,cs.title AS case_title FROM tasks t "
         "JOIN cases cs ON cs.id=t.case_id "
         "WHERE t.assignee=? AND t.status='open' AND cs.status='open' AND cs.firm_id=? "
-        "AND (?='admin' OR t.case_id IN (SELECT case_id FROM members WHERE user_id=?)) "
+        "AND (?='admin' OR t.case_id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "ORDER BY t.due IS NULL, t.due, t.id",
         (u["id"], u["firm_id"], u["role"], u["id"]),
     )
     deadline_horizon = (_cairo_today() + timedelta(days=30)).isoformat()
     d = c.execute("SELECT d.id,d.title,d.due,d.status,cs.title AS case_title FROM deadlines d JOIN cases cs ON cs.id=d.case_id "
                   "WHERE cs.firm_id=? AND cs.status='open' AND d.status='open' AND d.due<=? "
-                  "AND (?='admin' OR d.case_id IN (SELECT case_id FROM members WHERE user_id=?)) ORDER BY d.due",
+                  "AND (?='admin' OR d.case_id IN (SELECT case_id FROM effective_members WHERE user_id=?)) ORDER BY d.due",
                   (u["firm_id"], deadline_horizon, u["role"], u["id"]))
     unassigned = c.execute(
         "SELECT t.id,t.title,t.due,cs.title AS case_title FROM tasks t "
         "JOIN cases cs ON cs.id=t.case_id "
         "WHERE t.assignee IS NULL AND t.status='open' AND cs.status='open' AND cs.firm_id=? "
-        "AND (?='admin' OR t.case_id IN (SELECT case_id FROM members WHERE user_id=?)) "
+        "AND (?='admin' OR t.case_id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "ORDER BY t.due IS NULL, t.due, t.id",
         (u["firm_id"], u["role"], u["id"]),
     )
@@ -7250,7 +7375,7 @@ def export_calendar(u: dict = Depends(user)):
         "SELECT t.id,t.title,t.due,t.case_id,cs.title AS case_title FROM tasks t "
         "JOIN cases cs ON cs.id=t.case_id WHERE t.assignee=? AND t.status='open' "
         "AND cs.status='open' AND cs.firm_id=? AND t.due>=? AND t.due<=? "
-        "AND (?='admin' OR t.case_id IN (SELECT case_id FROM members WHERE user_id=?)) "
+        "AND (?='admin' OR t.case_id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "ORDER BY t.due,t.id LIMIT 500",
         (u["id"], u["firm_id"], today, horizon, u["role"], u["id"]),
     ).fetchall()
@@ -7262,7 +7387,7 @@ def export_calendar(u: dict = Depends(user)):
         "SELECT d.id,d.title,d.due,d.case_id,cs.title AS case_title FROM deadlines d "
         "JOIN cases cs ON cs.id=d.case_id WHERE d.status='open' AND cs.status='open' "
         "AND cs.firm_id=? AND d.due>=? AND d.due<=? "
-        "AND (?='admin' OR d.case_id IN (SELECT case_id FROM members WHERE user_id=?)) "
+        "AND (?='admin' OR d.case_id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "ORDER BY d.due,d.id LIMIT 500",
         (u["firm_id"], today, horizon, u["role"], u["id"]),
     ).fetchall()
@@ -7310,7 +7435,7 @@ def finance_overview(u: dict = Depends(user)):
         FROM fees f
         JOIN cases cs ON cs.id = f.case_id
         WHERE cs.firm_id = ?
-          AND (? = 'admin' OR cs.id IN (SELECT case_id FROM members WHERE user_id = ? AND role = 'lead'))
+          AND (? = 'admin' OR cs.id IN (SELECT case_id FROM effective_members WHERE user_id = ? AND role = 'lead'))
         """,
         (today, today, u["firm_id"], u["role"], u["id"]),
     ).fetchone()
@@ -7331,9 +7456,9 @@ def _client_payloads(c, u):
         "cs.id AS matter_id,cs.title AS matter_title,cs.status AS matter_status,"
         "cs.case_number AS matter_case_number,cs.case_year AS matter_case_year "
         "FROM clients cl LEFT JOIN cases cs ON cs.client_id=cl.id AND cs.firm_id=? "
-        "AND (?='admin' OR EXISTS(SELECT 1 FROM members m WHERE m.case_id=cs.id AND m.user_id=?)) "
+        "AND (?='admin' OR EXISTS(SELECT 1 FROM effective_members m WHERE m.case_id=cs.id AND m.user_id=?)) "
         "WHERE ?='admin' OR EXISTS(SELECT 1 FROM cases visible WHERE visible.client_id=cl.id "
-        "AND visible.firm_id=? AND EXISTS(SELECT 1 FROM members m WHERE m.case_id=visible.id AND m.user_id=?)) "
+        "AND visible.firm_id=? AND EXISTS(SELECT 1 FROM effective_members m WHERE m.case_id=visible.id AND m.user_id=?)) "
         "ORDER BY cl.name,cs.id",
         (int(u["firm_id"]), role, int(u["id"]), role, int(u["firm_id"]), int(u["id"])),
     ).fetchall()
@@ -7342,7 +7467,7 @@ def _client_payloads(c, u):
         item = clients.setdefault(int(row["id"]), {
             "id": int(row["id"]), "name": row["name"], "phone": row["phone"],
             "email": row["email"], "address": row["address"], "notes": row["notes"],
-            "created_at": row["created_at"], "updated_at": row["updated_at"], "can_edit": role == "admin" or c.execute("SELECT 1 FROM cases cs JOIN members m ON m.case_id=cs.id WHERE cs.client_id=? AND cs.firm_id=? AND m.user_id=? AND m.role=? LIMIT 1", (int(row["id"]), int(u["firm_id"]), int(u["id"]), "lead")).fetchone() is not None, "matters": [],
+            "created_at": row["created_at"], "updated_at": row["updated_at"], "can_edit": role == "admin" or access.permits(u, "clients.edit") and c.execute("SELECT 1 FROM cases cs JOIN effective_members m ON m.case_id=cs.id WHERE cs.client_id=? AND cs.firm_id=? AND m.user_id=? AND m.role=? LIMIT 1", (int(row["id"]), int(u["firm_id"]), int(u["id"]), "lead")).fetchone() is not None, "matters": [],
         })
         if row["matter_id"] is not None:
             item["matters"].append({
@@ -7435,7 +7560,7 @@ def update_client(client_id: int, b: ClientIn, u: dict = Depends(user)):
     if current is None:
         raise HTTPException(404, "client profile not found")
     if u["role"] != "admin" and not c.execute(
-        "SELECT 1 FROM cases cs JOIN members m ON m.case_id=cs.id "
+        "SELECT 1 FROM cases cs JOIN effective_members m ON m.case_id=cs.id "
         "WHERE cs.client_id=? AND cs.firm_id=? AND m.user_id=? AND m.role=? LIMIT 1",
         (int(client_id), int(u["firm_id"]), int(u["id"]), "lead"),
     ).fetchone():
@@ -7790,7 +7915,7 @@ def search_accessible_document_text(
     fts_query = " AND ".join('"' + token.replace('"', '""') + '"' for token in tokens)
     access = (
         "chunks.case_id IN (SELECT cs.id FROM cases cs WHERE cs.firm_id=? "
-        "AND (?='admin' OR EXISTS(SELECT 1 FROM members m "
+        "AND (?='admin' OR EXISTS(SELECT 1 FROM effective_members m "
         "WHERE m.case_id=cs.id AND m.user_id=?)) "
         "AND (? IS NULL OR cs.client_id=?)"
         ")"
@@ -7858,7 +7983,7 @@ def search_accessible_documents(
     pattern = f"%{escaped}%" if needle else ""
     scope = (
         "d.firm_id=? AND c.firm_id=? "
-        "AND (?='admin' OR EXISTS(SELECT 1 FROM members m WHERE m.case_id=c.id AND m.user_id=?)) "
+        "AND (?='admin' OR EXISTS(SELECT 1 FROM effective_members m WHERE m.case_id=c.id AND m.user_id=?)) "
         "AND (? IS NULL OR c.id=?) "
         "AND (?='' OR ("
         "COALESCE(d.name,'') COLLATE NOCASE LIKE ? ESCAPE '!' OR "
@@ -7945,12 +8070,19 @@ def search_accessible_documents(
     }
 
 
+def _case_summary(row, u):
+    item = dict(row)
+    if not access.permits(u, "tasks.view"):
+        item.update(open_tasks=0, done_tasks=0)
+    return item
+
+
 @app.get("/cases")
 def cases(u: dict = Depends(user)):
     q = ("SELECT cs.*, (SELECT COUNT(*) FROM tasks t WHERE t.case_id=cs.id AND t.status='open') AS open_tasks, "
          "(SELECT COUNT(*) FROM tasks t WHERE t.case_id=cs.id AND t.status='done') AS done_tasks FROM cases cs "
-         "WHERE cs.firm_id=? AND (?='admin' OR cs.id IN (SELECT case_id FROM members WHERE user_id=?)) ORDER BY cs.client, cs.id")
-    return [dict(r) for r in conn().execute(q, (u["firm_id"], u["role"], u["id"]))]
+         "WHERE cs.firm_id=? AND (?='admin' OR cs.id IN (SELECT case_id FROM effective_members WHERE user_id=?)) ORDER BY cs.client, cs.id")
+    return [_case_summary(r, u) for r in conn().execute(q, (u["firm_id"], u["role"], u["id"]))]
 
 
 @app.get("/cases/search")
@@ -7974,7 +8106,7 @@ def search_cases(
     total = int(c.execute(
         "SELECT COUNT(*) FROM cases cs "
         "WHERE cs.firm_id=? "
-        "AND (?='admin' OR cs.id IN (SELECT case_id FROM members WHERE user_id=?)) "
+        "AND (?='admin' OR cs.id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "AND (?='' OR cs.status=?) "
         "AND (?='' OR ("
         "COALESCE(cs.title,'') COLLATE NOCASE LIKE ? ESCAPE '!' OR "
@@ -7993,7 +8125,7 @@ def search_cases(
         "(SELECT COUNT(*) FROM tasks t WHERE t.case_id=cs.id AND t.status='done') AS done_tasks "
         "FROM cases cs "
         "WHERE cs.firm_id=? "
-        "AND (?='admin' OR cs.id IN (SELECT case_id FROM members WHERE user_id=?)) "
+        "AND (?='admin' OR cs.id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "AND (?='' OR cs.status=?) "
         "AND (?='' OR ("
         "COALESCE(cs.title,'') COLLATE NOCASE LIKE ? ESCAPE '!' OR "
@@ -8007,7 +8139,7 @@ def search_cases(
         "ORDER BY cs.client,cs.id LIMIT ? OFFSET ?",
         params + (limit, offset),
     ).fetchall()
-    return {"items": [dict(row) for row in rows], "total": total, "limit": limit, "offset": offset}
+    return {"items": [_case_summary(row, u) for row in rows], "total": total, "limit": limit, "offset": offset}
 
 
 @app.post("/cases")
@@ -8041,8 +8173,8 @@ def case(cid: int, u: dict = Depends(user)):
         "ON dc.document_id=d.id AND dc.case_id=d.case_id AND dc.firm_id=c.firm_id "
         "WHERE d.case_id=? ORDER BY d.id DESC"
     )
-    return {**dict(c.execute("SELECT * FROM cases WHERE id=?", (cid,)).fetchone()),
-            "members": rows("SELECT m.user_id, m.role, u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.case_id=?"),
+    result = {**dict(c.execute("SELECT * FROM cases WHERE id=?", (cid,)).fetchone()),
+            "members": rows("SELECT m.user_id, m.role, u.name FROM effective_members m JOIN users u ON u.id=m.user_id WHERE m.case_id=?"),
             "tasks": rows("SELECT t.*, u.name AS assignee_name FROM tasks t LEFT JOIN users u ON u.id=t.assignee WHERE t.case_id=? ORDER BY t.status DESC, t.due"),
             "sessions": rows("SELECT * FROM sessions WHERE case_id=? ORDER BY date DESC,id DESC"),
             "litigation_stages": rows("SELECT * FROM case_litigation_stages WHERE case_id=? ORDER BY stage_order,id"),
@@ -8054,6 +8186,15 @@ def case(cid: int, u: dict = Depends(user)):
                 if u["role"] == "admin" or is_lead(c, u, cid) else []
             ),
             "events": rows("SELECT who, at, text FROM events WHERE case_id=? ORDER BY id DESC LIMIT 100")}
+    if u.get("_actions") is not None:
+        result["events"] = []  # Free text can include activity from other modules.
+        for field, action in (("fees", "finance.view"), ("tasks", "tasks.view"),
+                              ("docs", "documents.view"), ("sessions", "schedule.view"),
+                              ("deadlines", "schedule.view")):
+            if not access.permits(u, action):
+                result[field] = []
+    return result
+
 
 
 @app.get("/cases/{cid}/draft-skeleton")
@@ -8251,19 +8392,28 @@ def patch_case(cid: int, b: CasePatch, u: dict = Depends(user)):
 @app.post("/cases/{cid}/members")
 @rollback_tenant_transaction_on_error
 def add_member(cid: int, b: MemberIn, u: dict = Depends(user)):
-    c = conn(); need(c, u, cid, lead=True)
+    c = conn()
+    need(c, u, cid, lead=True)
+    _access_writer(c, u, b.user_id)
+    before = access.describe(c, b.user_id, u["firm_id"])
     if not c.execute("SELECT 1 FROM users WHERE id=? AND firm_id=? AND active=1", (b.user_id, u["firm_id"])).fetchone(): raise HTTPException(404, "active firm member not found")
-    c.execute("INSERT OR REPLACE INTO members VALUES(?,?,?)", (cid, b.user_id, b.role)); log(c, cid, u["name"], "تحديث الفريق"); c.commit(); return {"ok": True}
+    c.execute("INSERT OR REPLACE INTO members VALUES(?,?,?)", (cid, b.user_id, b.role))
+    access.audit(c, u, b.user_id, before, access.describe(c, b.user_id, u["firm_id"]))
+    log(c, cid, u["name"], "تحديث الفريق"); c.commit(); return {"ok": True}
 
 
 @app.delete("/cases/{cid}/members/{uid}")
 @rollback_tenant_transaction_on_error
 def remove_member(cid: int, uid: int, u: dict = Depends(user)):
-    c = conn(); need(c, u, cid, lead=True)
+    c = conn()
+    need(c, u, cid, lead=True)
+    _access_writer(c, u, uid)
+    before = access.describe(c, uid, u["firm_id"])
     target = c.execute("SELECT id FROM users WHERE id=? AND firm_id=?", (uid, u["firm_id"])).fetchone()
     if not target: raise HTTPException(404, "user not found")
     c.execute("DELETE FROM members WHERE case_id=? AND user_id=?", (cid, uid))
     c.execute("UPDATE tasks SET assignee=NULL WHERE case_id=? AND assignee=?", (cid, uid))
+    access.audit(c, u, uid, before, access.describe(c, uid, u["firm_id"]))
     log(c, cid, u["name"], "إزالة عضو من القضية"); c.commit()
     return {"ok": True}
 
@@ -8271,9 +8421,11 @@ def remove_member(cid: int, uid: int, u: dict = Depends(user)):
 @app.post("/cases/{cid}/tasks")
 @rollback_tenant_transaction_on_error
 def new_task(cid: int, b: TaskIn, u: dict = Depends(user)):
+    if b.assignee is not None and not access.permits(u, "tasks.assign"):
+        raise HTTPException(403, "Assignment permission required")
     c = conn(); need(c, u, cid)
     if b.assignee is not None and not c.execute(
-        "SELECT 1 FROM members m JOIN users u ON u.id=m.user_id "
+        "SELECT 1 FROM effective_members m JOIN users u ON u.id=m.user_id "
         "WHERE m.case_id=? AND m.user_id=? AND u.firm_id=? AND u.active=1",
         (cid, b.assignee, u["firm_id"]),
     ).fetchone():
@@ -8346,7 +8498,7 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
     if activity_types and not set(activity_types) <= {"task", "hearing", "deadline", "meeting"}:
         raise HTTPException(422, "unsupported activity type")
     c = conn()
-    allowed = "(cs.firm_id=? AND (?='admin' OR EXISTS(SELECT 1 FROM members m WHERE m.case_id=cs.id AND m.user_id=?)))"
+    allowed = "(cs.firm_id=? AND (?='admin' OR EXISTS(SELECT 1 FROM effective_members m WHERE m.case_id=cs.id AND m.user_id=?)))"
     params = [u["firm_id"], u["role"], u["id"]]
     clauses = [allowed, "cs.status='open'"]
     if case_ids:
@@ -8420,7 +8572,7 @@ def printable_hearing_sheet(start:str,end:str,u:dict=Depends(user)):
     try: a=date.fromisoformat(start); b=date.fromisoformat(end)
     except ValueError: raise HTTPException(422,"invalid date range")
     if b<a or (b-a).days>366: raise HTTPException(422,"invalid date range")
-    rows=c.execute("SELECT cs.plaintiff,cs.defendant,CASE WHEN ls.id IS NULL THEN trim(cs.case_number || ' / ' || cs.circuit) ELSE trim(ls.case_number || ' / ' || ls.circuit) END AS case_display,s.date,s.decision,s.note FROM sessions s JOIN cases cs ON cs.id=s.case_id LEFT JOIN case_litigation_stages ls ON ls.id=s.litigation_stage_id WHERE cs.firm_id=? AND s.date BETWEEN ? AND ? AND (?='admin' OR EXISTS(SELECT 1 FROM members m WHERE m.case_id=cs.id AND m.user_id=?)) ORDER BY s.date,cs.id,s.id",(u["firm_id"],start,end,u["role"],u["id"])).fetchall()
+    rows=c.execute("SELECT cs.plaintiff,cs.defendant,CASE WHEN ls.id IS NULL THEN trim(cs.case_number || ' / ' || cs.circuit) ELSE trim(ls.case_number || ' / ' || ls.circuit) END AS case_display,s.date,s.decision,s.note FROM sessions s JOIN cases cs ON cs.id=s.case_id LEFT JOIN case_litigation_stages ls ON ls.id=s.litigation_stage_id WHERE cs.firm_id=? AND s.date BETWEEN ? AND ? AND (?='admin' OR EXISTS(SELECT 1 FROM effective_members m WHERE m.case_id=cs.id AND m.user_id=?)) ORDER BY s.date,cs.id,s.id",(u["firm_id"],start,end,u["role"],u["id"])).fetchall()
     labels=["المدعي","المدعى عليه","رقم القضية والدائرة","تاريخ الجلسة","القرار","ملاحظات الجلسة الرسمية"]
     html="<!doctype html><html lang='ar' dir='rtl'><meta charset='utf-8'><title>كشف الجلسات</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:8px;text-align:right;vertical-align:top}th{background:#eee}</style><h1>كشف الجلسات</h1><table><thead><tr>"+"".join("<th>"+html_lib.escape(x)+"</th>" for x in labels)+"</tr></thead><tbody>"
     for row in rows: html+="<tr>"+"".join("<td>"+html_lib.escape(str(v or ""))+"</td>" for v in row)+"</tr>"
@@ -8436,9 +8588,11 @@ def list_schedule_meetings(cid: int, u: dict = Depends(user)):
 @app.post("/cases/{cid}/meetings",status_code=201)
 @rollback_tenant_transaction_on_error
 def create_schedule_meeting(cid:int,b:ScheduleMeetingIn,u:dict=Depends(user)):
+    if b.assignee is not None and not access.permits(u, "tasks.assign"):
+        raise HTTPException(403, "Assignment permission required")
     c=conn(); need(c,u,cid)
     if b.ends_at < b.starts_at: raise HTTPException(422,"meeting end must follow its start")
-    if b.assignee is not None and not c.execute("SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.case_id=? AND m.user_id=? AND u.firm_id=? AND u.active=1",(cid,b.assignee,u["firm_id"])).fetchone(): raise HTTPException(422,"assignee must be an active case member")
+    if b.assignee is not None and not c.execute("SELECT 1 FROM effective_members m JOIN users u ON u.id=m.user_id WHERE m.case_id=? AND m.user_id=? AND u.firm_id=? AND u.active=1",(cid,b.assignee,u["firm_id"])).fetchone(): raise HTTPException(422,"assignee must be an active case member")
     if b.related_hearing_id is not None and not c.execute("SELECT 1 FROM sessions WHERE id=? AND case_id=?",(b.related_hearing_id,cid)).fetchone(): raise HTTPException(404,"hearing not found")
     cur=c.execute("INSERT INTO schedule_meetings(case_id,created_by,assignee,title,starts_at,ends_at,location,notes,priority,related_hearing_id) VALUES(?,?,?,?,?,?,?,?,?,?)",(cid,u["id"],b.assignee,b.title.strip(),b.starts_at,b.ends_at,b.location,b.notes,b.priority,b.related_hearing_id))
     log(c,cid,u["name"],"إضافة اجتماع"); c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",(u["firm_id"],u["id"],f"schedule_meeting_created:{cid}:{cur.lastrowid}")); c.commit()
@@ -8448,6 +8602,8 @@ def create_schedule_meeting(cid:int,b:ScheduleMeetingIn,u:dict=Depends(user)):
 @app.patch("/cases/{cid}/meetings/{meeting_id}")
 @rollback_tenant_transaction_on_error
 def patch_schedule_meeting(cid:int,meeting_id:int,b:ScheduleMeetingPatch,u:dict=Depends(user)):
+    if b.assignee is not None and not access.permits(u, "tasks.assign"):
+        raise HTTPException(403, "Assignment permission required")
     c=conn(); need(c,u,cid,lead=True); row=c.execute("SELECT * FROM schedule_meetings WHERE id=? AND case_id=?",(meeting_id,cid)).fetchone()
     if not row: raise HTTPException(404,"meeting not found")
     values=b.model_dump(exclude_unset=True)
@@ -8456,7 +8612,7 @@ def patch_schedule_meeting(cid:int,meeting_id:int,b:ScheduleMeetingPatch,u:dict=
     if "title" in values and not values["title"].strip():
         raise HTTPException(422, "meeting title required")
     if values.get("assignee") is not None and not c.execute(
-        "SELECT 1 FROM members m JOIN users u ON u.id=m.user_id "
+        "SELECT 1 FROM effective_members m JOIN users u ON u.id=m.user_id "
         "WHERE m.case_id=? AND m.user_id=? AND u.firm_id=? AND u.active=1",
         (cid, values["assignee"], u["firm_id"]),
     ).fetchone():
@@ -8586,7 +8742,8 @@ def create_litigation_stage(cid: int, b: LitigationStageIn, u: dict = Depends(us
     c = conn(); need(c, u, cid, lead=True)
     if b.stage_type == "other" and not b.proceeding_name:
         raise HTTPException(422, "proceeding_name is required for an additional proceeding")
-    c.execute("BEGIN IMMEDIATE")
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
     # Recheck access once the write lock is held, matching case deletion semantics.
     if not is_lead(c, u, cid):
         c.rollback(); raise HTTPException(404, "case not found")
@@ -8642,6 +8799,7 @@ def adjourn_case_session(cid: int, session_id: int, b: AdjournmentIn, u: dict = 
     c = conn(); need(c, u, cid)
     if c.in_transaction: c.rollback()
     c.execute("BEGIN IMMEDIATE")
+    access.recheck(c, u)
     if not can(c, u, cid): c.rollback(); raise HTTPException(404, "case not found")
     previous = c.execute("SELECT * FROM sessions WHERE id=? AND case_id=?", (session_id, cid)).fetchone()
     if previous is None: c.rollback(); raise HTTPException(404, "hearing not found")
@@ -8852,7 +9010,7 @@ def list_my_answer_corrections(u: dict = Depends(user)):
         "SELECT id,case_id,answer_id,question,correction_note,status,training_use,created_at,review_note "
         "FROM answer_correction_suggestions WHERE created_by=? ORDER BY created_at DESC,id DESC",
         (u["id"],),
-    ).fetchall()]
+    ).fetchall() if r["case_id"] is None or can(conn(), u, r["case_id"])]
 
 
 @app.get("/admin/corrections")
@@ -9154,7 +9312,7 @@ def list_invoices(
     elif case_id is None:
         rows = c.execute(
             "SELECT i.* FROM invoices i JOIN cases cs ON cs.id=i.case_id "
-            "WHERE cs.firm_id=? AND EXISTS (SELECT 1 FROM members m "
+            "WHERE cs.firm_id=? AND EXISTS (SELECT 1 FROM effective_members m "
             "WHERE m.case_id=i.case_id AND m.user_id=? AND m.role='lead') "
             "ORDER BY i.created_at DESC,i.id DESC",
             (u["firm_id"], u["id"]),
@@ -9162,7 +9320,7 @@ def list_invoices(
     else:
         rows = c.execute(
             "SELECT i.* FROM invoices i JOIN cases cs ON cs.id=i.case_id "
-            "WHERE cs.firm_id=? AND i.case_id=? AND EXISTS (SELECT 1 FROM members m "
+            "WHERE cs.firm_id=? AND i.case_id=? AND EXISTS (SELECT 1 FROM effective_members m "
             "WHERE m.case_id=i.case_id AND m.user_id=? AND m.role='lead') "
             "ORDER BY i.created_at DESC,i.id DESC",
             (u["firm_id"], case_id, u["id"]),
@@ -9307,7 +9465,7 @@ def invoice_finance_overview(u: dict = Depends(user)):
     else:
         rows = c.execute(
             "SELECT i.* FROM invoices i JOIN cases cs ON cs.id=i.case_id "
-            "WHERE cs.firm_id=? AND EXISTS (SELECT 1 FROM members m "
+            "WHERE cs.firm_id=? AND EXISTS (SELECT 1 FROM effective_members m "
             "WHERE m.case_id=i.case_id AND m.user_id=? AND m.role='lead') ORDER BY i.id",
             (u["firm_id"], u["id"]),
         ).fetchall()
@@ -9685,6 +9843,7 @@ def _release_original(c, row, u, event, *, case_id=None, library=None):
         # Storage reads can outlive a transfer. Recheck access under the audit write lock.
         if not c.in_transaction:
             c.execute("BEGIN IMMEDIATE")
+        access.recheck(c, u)
         if library is not None:
             current = read_library_document(library["id"], u)
             if current["version"] != library["version"] or current["original_sha256"] != row["sha256"]:
@@ -10686,7 +10845,7 @@ def export_firm_data_zip(u: dict = Depends(user)):
                 "JOIN cases c ON c.id=t.case_id ORDER BY t.id"
             )))
             archive.writestr("case_members.csv", _firm_export_csv_bytes(tenant.execute(
-                "SELECT m.case_id,m.user_id,m.role FROM members m "
+                "SELECT m.case_id,m.user_id,m.role FROM effective_members m "
                 "JOIN cases c ON c.id=m.case_id ORDER BY m.case_id,m.user_id"
             )))
             archive.writestr("case_activity.csv", _firm_export_csv_bytes(tenant.execute(
@@ -11055,11 +11214,31 @@ def do_ask(b: Q, u: dict = Depends(user)):
         return result
     except ValueError as e: raise HTTPException(422, str(e))
 
+def _conversation_visible(c, u, conversation_id):
+    if u["role"] == "admin":
+        return True
+    for row in c.execute("SELECT message_json FROM research_messages "
+                         "WHERE conversation_id=? AND role='assistant'", (conversation_id,)):
+        try:
+            metadata = json.loads(row[0])
+        except (ValueError, TypeError):
+            return False
+        if not isinstance(metadata, dict):
+            return False
+        cid = metadata.get("case_id")
+        if cid is not None and (type(cid) is not int or not can(c, u, cid)):
+            return False
+        if metadata.get("scope") == "firm_documents" and cid is None:
+            return False
+    return True
+
+
 def _owned_research_conversation(c, u, conversation_id):
     row = c.execute(
         "SELECT id,user_id,firm_id,title,created_at,updated_at FROM research_conversations WHERE id=? AND user_id=? AND firm_id=?",
         (conversation_id, u["id"], u["firm_id"])).fetchone()
-    if not row: raise HTTPException(404, "conversation not found")
+    if not row or not _conversation_visible(c, u, conversation_id):
+        raise HTTPException(404, "conversation not found")
     return dict(row)
 
 
@@ -11096,7 +11275,7 @@ def _research_answer_for_rating(c, u, answer_id):
         "AND CASE WHEN json_valid(m.message_json)=1 THEN json_extract(m.message_json,'$.answer_id') ELSE NULL END=? LIMIT 1",
         (int(u["firm_id"]), answer_id),
     ).fetchone()
-    if not row:
+    if not row or not _conversation_visible(c, u, row["conversation_id"]):
         raise HTTPException(404, "research answer not found")
     return row
 
@@ -11139,7 +11318,8 @@ def save_answer_rating(answer_id: str, b: AnswerRatingIn, u: dict = Depends(user
         "answerable": b.answerable,
         "expected_article_count": len(b.expected_article_ids),
     }, separators=(",", ":"))
-    c.execute("BEGIN IMMEDIATE")
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
     existing = c.execute(
         "SELECT id FROM answer_ratings WHERE answer_message_id=? AND rated_by=?",
         (int(answer["answer_message_id"]), int(u["id"])),
@@ -11476,7 +11656,7 @@ def list_research_conversations(u: dict = Depends(user)):
     rows = c.execute(
         "SELECT id,title,created_at,updated_at FROM research_conversations WHERE user_id=? AND firm_id=? ORDER BY updated_at DESC,id DESC LIMIT 100",
         (u["id"], u["firm_id"])).fetchall()
-    return [dict(r) for r in rows]
+    return [dict(r) for r in rows if _conversation_visible(c, u, r["id"])]
 
 
 @app.post("/research/conversations")
@@ -11956,6 +12136,8 @@ def _library_target(c, b, u):
         need(c, u, b.case_id, lead=True)
     else:
         require_admin(u)
+        if not u.get("_confidential", True):
+            raise HTTPException(403, "Confidential access restricted")
 
 
 def _library_event(c, document_id, version, b, u):
@@ -12069,14 +12251,15 @@ def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
         columns += ",d.body AS text"
     return [dict(r) for r in c.execute(f"""
         SELECT {columns} FROM library_documents d WHERE d.firm_id=?
+        AND (? OR d.case_id IS NOT NULL OR d.client_id IS NOT NULL)
         AND (?='admin' OR EXISTS (
-            SELECT 1 FROM cases cs JOIN members m ON m.case_id=cs.id
+            SELECT 1 FROM cases cs JOIN effective_members m ON m.case_id=cs.id
             WHERE cs.firm_id=d.firm_id AND m.user_id=?
             AND (cs.id=d.case_id OR cs.client_id=d.client_id)))
         AND (? IS NULL OR d.id=?) AND (? IS NULL OR d.client_id=?)
         AND (? IS NULL OR d.case_id=?) AND (?='' OR category=?)
         AND instr(d.search_text,?)>0 ORDER BY d.id DESC LIMIT ? OFFSET ?
-    """, (u["firm_id"], u["role"], u["id"], document_id, document_id, client_id, client_id,
+    """, (u["firm_id"], int(u.get("_confidential", True)), u["role"], u["id"], document_id, document_id, client_id, client_id,
           case_id, case_id, category, category, norm(query.strip()), limit, offset))]
 
 

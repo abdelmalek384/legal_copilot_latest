@@ -227,3 +227,28 @@ Use the fictional contract, correspondence and judgment under `tests/fixtures/de
 | Preview, transfer and recovery | test_sidebar_and_sandboxed_previews, test_transfer_existing_original, test_library_original_move_and_backup |
 | Scoped Arabic reuse and human review | test_arabic_scoped_research_scenarios, test_review_queue_and_matter_reuse |
 | Consent, masking and roles | test_provider_consent_quota_and_credentials, test_provider_rotation_and_nonadmin_denial |
+
+## R11 Users & Access handoff
+
+Use the R11 exporter from this branch. Its 123 operations on 97 paths supersede the earlier freeze counts. SHA-256 is a23c64c82f55640c521abb7b5d1c300057463a5c6c715b237e459d79c0ea2a1c. The browser must fetch fresh permissions on sign-in, firm change and after access changes. Clear private state on denial, cancel stale requests, never cache access decisions offline.
+
+| Method and path | Contract |
+| --- | --- |
+| GET /access/me | Current role, module actions and accessible case IDs. Hidden selections are omitted. |
+| GET /admin/access/catalog | Available actions, scopes, reserved capabilities and handler requirements. All requirements on a handler must hold. |
+| GET /admin/access/{uid} | Current firm member, policy version, selections, case roles and effective case IDs. |
+| POST /admin/access/{uid}/preview | Evaluate the proposed replacement using the PUT body, without persisting it. Use the original version when saving. |
+| PUT /admin/access/{uid}/limits | Full administrators can limit another active administrator. Send expected_version, administration and confidential. Restoring either capability requires confirm_broad. |
+| PUT /admin/access/{uid} | Replace permitted actions and selections. Stale versions return 409. |
+| GET /admin/access/{uid}/history | Latest 50 changes, limit 1–100. Actor, target, firm, timestamp and JSON snapshots with IDs only. |
+| GET /clients/search | Search by q, optional limit up to 20. |
+| POST /cases/{cid}/members | Admin assigns user_id and role (lead, associate or junior). |
+| DELETE /cases/{cid}/members/{uid} | Admin removes assignment and clears affected task assignees. |
+
+Use existing invitation, revoke, enable, disable and firm-role APIs. Never collect a password on another user's behalf. Existing memberships inherit role rules until managed. New invitation acceptances start without module access. Administration and confidential-library access are reserved for administrators. The separate limits endpoint can reduce either capability. Neither limit reduces other case or finance access. Only an unrestricted administrator can change administrator limits or firm roles. Those powers cannot be delegated by editing actions. Changing a firm role to admin is a separate privileged operation. Do not allow self-edit. Keep the last active administrator.
+
+Send expected_version, scope, actions, case_ids, client_ids, include_future and confirm_broad. An empty action set denies modules while preserving sign-in, account security and personal preferences. Require cases.view for any grant and the relevant module view for each action. Effective actions remain subject to case membership, lead status, storage, platform role and AI consent. Preview before saving and explicitly confirm all, assigned or future-client access. On a conflict, reload and ask the administrator to review the new state.
+
+All means every role-authorized matter. Assigned follows current and future explicit memberships. For non-admins those sets coincide because the role cannot access unrelated cases. Selected intersects membership with the listed cases and clients. By default client selection snapshots today's case IDs. With include_future true the live client relationship is used. Neither mode creates memberships. A client selection never opens confidential records. To revoke all module access, submit an empty selection and empty actions. Inherited access cannot be restored by omitting a field.
+
+For the Arabic RTL and English LTR page, use searchable people and case lists, labeled keyboard-accessible checkboxes, a visible summary of inherited roles and a confirmation dialog showing the preview. Hide unavailable actions including export, AI, assignment and original-file actions. Some aggregate screens require multiple modules. The backend filters or denies data independently of the UI. Verify on desktop and mobile before acceptance.

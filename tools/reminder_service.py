@@ -123,19 +123,19 @@ def _date_only(value: object) -> str | None:
 
 def _active_recipients(control: sqlite3.Connection, firm_id: int) -> dict[int, dict]:
     rows = control.execute(
-        "SELECT u.id,u.email_display,fm.firm_role FROM users u "
+        "SELECT u.id,u.email_display,fm.firm_role,fm.requires_access_policy FROM users u "
         "JOIN firm_memberships fm ON fm.user_id=u.id "
         "WHERE fm.firm_id=? AND fm.status='active' AND u.status='active' "
         "ORDER BY u.id",
         (firm_id,),
     ).fetchall()
-    return {int(row["id"]): {"email": row["email_display"], "role": row["firm_role"]}
+    return {int(row["id"]): {"email": row["email_display"], "role": row["firm_role"], "requires_access_policy": row["requires_access_policy"]}
             for row in rows}
 
 
 def _case_member(tenant: sqlite3.Connection, case_id: int, user_id: int) -> bool:
     return tenant.execute(
-        "SELECT 1 FROM members WHERE case_id=? AND user_id=?", (case_id, user_id)
+        "SELECT 1 FROM effective_members WHERE case_id=? AND user_id=?", (case_id, user_id)
     ).fetchone() is not None
 
 
@@ -221,6 +221,14 @@ def _preference_allows_delivery(delivery: Mapping[str, object], preferences: Map
     return False
 
 
+def _can_receive(tenant, uid, required, kind):
+    row = tenant.execute("SELECT actions FROM access_policies WHERE user_id=?", (uid,)).fetchone()
+    if row is None:
+        return not required
+    actions = json.loads(row[0])
+    return "cases.view" in actions and ("tasks.view" if kind == "task" else "schedule.view") in actions
+
+
 def _events_for_recipients(
     tenant: sqlite3.Connection, recipients: Mapping[int, Mapping[str, object]]
 ) -> dict[int, list[dict]]:
@@ -271,6 +279,11 @@ def _events_for_recipients(
                     "is_complete": False,
                 })
 
+    for uid, events in result.items():
+        recipient = recipients[uid]
+        if recipient["role"] != "admin":
+            result[uid] = [event for event in events if _can_receive(
+                tenant, uid, recipient["requires_access_policy"], event["kind"])]
     return {user_id: events for user_id, events in result.items() if events}
 
 
@@ -282,7 +295,7 @@ def _still_authorized(
 ) -> tuple[str | None, str | None]:
     user_id = int(delivery["recipient_user_id"])
     membership = control.execute(
-        "SELECT u.email_display,u.status,fm.status AS membership_status,fm.firm_role "
+        "SELECT u.email_display,u.status,fm.status AS membership_status,fm.firm_role,fm.requires_access_policy "
         "FROM users u JOIN firm_memberships fm ON fm.user_id=u.id "
         "JOIN firms f ON f.id=fm.firm_id "
         "WHERE u.id=? AND fm.firm_id=? AND f.status='active'",
@@ -294,6 +307,9 @@ def _still_authorized(
         return None, "reminder_preference_changed"
 
     kind = str(delivery["event_type"])
+    if membership["firm_role"] != "admin" and not _can_receive(
+            tenant, user_id, membership["requires_access_policy"], kind):
+        return None, "recipient_not_authorized"
     event_id = int(delivery["event_id"])
     due = str(delivery["due_date"])
     if kind == "task":
