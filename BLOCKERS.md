@@ -196,3 +196,6 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 
 
 - 2026-12-22: Local original-file backup now bounds per-tenant metadata materialization at 100,000 rows. The backup preflight reads at most limit+1 rows with SQLite fetchmany and fails before object-storage access when the ceiling is exceeded. Added synthetic exact-limit and limit-plus-one regressions in tests/test_database_backup_metadata_bounds.py. Source/test authoring is committed on branch ai2/bound-backup-original-metadata-20261222; repository tests, full backup/restore and production acceptance remain unexecuted. GitHub Actions were not used. See docs/AI2_manual_progress_2026-12-22_backup_metadata_bound.md.
+
+
+- 2026-12-23: Restore-side original-file metadata validation now uses bounded SQLite fetchmany and enforces both per-tenant and aggregate row ceilings before object hashing/inventory comparison. Added synthetic exact-limit, per-tenant overflow and aggregate-overflow regressions in tests/test_database_backup_restore_metadata_bounds.py. Implementation is stacked on the 2026-12-22 backup metadata bound branch; exact repository tests, full restore, AWS/S3 and production acceptance remain unexecuted. GitHub Actions were not used. See docs/AI2_manual_progress_2026-12-23_restore_metadata_bound.md.
