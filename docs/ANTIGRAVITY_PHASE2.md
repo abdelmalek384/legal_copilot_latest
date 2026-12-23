@@ -61,7 +61,7 @@ To rotate a provider key, send the full settings PUT with a replacement api_key.
 | PATCH /research/conversations/{conversation_id} | title, up to 120 characters. |
 | DELETE /research/conversations/{conversation_id} | Remove an owned conversation. |
 | POST /research/conversations/{conversation_id}/messages | message up to 2000 characters. Scopes are verified_corpus (default), firm_documents (requires case_id) and all_permitted. Response includes question, answer and answer_id. Do not assume every response has reused. |
-| POST /research/conversations/{conversation_id}/save-to-matter | case_id and message_id. Returns 201. |
+| POST /research/conversations/{conversation_id}/save-to-matter | case_id and message_id. Returns 201. Save case-bound answers only to their original matter with current access. Public corpus answers may be saved to an accessible matter. A 404 can indicate revoked access, a different destination or ambiguous provenance. |
 | POST /research/discover | q (2–200) and optional as_of. Metadata discovery only. |
 | GET /research/answers/{answer_id}/rating | Read the caller's rating. |
 | PUT /research/answers/{answer_id}/rating | rating (correct, partially_correct or wrong), cited_article_accuracy (right, wrong or not_applicable), optional expected_article_ids, answerable and notes. This does not approve knowledge. |

@@ -11390,24 +11390,69 @@ class ResearchSaveToMatterIn(BaseModel):
     message_id: int
 
 
+def _authorize_research_memo(c, u, destination, row):
+    """Bind the memo to the recorded matter, including both stored source lists."""
+    unavailable = HTTPException(404, "research answer not found")
+    try:
+        result = json.loads(row["message_json"])
+        stored = json.loads(row["sources_json"])
+    except (TypeError, ValueError):
+        raise unavailable from None
+    if not isinstance(result, dict):
+        raise unavailable
+    scope = result.get("scope")
+    if scope not in ("verified_corpus", "firm_documents", "all_permitted"):
+        raise unavailable
+    source = result.get("case_id")
+    if source is not None:
+        if type(source) is not int or source <= 0 or source > 2**63 - 1:
+            raise unavailable
+        need(c, u, source)
+        if source != destination:
+            raise unavailable
+    elif scope == "firm_documents" or (scope == "all_permitted" and "case_id" not in result):
+        raise unavailable
+
+    for sources in (stored, result.get("sources", [])):
+        if not isinstance(sources, list):
+            raise unavailable
+        for hit in sources:
+            if not isinstance(hit, dict):
+                raise unavailable
+            cid = hit.get("case_id")
+            if cid is not None:
+                if type(cid) is not int or cid != source:
+                    raise unavailable
+                continue
+            # Matter document identifiers without a case cannot establish access.
+            private_fields = ("document_id", "chunk_id", "document_name", "document_sha256",
+                              "document_extraction_status", "original_sha256", "review_id")
+            if scope == "firm_documents" or any(hit.get(key) is not None for key in private_fields):
+                raise unavailable
+            if hit.get("scope") not in (None, "verified_corpus"):
+                raise unavailable
+            if (hit.get("scope") is None and hit.get("verified") is not True
+                    and not hit.get("document_version_id")):
+                raise unavailable
+    return result
+
+
 @app.post("/research/conversations/{conversation_id}/save-to-matter", status_code=201)
 @rollback_tenant_transaction_on_error
 def save_research_to_matter(conversation_id: int, b: ResearchSaveToMatterIn, u: dict = Depends(user)):
     c = conn()
+    # Keep membership checks and the note/audit writes in one tenant transaction.
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
     _owned_research_conversation(c, u, conversation_id)
     need(c, u, b.case_id)
     row = c.execute(
-        "SELECT content,message_json FROM research_messages WHERE id=? AND conversation_id=? AND role='assistant'",
+        "SELECT message_json,sources_json FROM research_messages WHERE id=? AND conversation_id=? AND role='assistant'",
         (b.message_id, conversation_id)
     ).fetchone()
     if not row:
         raise HTTPException(404, "research answer not found")
-    try:
-        result = json.loads(row["message_json"] or "{}")
-    except (TypeError, ValueError):
-        result = {}
-    if not isinstance(result, dict):
-        result = {}
+    result = _authorize_research_memo(c, u, b.case_id, row)
     question_message_id = result.get("question_message_id")
     prior_question = None
     if isinstance(question_message_id, int) and not isinstance(question_message_id, bool) and question_message_id > 0:
@@ -11415,13 +11460,7 @@ def save_research_to_matter(conversation_id: int, b: ResearchSaveToMatterIn, u: 
             "SELECT content FROM research_messages WHERE id=? AND conversation_id=? AND role='user'",
             (question_message_id, conversation_id),
         ).fetchone()
-    elif "question_message_id" not in result:
-        # Legacy assistant rows predate explicit question linkage. Retain their
-        # historical best-effort behavior without using it for new messages.
-        prior_question = c.execute(
-            "SELECT content FROM research_messages WHERE conversation_id=? AND role='user' AND id<? ORDER BY id DESC LIMIT 1",
-            (conversation_id, b.message_id),
-        ).fetchone()
+    # An adjacent legacy question may belong to a different matter.
     memo = research_memo(prior_question["content"] if prior_question else None, result)
     if len(memo) > 10000:
         memo = memo[:9850] + "\n\n[Memo truncated to fit matter-note limit.]"

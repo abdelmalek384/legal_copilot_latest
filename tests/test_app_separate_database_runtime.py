@@ -5313,6 +5313,69 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
         self.assertNotIn("CaseXA1000XContract", response.text)
 
 
+    def test_research_save_rechecks_source_and_restricts_destination(self):
+        self.assertEqual(self.client.post("/login", json={
+            "email": "owner@example.test", "password": self.password}).status_code, 200)
+        source, other = [self._mutate("post", "/cases", json={"title": title}).json()["id"]
+                         for title in ("Fictional source", "Fictional destination")]
+        email = "memo-reviewer@example.test"
+        uid = self.runtime.create_global_identity("Reviewer", email, app.hash_pw(self.password))
+        self.runtime.create_firm_membership(uid, self.firm_a, "lawyer")
+        db = self.runtime.firm_connection(self.runtime.resolve_context(uid, self.firm_a))
+
+        def grant(cid):
+            db.execute("INSERT INTO members(case_id,user_id,role) VALUES(?,?,'associate')", (cid, uid))
+            db.commit()
+
+        grant(source)
+        with TestClient(app.app) as client:
+            self.assertEqual(client.post("/login", json={
+                "email": email, "password": self.password}).status_code, 200)
+            headers = {"X-CSRF-Token": client.cookies["lc_csrf"]}
+            cid = client.post("/research/conversations", headers=headers).json()["id"]
+            url = f"/research/conversations/{cid}"
+            hit = {"case_id": source, "scope": "firm_documents", "text": "fixture"}
+            with patch.object(app, "ask", return_value={"answer": "Private fixture", "sources": [hit]}):
+                sent = client.post(url + "/messages", headers=headers, json={
+                    "message": "Fixture question", "scope": "firm_documents", "case_id": source})
+                self.assertEqual(sent.status_code, 200)
+            mid = client.get(url).json()["messages"][-1]["id"]
+
+            def counts():
+                return db.execute("SELECT count(*) FROM notes").fetchone()[0], db.execute(
+                    "SELECT count(*) FROM events").fetchone()[0]
+
+            def save(target, expected=404):
+                before = counts()
+                response = client.post(url + "/save-to-matter", headers=headers,
+                                       json={"case_id": target, "message_id": mid})
+                self.assertEqual(response.status_code, expected, response.text)
+                if expected == 404:
+                    self.assertEqual(counts(), before)
+
+            save(source, 201)
+            save(other)
+            grant(other)
+            save(other)
+            db.execute("DELETE FROM members WHERE case_id=? AND user_id=?", (source, uid))
+            db.commit()
+            save(other)
+            save(source)
+            for metadata, stored in (
+                ({"scope": "firm_documents"}, []),
+                ({"scope": "verified_corpus", "case_id": True}, []),
+                ({"scope": "all_permitted", "case_id": other, "sources": [hit]}, []),
+                ({"scope": "verified_corpus", "sources": []}, [hit]),
+                ({"scope": "verified_corpus", "sources": [{"document_id": 1}]}, []),
+                ({"scope": "all_permitted", "case_id": None}, [{"text": "unknown"}]),
+                ({"scope": "verified_corpus"}, {}),
+            ):
+                with self.subTest(metadata=metadata, stored=stored):
+                    db.execute("UPDATE research_messages SET message_json=?, sources_json=? WHERE id=?",
+                               (json.dumps(metadata), json.dumps(stored), mid))
+                    db.commit()
+                    save(other)
+
     def test_research_save_to_matter_requires_case_membership_and_rolls_back_audit_failure(self):
         owner_login = self.client.post(
             "/login", json={"email": "OWNER@example.test", "password": self.password}
@@ -5518,18 +5581,15 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
         ).lastrowid
         tenant.commit()
 
-        saved = self._mutate(
+        before = tenant.execute("SELECT count(*) FROM events").fetchone()[0]
+        denied = self._mutate(
             "post",
             f"/research/conversations/{conversation_id}/save-to-matter",
             json={"case_id": case_id, "message_id": assistant_message_id},
         )
-        self.assertEqual(saved.status_code, 201, saved.text)
-        note = tenant.execute(
-            "SELECT text FROM notes WHERE id=?", (saved.json()["note_id"],)
-        ).fetchone()
-        self.assertIn("Question: (not recorded)", note["text"])
-        self.assertIn("Legacy answer without object metadata", note["text"])
-
+        self.assertEqual(denied.status_code, 404, denied.text)
+        self.assertEqual(tenant.execute("SELECT count(*) FROM notes WHERE case_id=?", (case_id,)).fetchone()[0], 0)
+        self.assertEqual(tenant.execute("SELECT count(*) FROM events").fetchone()[0], before)
 
     def test_security_headers_and_csp_nonce_are_present(self):
         response = self.client.get("/")
