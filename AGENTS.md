@@ -51,3 +51,5 @@ For every task, report:
 - Follow the task's explicit ownership boundaries. Do not take over database or product/UI work assigned to another agent.
 - If blocked by missing source material, credentials, lawyer review, external service access, or unavailable hardware, document the blocker and move to an independent unblocked task.
 - Do not manufacture progress percentages. Base completion estimates on verified acceptance criteria.
+
+Owner authorization 2026-12-23: prioritize R07-F07 on fix/phase2-final-backend alongside existing F01/F04/F05/F06 assignments. Revalidate current source matter authorization before saving research memos; prevent unauthorized cross-matter disclosure (default same-matter for protected answers), fail closed on ambiguous protected provenance, preserve public research memo saving. Add fictional regression tests for revoked membership, unauthorized destinations, and permitted saves. Commit/push only the already authorized final backend branch; no merges or changes to main, frozen baseline or prior correction branch.
