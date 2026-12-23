@@ -1,3 +1,25 @@
+# Active AI task board — 2026-12-23
+Read AGENTS.md and PROJECT_STATUS.md on this branch first. Only the active assignments below may be selected. Technical lead maintains queue; owner approves scope and application writes. No task is complete without recorded acceptance evidence.
+
+| ID | Owner | Status | Assignment / acceptance |
+|---|---|---|---|
+| R01 | ChatGPT | Ready | Independent static review of frozen backend: storage/Windows handles, backup/restore, tenant authorization, migration and AI consent; exact file/line, severity, reproduction and proposed fix. No application edits. |
+| R02 | Codex | Ready with owner-approved isolated Mac | Follow frozen PHASE2_ACCEPTANCE.md; actual Installer, Dock quit, login startup, clean upgrade and recovery; stop on OS policy or live-volume risk. Do not repeat passed extracted-app tests. |
+| R03 | Codex + owner | Blocked until Windows available | Run native Windows security tests and clean NTFS installer acceptance per runbook. Record actual outcomes and skips. |
+| R04 | Codex | Ready | Review outstanding fictional workflow acceptance (MFA, two-firm isolation, document original/extraction, schedule, offline research); run only missing checks on isolated data, classify failures. |
+| R05 | ChatGPT | Ready | Prepare Arabic fictional relevance/evidence evaluation and frontend acceptance matrix; no new corpus. |
+| R06 | Antigravity | Waiting for availability | Separate UI branch from frozen revision, integrate documented APIs; premium navy login, collapsible sidebar, modern palette, Arabic RTL/English LTR, litigation, schedule, docs, research settings, onboarding. Real API contracts; no backend security edits. Obtain owner approval for branch writes. |
+| R07 | Codex | Waiting for findings | Fix confirmed defects only after owner authorizes application branch changes; targeted regression and broader relevant tests. |
+| R08 | All + owner | Waiting for integration | Full fictional acceptance; review before any main merge. |
+| R09 | Owner | Deferred | Production signing/notarization, operational readiness and lawyer review; no purchase or gate bypass. |
+
+Codex: select R02 if safe and approved, otherwise R04; R03 only on native Windows. Read existing runbook before execution. No new feature development. Local test execution in authorized isolated worktree is allowed; no application branch commits/pushes under coordination-only authorization. Report defects for approval. Technical lead starts R01 then R05. Antigravity waits for availability and branch authorization.
+
+Report format: task ID, date, exact application SHA, environment, changes, exact commands and results, skips/not-run, risks, next task. Append sanitized evidence to coordination WORK_REPORT.md only. Fetch latest and reconcile before pushing; never force-push. If reporting access fails, return a concise report to owner. Do not claim tests passed from static inspection.
+
+## Archived task board (not actionable)
+All historical corpus tasks including #1902/#1903, reminder PRs and dependency work are parked. No further data collection or verification changes. Preserve local #1903 changes. Historical text retained below for traceability only.
+
 # AI Task Board — Legal for Today
 
 Checkpoint: 2026-11-28. Continuity baseline merged in #2048 (`2a16454`). Estimates are task-oriented, not release readiness.
