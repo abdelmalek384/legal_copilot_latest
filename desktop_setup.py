@@ -86,6 +86,7 @@ def configure(root, password):
                       COPILOT_OBJECT_STORAGE_ROOT=str(root / "objects"),
                       COPILOT_OBJECT_STORAGE_BACKEND="local", COPILOT_ALLOWED_HOSTS="127.0.0.1")
     import app
+    app._desktop_office = True
     app._database_runtime = None
     return app.app
 

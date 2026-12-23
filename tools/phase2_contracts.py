@@ -107,8 +107,8 @@ register("list_firm_invitations",obj("invitations",invitations=array(obj("id ema
     email=S,role=S,status=S,invited_by_user_id=I,created_at=I,expires_at=I))))
 register("accept_invitation_new_identity accept_invitation_existing_identity",obj("accepted firm_id role",accepted=B,firm_id=I,role=S))
 register("update_firm_member_role enable_user disable_user",obj("ok",ok=B,user_id=I,role=S,changed=B,status=S,membership_suspended=B))
-register("get_research_config",obj("provider model endpoint external_processing_approved monthly_limit monthly_used api_key_masked",
-    provider=S,model=S,endpoint=S,external_processing_approved=FLAG,monthly_limit=I,monthly_used=I,api_key_masked=B))
+register("get_research_config",obj("provider model endpoint external_processing_approved matter_processing_approved monthly_limit monthly_used api_key_masked",
+    provider=S,model=S,endpoint=S,external_processing_approved=FLAG,matter_processing_approved=B,monthly_limit=I,monthly_used=I,api_key_masked=B))
 register("put_research_config",obj("ok api_key_masked",ok=B,api_key_masked=B))
 register("test_research_config",obj("ok message",ok=B,message=S))
 register("submit_review",obj("id status",id=I,status={"const":"pending"}))

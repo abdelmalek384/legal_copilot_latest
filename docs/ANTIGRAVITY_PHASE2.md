@@ -4,12 +4,13 @@ Use the signed-in session and active firm cookies. Copy lc_csrf into X-CSRF-Toke
 
 ## Research
 
-- GET /admin/research-config returns provider, model, endpoint, external_processing_approved, monthly_limit, monthly_used and api_key_masked. The mask is a presence boolean. No secret is returned. Usage resets on the first provider reservation of a new Cairo month.
-- PUT the same path as admin with provider, model, endpoint, external_processing_approved (default false), monthly_limit (0 means unlimited), optional api_key or remove_key. Omit the key to retain it for the same provider. Changing providers clears it unless replaced. A missing encryption key prevents saving a credential (503). Offline requires an empty endpoint and no consent.
+- GET /admin/research-config returns provider, model, endpoint, external_processing_approved, matter_processing_approved, monthly_limit, monthly_used and api_key_masked. The mask is a presence boolean. No secret is returned. Usage resets on the first provider reservation of a new Cairo month.
+- PUT the same path as admin with provider, model, endpoint, external_processing_approved and matter_processing_approved (strict booleans, default false), monthly_limit (0 means unlimited), optional api_key or remove_key. Omit the key to retain it for the same provider. Changing providers clears it unless replaced. A missing encryption key prevents saving a credential (503). Offline requires an empty endpoint and no consent.
+- Ask a firm administrator separately before enabling matter processing. Omission or false revokes it on save. Migration 0036 starts all offices with matter processing disabled. Provider consent and current case access are also required. Managed deployments still require explicit operator approval. Standalone research honors explicit denial and uses the office setting when no deployment setting exists. Matter prompts may contain personal data despite masking common identifiers. Use fictional data only.
 - Claude accepts https://api.anthropic.com/v1/messages and Gemini accepts https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent. Local accepts HTTP on 127.0.0.1 ports 11434 and 1234 at /v1/chat/completions. POST /admin/research-config/test sends synthetic text. Expect 409 for unavailable configuration and 502 for provider failure.
 - POST /research/conversations then POST /research/conversations/{id}/messages with message and optional scope, case_id and as_of. New verified_corpus and firm_documents questions without an explicit date attempt reuse. Within one scope and matter, an explicit repeat or a supported Arabic follow-up can reuse approved evidence. For example, وما موعده؟ can refer to a single previously identified request. The server rechecks the anchor and the new evidence. A hit includes reused=true, knowledge_id, answer, sources, approved_by and provider_independent=true. Handle abstentions and sources-only responses separately.
 - Explicit review uses POST /research/knowledge with question, answer, optional case_id and sources (1–50 objects with id). A lawyer or admin needs lead access for a case. The default scope requires verified versioned corpus hits. For firm_documents supply case_id and reviewed chunk IDs. A 201 response includes id, status and sources. Resubmitting the same normalized question in that scope replaces the answer and clears votes. Never post automatically. Approval does not confer legal verification.
-- GET /research/knowledge/reuse with question and optional case_id returns reused=false on a miss. POST /research/knowledge/{id}/feedback?helpful=true or false replaces the caller's vote. POST /research/knowledge/{id}/revoke withdraws approval. The separate pending queue is documented below. Migration 0032 invalidates older approvals without evidence hashes.
+- GET /research/knowledge/reuse with question, scope and optional case_id returns reused=false on a miss. POST /research/knowledge/{id}/feedback?helpful=true or false replaces the caller's vote. POST /research/knowledge/{id}/revoke withdraws approval. The separate pending queue is documented below. Migration 0032 invalidates older approvals without evidence hashes.
 
 ## Documents
 
@@ -52,7 +53,7 @@ To rotate a provider key, send the full settings PUT with a replacement api_key.
 | POST /research/reviews | question (3–2000), answer (1–20000), sources (1–50 objects with id), optional case_id and scope. Returns 201 with id and pending status. |
 | GET /research/reviews | Optional case_id selects that exact matter. Omit for firm-wide proposals. Returns a list of pending snapshots with id, submitted_by, created_at and proposal fields. Lawyer or admin required, plus lead access for a matter. |
 | POST /research/reviews/{review_id}/decision | action is approve or reject. Approval may include a corrected answer. Rejection requires reason (up to 2000). Approval returns knowledge id, approved status and sources. Rejection returns rejected status. A repeated decision returns 409. |
-| GET /research/knowledge/reuse | question and optional case_id. Corpus only. For matter evidence use the message endpoint. |
+| GET /research/knowledge/reuse | question, scope (verified_corpus by default or firm_documents), and case_id (required for firm_documents). Only current, approved evidence can be reused. |
 | POST /research/knowledge/{knowledge_id}/feedback | Required query parameter helpful. Returns ok. A correction clears existing votes. |
 | POST /research/knowledge/{knowledge_id}/revoke | Reviewer withdrawal. Returns ok. |
 | GET /research/conversations | Current user's conversations. |
@@ -211,6 +212,8 @@ Target backend `7e35af44f013fd67afbdcb39c2baa02b5648504d`. Use the exporter from
 Use same-origin browser requests. The server manages lc_firm and lc_session. Cancel pending requests and discard responses for a prior firm on switch. Require server authorization on every operation even when an action is hidden. Re-read versioned resources on conflict before offering another edit. Keep exports, previews and recovery codes out of offline caches. Persist sidebar_expanded through schedule preferences. Distinguish account recovery from local office recovery.
 
 ## Freeze acceptance
+
+For the final backend correction, generate phase2-openapi.json from this checkout. Expect 113 operations on 88 paths and SHA-256 ae0fcc11ef57eb6af0d9d698ee309c3d3142d339d0df19fb3676487854576f18. The following baseline applies only to the original freeze.
 
 Generate phase2-openapi.json with the command above. Expect 113 operations on 88 paths and SHA-256 fbd6f4dd8dbefb62098edee049468fb51c6deac523709fe96ce9207a6b36a394 in the locked environment. Use the existing Arabic RTL layout, typography and navigation. Keep the managed HTTPS and standalone experiences separate. Preserve the agreed design.
 

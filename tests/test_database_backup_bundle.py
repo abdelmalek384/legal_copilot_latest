@@ -61,6 +61,22 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         with self.assertRaises(DatabaseBundleError):
             _validate_original_bindings([row,row],self.firm_a)
 
+    def test_retention_preserves_new_bundle_after_clock_rollback(self):
+        def create():
+            return create_backup_bundle(self.runtime, self.cipher, self.backup_dir,
+                                        keep=1, quiesced=True)
+        previous = create()
+        future = previous.stat().st_mtime + 3600
+        os.utime(previous, (future, future))
+        if os.name == "posix":
+            alias = self.backup_dir / "tenancy-alias.dbbundle.enc"
+            alias.symlink_to(previous)
+        latest = create()
+        if os.name == "posix":
+            self.assertTrue(alias.is_symlink())
+        self.assertTrue(latest.is_file())
+        self.assertFalse(previous.exists())
+
     def test_backup_publication_never_overwrites_existing_timestamp_path(self):
         import database_backup
         from unittest.mock import patch

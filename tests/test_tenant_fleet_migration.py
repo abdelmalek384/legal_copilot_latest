@@ -118,6 +118,36 @@ class TenantFleetMigrationTests(unittest.TestCase):
                 "SELECT name FROM sqlite_master WHERE type='table' AND name='fleet_migration_test'"
             ).fetchone())
 
+    def test_restart_after_first_migration_manifest_failure(self):
+        from unittest.mock import patch
+        from tools import migrate_tenant_fleet as fleet
+
+        self.runtime.provision_firm("Second fictional firm")
+        self._add_pending_migration()
+        backup = self.root / "backups"
+        args = (self.runtime.paths.control_plane, self.runtime.paths.tenant_root,
+                self.migrations_root, backup)
+        persist = fleet._persist_manifest
+
+        def interrupt(directory, run_id, manifest):
+            if manifest["status"] == "migrating" and len(manifest["outcome"]) == 1:
+                raise OSError("fixture manifest failure")
+            return persist(directory, run_id, manifest)
+
+        with patch.object(fleet, "_persist_manifest", interrupt):
+            with self.assertRaisesRegex(OSError, "fixture manifest failure"):
+                apply_fleet(*args, confirm_workers_stopped=True)
+        prior = next(backup.glob("*-manifest.json"))
+        saved = json.loads(prior.read_text())
+        self.assertEqual(saved["status"], "migration_pending")
+        self.assertEqual(saved["pending_firm_id"], self.firm_id)
+        self.assertEqual(len(saved["backups"]), 2)
+        self.assertTrue(all(Path(b["path"]).is_file() for b in saved["backups"]))
+        retry = apply_fleet(*args, confirm_workers_stopped=True)
+        self.assertTrue(retry["all_targets_migrated"])
+        self.assertCountEqual([r["status"] for r in retry["outcome"]], ["up_to_date", "migrated"])
+        self.assertEqual(json.loads(prior.read_text()), saved)
+
     def test_apply_snapshots_before_migration_and_applies_pending_schema(self):
         self._add_pending_migration()
         result = apply_fleet(

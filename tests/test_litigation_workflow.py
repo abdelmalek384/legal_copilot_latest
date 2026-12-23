@@ -193,6 +193,53 @@ class LitigationWorkflowTests(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) FROM security_audit_events "
                                        "WHERE event='research_key_rotated'").fetchone()[0], 1)
 
+    def test_matter_consent_is_separate_revocable_and_firm_scoped(self):
+        from unittest.mock import patch
+        path = "/admin/research-config"
+        config = dict(provider="local", model="fixture", external_processing_approved=True,
+                      endpoint="http://127.0.0.1:11434/v1/chat/completions")
+
+        def save(**extra):
+            return self._mutate(self.client_a, "put", path, json=config | extra)
+
+        def request(client):
+            cid = self._mutate(client, "post", "/research/conversations").json()["id"]
+            return self._mutate(client, "post", f"/research/conversations/{cid}/messages",
+                                json=dict(message="fictional question", case_id=self.case_id,
+                                          scope="firm_documents"))
+
+        hit = dict(cos=1, score=1, ref="fixture", text="fictional owner@example.test",
+                   case_id=self.case_id, verified=False, in_force=False)
+        with patch.dict(os.environ, COPILOT_ENV="development"), patch.object(
+                app, "_desktop_office", True), patch.object(app, "search", return_value=[hit]), patch.object(
+                app, "_llm_open") as transport:
+            os.environ.pop("LLM_FIRM_DATA_PROCESSING_APPROVED", None)
+            transport.return_value.read.return_value = b'{"choices":[{"message":{"content":"fictional [1]"}}]}'
+            self.assertEqual(save(matter_processing_approved="true").status_code, 422)
+            self.assertEqual(save(matter_processing_approved=True, external_processing_approved=False).status_code, 422)
+            self.assertEqual(save().status_code, 200)
+            self.assertEqual(request(self.client_a).status_code, 200)
+            transport.assert_not_called()
+            self.assertEqual(save(matter_processing_approved=True).status_code, 200)
+            self.assertFalse(self.client_b.get(path).json()["matter_processing_approved"])
+            self.assertEqual(request(self.client_b).status_code, 404)
+            with patch.dict(os.environ, LLM_FIRM_DATA_PROCESSING_APPROVED="0"):
+                self.assertEqual(request(self.client_a).status_code, 200)
+            with patch.object(app, "_desktop_office", False):
+                self.assertEqual(request(self.client_a).status_code, 200)
+            transport.assert_not_called()
+            self.assertEqual(request(self.client_a).status_code, 200)
+            transport.assert_called_once()
+            self.assertNotIn(b"owner@example.test", transport.call_args.args[0].data)
+            self.assertEqual(save(matter_processing_approved=False).status_code, 200)
+            self.assertEqual(request(self.client_a).status_code, 200)
+            transport.assert_called_once()
+            self.assertEqual(self.client_a.get(path).json()["monthly_used"], 1)
+            c = self.runtime.firm_connection(self.runtime.resolve_context(self.user_a, self.firm_a))
+            events = [r[0] for r in c.execute(
+                "SELECT event FROM security_audit_events WHERE event LIKE 'matter_processing_%' ORDER BY id")]
+            self.assertEqual(events, ["matter_processing_approved", "matter_processing_revoked"])
+
     def test_provider_consent_quota_and_credentials(self):
         from unittest.mock import patch
         path = "/admin/research-config"
@@ -440,11 +487,24 @@ class LitigationWorkflowTests(unittest.TestCase):
         def message(text):
             return post(f"/research/conversations/{cid}/messages", message=text,
                         scope="firm_documents", case_id=self.case_id).json()
+        direct = "/research/knowledge/reuse"
+        params = dict(question=body["question"], scope="firm_documents")
+        self.assertEqual(self.client_a.get(direct, params=params).status_code, 422)
+        params["case_id"] = self.case_id
+        self.assertEqual(self.client_b.get(direct, params=params).status_code, 404)
+        self.assertFalse(self.client_a.get(direct, params=params | {"scope":"verified_corpus"}).json()["reused"])
+        self.assertEqual(self.client_a.get(direct, params=params).json()["answer"], "corrected")
         result = message("من فضلك المستند التجريبي")
         self.assertEqual(result["answer"], "corrected")
         self.assertFalse(result["sources"][0]["verified"])
         self.assertTrue(message("كرر الإجابة")["reused"])
+        kid = result["knowledge_id"]
+        self.assertEqual(post(f"/research/knowledge/{kid}/revoke").status_code, 200)
+        self.assertFalse(self.client_a.get(direct, params=params).json()["reused"])
+        self.assertEqual(post(submit(), action="approve", answer="corrected").status_code, 200)
+        self.assertTrue(self.client_a.get(direct, params=params).json()["reused"])
         self.assertEqual(post(review, outcome="needs_recheck").status_code, 201)
+        self.assertFalse(self.client_a.get(direct, params=params).json()["reused"])
         self.assertFalse(message("كرر الإجابة").get("reused"))
 
     def test_arabic_scoped_research_scenarios(self):

@@ -390,7 +390,7 @@ def _persist_manifest(directory: Path, run_id: str, payload: dict) -> str:
         fd = os.open(temporary, flags, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(payload, handle, ensure_ascii=False, sort_keys=True, indent=2)
-            handle.write("\\n")
+            handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, destination)
@@ -459,6 +459,12 @@ def apply_fleet(control_db: str | Path, tenant_root: str | Path, migrations_root
     ]
     for target in work_targets:
         firm_id = target["firm_id"]
+        # A crash after SQLite commits can precede the outcome write.
+        # On restart, preflight reads the actual ledger for this tenant.
+        manifest.update(status="migration_pending", pending_firm_id=firm_id,
+                        outcome=list(outcome))
+        _persist_manifest(backup, run_id, manifest)
+        manifest.pop("pending_firm_id")
         path = root / target["database_file"]
         try:
             _secure_regular_file(path, f"Tenant {firm_id}")

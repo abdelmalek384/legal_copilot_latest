@@ -928,12 +928,17 @@ def create_backup_bundle(
             if os.path.exists(temp_path):
                 os.unlink(temp_path)
 
-    old = sorted(
-        destination.glob("tenancy-*.dbbundle.enc"),
-        key=lambda path: path.stat().st_mtime_ns,
-        reverse=True,
-    )
-    for obsolete in old[keep:]:
+    # Reserve one slot for this publication even after a clock rollback.
+    old = []
+    for path in destination.glob("tenancy-*.dbbundle.enc"):
+        if path == final_path:
+            continue
+        info = path.lstat()
+        if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+            old.append((info.st_mtime_ns, path, info))
+    for _, obsolete, expected in sorted(old, reverse=True)[keep - 1:]:
+        if obsolete.lstat() != expected:
+            raise DatabaseBundleError("Backup changed during retention")
         obsolete.unlink()
     return final_path
 

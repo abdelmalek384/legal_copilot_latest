@@ -8,11 +8,14 @@ def isolated_environment():
     if os.environ.get("COPILOT_ENV", "development").lower().strip() != "development" or os.getenv("COPILOT_DB"):
         raise SystemExit("Hosted configuration is not accepted by the standalone test edition")
     os.umask(0o077)
+    restriction = os.getenv("LLM_FIRM_DATA_PROCESSING_APPROVED")
     for name in list(os.environ):
         if name.startswith(("COPILOT_", "LLM_", "REMINDER_", "IDENTITY_", "MFA_")) or name in {
             "BACKUP_KEY", "ADMIN_TOKEN", "RESEARCH_CONFIG_ENCRYPTION_KEY", "ALLOW_UNLINKED_LEGACY_LAW_SEARCH"
         }:
             del os.environ[name]
+    if restriction is not None and restriction.strip() != "1":
+        os.environ["LLM_FIRM_DATA_PROCESSING_APPROVED"] = "0"
     os.environ.update(COPILOT_ALLOWED_HOSTS="127.0.0.1", COPILOT_ENV="development")
 
 
