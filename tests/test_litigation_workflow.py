@@ -507,6 +507,98 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertFalse(self.client_a.get(direct, params=params).json()["reused"])
         self.assertFalse(message("كرر الإجابة").get("reused"))
 
+    def test_fictional_contract_reuse(self):
+        import io
+        from docx import Document
+        from unittest.mock import patch
+
+        def post(path, **body):
+            response = self._mutate(self.client_a, "post", path, json=body)
+            self.assertIn(response.status_code, (200, 201), response.text)
+            return response.json()
+
+        scope = dict(scope="firm_documents", case_id=self.case_id)
+        docs = f"/cases/{self.case_id}/docs"
+        text = "fictional رقم العقد A17، تاريخ العقد 2026-01-05، الجلسة 2027-01-15، تم السداد 1200 جنيه"
+
+        doc = Document()
+        doc.add_paragraph(text)
+        data = io.BytesIO()
+        doc.save(data)
+        upload = self._mutate(self.client_a, "post", f"/cases/{self.case_id}/upload",
+                              files={"file": ("contract-a.docx", data.getvalue())})
+        self.assertEqual(upload.status_code, 200, upload.text)
+        did = upload.json()["document_id"]
+        original = f"{docs}/{did}/original"
+        self.assertEqual(self.client_a.get(original).content, data.getvalue())
+        chunk = self.client_a.get("/documents/search-text?q=fictional").json()["items"][0]["chunk_id"]
+        review = f"{docs}/{did}/chunks/{chunk}/review"
+        post(review, outcome="accepted")
+        for question, answer in (("ما رقم العقد؟", "A17"), ("تاريخ العقد", "2026-01-05"),
+                                 ("هل الجلسة 2027-01-15", "نعم"),
+                                 ("هل تم السداد 1200 جنيه", "نعم")):
+            item = post("/research/reviews", question=question, answer=answer,
+                        sources=[{"id": chunk}], **scope)
+            post(f"/research/reviews/{item['id']}/decision", action="approve", answer=answer)
+
+        endpoint = "/research/knowledge/reuse"
+
+        def direct(question, **options):
+            return self.client_a.get(endpoint, params=dict(question=question, **scope, **options))
+
+        for question in ("من فضلك، ما رَقْم العَقْد؟", "فضلاً، ما رقم العقد؟", "رقم العقد رجاءً"):
+            with self.subTest(question=question):
+                result = direct(question).json()
+                self.assertEqual(result.get("answer"), "A17")
+                self.assertEqual(str(result["sources"][0]["id"]), str(chunk))
+                self.assertFalse(result["sources"][0]["verified"])
+        self.assertEqual(direct("هل تم السداد ١٢٠٠ جنيه").json()["answer"], "نعم")
+        self.assertTrue(direct("هل الجلسة 2027-01-15").json()["reused"])
+        self.assertFalse(direct("هل الجلسة 2027-01-16").json()["reused"])
+        for change in ("12000", "-1200", "1200.5"):
+            self.assertFalse(direct(f"هل تم السداد {change} جنيه").json()["reused"])
+        self.assertFalse(direct("هل لم يتم السداد 1200 جنيه").json()["reused"])
+        with self.subTest(date="historical"):
+            self.assertEqual(direct("رقم العقد", as_of="2020-01-01").json(), {"reused": False})
+        with self.subTest(date="invalid"):
+            self.assertEqual(direct("رقم العقد", as_of="2020-02-31").status_code, 422)
+        self.assertEqual(self.client_b.get(endpoint, params=dict(question="رقم العقد", **scope)).status_code, 404)
+
+        cid = post("/research/conversations")["id"]
+        url = f"/research/conversations/{cid}/messages"
+        other = post("/cases", title="Fictional contract B")["id"]
+        post(f"/cases/{other}/docs", name="contract-b.txt", text="رقم العقد B29، المبلغ 900 جنيه")
+        self.assertFalse(self.client_a.get(endpoint, params=dict(
+            question="رقم العقد", scope="firm_documents", case_id=other)).json()["reused"])
+        with patch.object(app, "LLM") as provider:
+            self.assertEqual(post(url, message="ما رقم العقد؟", **scope)["answer"], "A17")
+            self.assertEqual(post(url, message="وما تاريخه؟", **scope)["answer"], "2026-01-05")
+            self.assertFalse(post(url, message="رقم العقد", as_of="2020-01-01", **scope).get("reused"))
+
+            def check_denied(client):
+                for path, params in ((endpoint, dict(question="رقم العقد", **scope)),
+                                     (original, {}), (f"/research/conversations/{cid}", {})):
+                    response = client.get(path, params=params)
+                    self.assertIn(response.status_code, (403, 404), path)
+                    self.assertNotIn(b"A17", response.content)
+
+            check_denied(self.client_b)
+            for role in ("lawyer", "junior"):
+                email = f"outsider-{role}@example.test"
+                uid = self.runtime.create_global_identity("Fixture", email, app.hash_pw(self.password_a))
+                self.runtime.create_firm_membership(uid, self.firm_a, role)
+                with TestClient(app.app) as outsider:
+                    self._login(outsider, email, self.password_a)
+                    check_denied(outsider)
+            post(review, outcome="needs_recheck")
+            self.assertFalse(direct("رقم العقد").json()["reused"])
+            empty = post("/research/conversations")["id"]
+            result = post(f"/research/conversations/{empty}/messages",
+                          message="ما هو رقم الطلب التجريبي؟", scope="verified_corpus")
+            self.assertTrue(result["abstained"])
+            self.assertEqual(result["sources"], [])
+            provider.assert_not_called()
+
     def test_arabic_scoped_research_scenarios(self):
         from unittest.mock import patch
         def post(path, **body):

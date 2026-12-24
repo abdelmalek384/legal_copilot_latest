@@ -11995,6 +11995,16 @@ def _knowledge_terms(question):
     # Keep signs, decimal separators and slashes so different amounts and dates cannot collapse.
     text = normalize_reference_digits(norm(question)).strip(" ؟?،")
     words = re.findall(r"\w+|[^\w\s]", text)
+    # Strip courtesy only at the edges. Keep all substantive tokens in order.
+    courtesy = {"فضلا", "رجاء", "لطفا"}
+    if words and words[0] in courtesy:
+        words = words[1:]
+        if words[:1] in (["،"], [","]):
+            words = words[1:]
+    if words and words[-1] in courtesy:
+        words.pop()
+        if words and words[-1] in {"،", ","}:
+            words.pop()
     for prefix in (["من", "فضلك"], ["لو", "سمحت"], ["اريد", "معرفه"], ["ما", "هي"], ["ما", "هو"], ["هل"]):
         if words[:len(prefix)] == prefix:
             words = words[len(prefix):]
@@ -12034,12 +12044,20 @@ def _knowledge_followup(question, anchor):
 def reuse_approved_knowledge(
     question: str, case_id: int | None = None,
     scope: str = Query("verified_corpus", pattern="^(verified_corpus|firm_documents)$"),
+    as_of: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
     u: dict = Depends(user),
 ):
     if scope == "firm_documents" and case_id is None:
         raise HTTPException(422, "Select a matter before searching firm documents")
     c = conn()
     need(c, u, case_id)
+    if as_of is not None:
+        try:
+            date.fromisoformat(as_of)
+        except ValueError as exc:
+            raise HTTPException(422, "invalid as_of date") from exc
+        # Approved answers have no historical validity period.
+        return {"reused": False}
     result = _knowledge_match(c, question, case_id, u, scope)
     c.commit()
     return result or {"reused": False}

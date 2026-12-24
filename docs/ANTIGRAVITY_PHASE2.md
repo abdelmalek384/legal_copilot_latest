@@ -53,7 +53,7 @@ To rotate a provider key, send the full settings PUT with a replacement api_key.
 | POST /research/reviews | question (3–2000), answer (1–20000), sources (1–50 objects with id), optional case_id and scope. Returns 201 with id and pending status. |
 | GET /research/reviews | Optional case_id selects that exact matter. Omit for firm-wide proposals. Returns a list of pending snapshots with id, submitted_by, created_at and proposal fields. Lawyer or admin required, plus lead access for a matter. |
 | POST /research/reviews/{review_id}/decision | action is approve or reject. Approval may include a corrected answer. Rejection requires reason (up to 2000). Approval returns knowledge id, approved status and sources. Rejection returns rejected status. A repeated decision returns 409. |
-| GET /research/knowledge/reuse | question, scope (verified_corpus by default or firm_documents), and case_id (required for firm_documents). Only current, approved evidence can be reused. |
+| GET /research/knowledge/reuse | question, scope (verified_corpus by default or firm_documents), and case_id (required for firm_documents). Optional as_of (YYYY-MM-DD) disables reuse of undated answers. Invalid dates return 422. Only current, approved evidence can be reused. |
 | POST /research/knowledge/{knowledge_id}/feedback | Required query parameter helpful. Returns ok. A correction clears existing votes. |
 | POST /research/knowledge/{knowledge_id}/revoke | Reviewer withdrawal. Returns ok. |
 | GET /research/conversations | Current user's conversations. |
