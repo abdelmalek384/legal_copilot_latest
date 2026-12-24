@@ -1749,7 +1749,7 @@ class FrontendUXContractTests(unittest.TestCase):
         shell = HTML[HTML.index("function shell(title"):HTML.index("\nasync function dash()")]
         self.assertIn("admin:'مسؤول المكتب',lawyer:'محامٍ'", HTML)
         self.assertIn("const activeRole=activeFirm&&(activeFirm.role||ME.role)", shell)
-        self.assertIn("textContent:RL[activeRole]||activeRole", shell)
+        self.assertIn("textContent:permissionName(activeRole)", shell)
         self.assertIn("textContent:activeFirm.firm_name", shell)
 
     def test_casework_required_fields_use_shared_accessible_validation(self):

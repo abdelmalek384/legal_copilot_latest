@@ -3047,7 +3047,11 @@ body:has(.auth-card) {
  #side nav.primary-nav .nav-more[open] .nav-more-items>button { width:auto!important; white-space:nowrap }
 }
 @media(max-width:800px){
- #shell #side nav.primary-nav .nav-scroll-hint { display:flex!important; min-height:46px; pointer-events:none }
+ #shell #side nav.primary-nav { align-items:flex-start }
+ #shell #side nav.primary-nav .nav-scroll-hint {
+   display:flex!important; align-self:flex-end; margin-top:54px; padding:0 8px;
+   color:#dce8ff; opacity:1; background:none; border:0; pointer-events:none
+ }
 }
 @media(min-width:1101px){
  #shell #main .research-layout { grid-template-columns:170px minmax(0,1fr) 235px!important; grid-template-areas:"history main inspector"!important; direction:ltr }

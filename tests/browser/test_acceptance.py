@@ -426,6 +426,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.login(email)
         switch = page.locator(".firm-switch select")
         self.assertEqual(switch.input_value(), str(first))
+        self.assertIn("مسؤول المكتب", page.locator(".tenant-context").inner_text())
         matter = page.request.post(self.base_url + "/cases", headers=self.csrf_headers(),
                                    data={"title": "R08 Blue Delta"})
         self.assertTrue(matter.ok)
@@ -459,6 +460,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertTrue(switched.value.ok)
         page.locator(".tenant-context").filter(has_text="Synthetic Acceptance Firm B").wait_for()
         self.assertEqual(switch.input_value(), str(second))
+        self.assertIn("Admin", page.locator(".tenant-context").inner_text())
         self.assertEqual(page.request.get(self.base_url + "/session").json()["firm_id"], second)
         with page.expect_response("**/cases/search?*"):
             route.fulfill(response=response)
@@ -1636,6 +1638,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 primaryContrast,
                 navigationCount: document.querySelectorAll('nav[aria-label]').length,
                 navigationLabel: nav && nav.getAttribute('aria-label'),
+                hintClear: !!hint && [...nav.querySelectorAll('button, summary')].filter(visible)
+                    .every(item => item.getBoundingClientRect().bottom <= hint.getBoundingClientRect().top),
                 scrollHintCount: hint ? 1 : 0,
                 scrollHintVisible: !!hint && visible(hint),
                 navigationScrollable: !!nav && nav.scrollWidth > nav.clientWidth,
@@ -1651,6 +1655,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertTrue(ui_contract["navigationLabel"], ui_contract)
         self.assertEqual(ui_contract["scrollHintCount"], 1, ui_contract)
         self.assertTrue(ui_contract["scrollHintVisible"], ui_contract)
+        self.assertTrue(ui_contract["hintClear"], ui_contract)
         self.assertTrue(ui_contract["navigationScrollable"], ui_contract)
         self.assertTrue(ui_contract["primaryNavigationHeights"], ui_contract)
         self.assertTrue(
