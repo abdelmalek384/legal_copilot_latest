@@ -313,3 +313,35 @@ cmp static/index.html "$server/_internal/static/index.html"
 cd "$directory"
 env -i PATH=/usr/bin:/bin HOME="$directory" TMPDIR="$directory" "$server/LegalCopilot" --live-test
 ```
+
+## R08 integrated fictional acceptance — 2026-12-24
+macOS arm64, Python 3.12.16, Playwright Chromium. Started at 637a49eae. Server session switched to B while the dropdown showed A. 8013ddffbb01a9cb088c29ac20102a7ab21199ba sets selected on the active option. No cross-firm disclosure observed. Screenshot review then found Arabic role text in English and navigation hint overlap. a391feaebc83a63720cc1e39ee6ccf5122ca7db2 localizes roles and separates the hint. Files across both commits were static/index.html, static/design-tokens.css, tests/browser/test_acceptance.py and tests/test_frontend_ux_contract.py.
+
+- Four distinct focused browser tests and three frontend contract tests passed. Includes keyboard collapse/reload, delayed A search across B switch, reload and return, mobile RTL MFA setup, one recovery acceptance then 401 on reuse, two old sessions rejected, bilingual layout and navigation geometry.
+- Additional mobile Chrome workflows passed. Filtered CSV included the meeting, excluded the out-of-range task and private marker. Rejected draft missed, corrected approval matched a polite Arabic variant and revocation stopped reuse. Generated dummy provider key masked, removed, consent cleared after model edit, junior UI hidden and GET denied 403. No external provider calls. Early harness timeouts during MFA and provider navigation resolved by waiting for the intended page. No CSP changes.
+- Disposable desktop office via TestClient before the final cosmetic patch. Confidential DOCX and client PDF moved to matter Blue, stale writes 409, category history and previews passed. Nonmember junior and second firm denied list contents, detail, history, original and preview. Recovered to a fresh path, signed in, filtered results and reminder preference persisted, originals byte-identical. SHA-256 DOCX 23860e234fa4f5bad16275469be099856856a302c4241aa30ea05bb7eb11adeb and PDF b174e0397ab991a06f6cc8e8e595bd332e9d2725eeaa26bf71afd70a75abf566. Separate scheduler fixture with one due task and two runs captured one delivery. No email sent.
+- Intermediate 2.0.7 superseded by unsigned test package 2.0.8 SHA-256 c8fb233becc4168aec52edffb624844fd9d7a100b2bc376ac8037a52a08cb00f. Frozen checks, strict ad hoc signature, plists, HTML/CSS comparison and isolated live test passed. Local scripts and synthetic screenshots retained outside Git. Previous full suites omitted. No backend, migration or evidence changes.
+- Open gates include owner walkthrough, approved artwork, isolated Mac system installation/upgrade, Dock and login, native Windows, signing and human review. No main merge.
+
+```sh
+sed -n '10,3172p' static/index.html | node --check
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest -k active_firm_context tests.test_frontend_ux_contract
+TMPDIR=/private/tmp PYTHONPATH=/private/tmp/r11-browser-packages /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.browser.test_acceptance.BrowserAcceptanceTests.test_switch_firm_with_pending_search tests.browser.test_acceptance.BrowserAcceptanceTests.test_mobile_mfa_recovery_and_logout
+TMPDIR=/private/tmp PYTHONPATH=/private/tmp/r11-browser-packages /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.browser.test_acceptance.BrowserAcceptanceTests.test_switch_firm_with_pending_search tests.browser.test_acceptance.BrowserAcceptanceTests.test_phone_ui_readability_navigation_targets_and_contrast tests.browser.test_acceptance.BrowserAcceptanceTests.test_arabic_rtl_and_english_ltr_have_no_mobile_horizontal_overflow
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest -k mobile_navigation_hint tests.test_frontend_ux_contract && TMPDIR=/private/tmp PYTHONPATH=/private/tmp/r11-browser-packages /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.browser.test_acceptance.BrowserAcceptanceTests.test_mobile_mfa_recovery_and_logout
+out=$(mktemp -d /private/tmp/lc-release-208.XXXXXXXX) && echo "$out" && PYINSTALLER_CONFIG_DIR=/private/tmp/lc-build-cache PYTHONPATH=/private/tmp/lc-freezer-bade4a6d8 /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m tools.build_standalone 2.0.8 "$out/LegalCopilot-Standalone-Test-2.0.8-arm64.pkg"
+set -e
+pkg=/private/tmp/lc-release-208.P4wIYM6t/LegalCopilot-Standalone-Test-2.0.8-arm64.pkg
+shasum -a 256 "$pkg"
+directory=$(mktemp -d /private/tmp/phase2-208.XXXXXXXX)
+pkgutil --expand-full "$pkg" "$directory/package"
+app=$(find "$directory/package" -name 'Legal Copilot Standalone Test.app' -type d -print -quit)
+test -n "$app"
+codesign --verify --strict "$app"
+plutil -lint "$app/Contents/Info.plist" "$directory"/package/Payload/Library/LaunchAgents/*.plist
+server="$app/Contents/Resources/server"
+cmp static/index.html "$server/_internal/static/index.html"
+cmp static/design-tokens.css "$server/_internal/static/design-tokens.css"
+cd "$directory"
+env -i PATH=/usr/bin:/bin HOME="$directory" TMPDIR="$directory" "$server/LegalCopilot" --live-test
+```
