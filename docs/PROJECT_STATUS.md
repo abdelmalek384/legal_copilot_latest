@@ -1,27 +1,29 @@
-# Current project status — 2026-12-23
-Authoritative coordination branch: coordination/project-control. Documentation only; never merge it into application branches as a way to obtain assignments.
-Application baseline: feature/litigation-workflow at 88da42f808d01a5d0a39077ddd98c6e34c2d7dc2; backend 7e35af44f013fd67afbdcb39c2baa02b5648504d. Main remains outside this assignment. Goal: complete standalone fictional-data lawyer-testing edition, not commercial release.
-## Evidence
-GitHub commits and comparison against recorded main d94222bd7 verified: 35 commits, 51 files. Owner-supplied Codex report: isolated Mac graphical setup/restart/recovery/upgrade passed; 104 security/handoff tests passed, 3 native Windows skips; 29 integration/provider tests passed; 44 previously skipped storage checks passed on Mac. Overlapping counts, not independent execution by technical lead. Unsigned 2.0.3 arm64 package reported preserved locally. See frozen docs/PHASE2_ACCEPTANCE.md and docs/ANTIGRAVITY_PHASE2.md (113 operations, 88 paths reported).
-Codex R04 report received directly on coordination branch: 19 MFA and 6 isolation/document API tests reported passing, zero skips, on frozen 88da42f80, Darwin arm64 Python 3.12.16. Integrated UI acceptance remains pending; do not repeat these checks solely for reporting. Technical lead read report, did not execute tests.
-## Gates
-- Backend implemented; independent static review in progress. F03 recovery publication and F02 provider policy parity are authorized for correction on a separate branch; F01/F04 decisions approved, F05/F06 conditional checks assigned. See WORK_REPORT.md. R05 evaluation design published; execution pending.
-- Windows native handle/restore/junction tests and clean installation/upgrade/startup pending.
-- Mac actual Installer, Dock quit and login registration pending; isolated extraction is not system installation.
-- Frontend integration pending (Antigravity target Dec 29, not guaranteed).
-- Full fictional UI workflows, integrated MFA and two-firm isolation, broader Arabic relevance and lawyer acceptance pending.
-- Signing/notarization and production operational acceptance blocked/deferred. No real customer data.
+# Legal for Today — Phase 2 status, 2026-12-24
+
+The lawyer-testing edition is intended for fictional data only. R08 integrated fictional acceptance is recorded. Final branded packaging and owner acceptance remain open.
+
+| Item | Current reference |
+|---|---|
+| Application | [feature/phase2-users-ui at a391feaebc83a63720cc1e39ee6ccf5122ca7db2](https://github.com/abdelmalek384/legal_copilot_latest/commit/a391feaebc83a63720cc1e39ee6ccf5122ca7db2) |
+| Coordination | coordination/project-control · [active board](AI_TASK_BOARD.md) · [evidence and commands](WORK_REPORT.md) |
+| Latest macOS test build | LegalCopilot-Standalone-Test-2.0.8-arm64.pkg · unsigned · pre-R10 |
+| SHA-256 | `c8fb233becc4168aec52edffb624844fd9d7a100b2bc376ac8037a52a08cb00f` |
+
+## Recorded evidence
+
+- R07 F01–F08 and R11 user management, permissions, revocation and audit history shipped on the application branch. R06 integrated the bilingual frontend. Manual SQL review and the independent review checkpoint are recorded for the revisions in the work report.
+- R04, R05 and R08 covered fictional research, access boundaries, MFA recovery, switching firms, litigation, filtered exports, reminder deduplication and document restoration. The latest fixes aligned the firm selector with the active session, localized roles and removed mobile navigation overlap. These checks confer no lawyer validation.
+- R02 extracted 2.0.8 checks include frozen startup, bundle integrity, HTML/CSS comparison and loopback. The native launcher opened setup and quit cleanly in a temporary home. The child and listener exited. Installer metadata and simulated preinstall decisions were checked. No system installation or login registration occurred.
+
+## Remaining gates
+
+1. **R10 artwork.** The owner approved Option 3, the gold L with classical columns and justice scales on navy. The original file location is pending. Use that exact asset on the login page, sidebar, favicon, Mac bundle, Finder and Dock, and Windows executable, installer, shortcuts and taskbar. Keep 2.0.8 intact and build a newer test package after integration.
+2. **R02 native Mac.** On an approved isolated Mac, verify clean installation, Finder/Dock presentation, launch at login, user-initiated quit and restart, backup, upgrade and recovery. Stop on platform policy or risk to a live office.
+3. **R03 native Windows.** Use a disposable Windows 11 x64 NTFS machine. Verify handle, junction, restore and publication tests, clean install, shortcut and taskbar appearance, startup, upgrade and recovery. Record actual skips and results.
+4. **R08 owner acceptance.** Walk through the branded build with fictional offices, confirm the bilingual workflows and record the owner's decision. Qualified lawyer review, production signing, notarization and operational readiness are separate gates.
+
 ## Approved scope
 Local offline core, optional firm-admin BYOK AI with consent, reviewed evidence reuse, litigation stages/hearing history, scheduling/exports, client/matter/confidential documents, graphical installation and recovery. Premium navy login with restrained gold; modern app palette #172B4D #315FBA #F4F6FA #FFFFFF #263449; collapsible sidebar, Arabic RTL and English LTR. No additional corpus collection, model training, PostgreSQL, payments or major refactoring.
 Historical #1903 local changes on fix/source-match-evidence-validation are parked and must be preserved; not reviewed or merged. Historical task board is superseded for release work.
-Read AI_TASK_BOARD.md for assignments. Report actual evidence in WORK_REPORT.md on coordination branch only, with exact code SHA; no secrets or private records (repository is public).
 
-Owner authorization 2026-12-23: Codex may create a separate clean worktree and correction branch fix/phase2-recovery-provider-policy from frozen 88da42f808d01a5d0a39077ddd98c6e34c2d7dc2, implement F03 then F02 only, run focused and relevant regression tests with fictional data and mocked providers, commit and publish the isolated correction branch for review. No main/frozen branch edits or merges, no force push, no paid calls. Preserve all existing worktrees. Report exact SHA, diff, tests, skips and risks on coordination branch. The owner subsequently approved F01 and F04 and assigned F01, F04, F05 and F06 to Codex under R07. See the active board for scope. The prior correction branch remains limited to F03 and F02. Owner authorization: Codex may create fix/phase2-final-backend from cf5cd95fd886001386860b677a625c08112a2928 in a separate clean worktree, implement F01/F04, investigate F05/F06 once and fix confirmed defects only, test with fictional fixtures and mocks, commit and push only that branch. Preserve main, frozen baseline, prior correction branch and parked changes. No merges. F04 must preserve deployment-level restrictions, default-off revocable matter consent and current case authorization.
-
-Owner authorization 2026-12-23: prioritize R07-F07 on fix/phase2-final-backend alongside existing F01/F04/F05/F06 assignments. Revalidate current source matter authorization before saving research memos; prevent unauthorized cross-matter disclosure (default same-matter for protected answers), fail closed on ambiguous protected provenance, preserve public research memo saving. Add fictional regression tests for revoked membership, unauthorized destinations, and permitted saves. Commit/push only the already authorized final backend branch; no merges or changes to main, frozen baseline or prior correction branch.
-
-Owner authorization 2026-12-23: Codex may investigate and resolve the three reported baseline regression failures on fix/phase2-final-backend only, preserving security assertions and migration history; distinguish actual defects from stale expectations and OCR environment issues, run focused regressions and report exact evidence. No main merge. Branding acceptance requires the actual owner-approved logo (not a substitute) in macOS ICNS bundle/Dock/Finder, Windows ICO executable/installer/shortcuts/Start/taskbar, browser favicon and login branding. Codex owns packaging integration after logo asset confirmed; Antigravity owns UI branding when available. No new paid tools or signing bypass. Coordinate asset ownership before edits.
-
-Owner approved R11 centralized user/access management as a Phase 2 release gate. Backend follows F08 on separate fix/phase2-access-management from reviewed F08-complete SHA; UI follows contract and separate branch approval. See AGENTS.md R11 specification. Coordination only; implementation and tests pending.
-
-2026-12-23 R07-F08 and R11 update: F08 revision 1d463c57e7da82a0c950d43da009c6a108c3dd73; R11 backend commit 9a23e2bc5c78e1811d188ceb6700ce52ebca2551 is exactly one commit ahead of F08 base, zero behind, 11 files. Codex reports targeted 320/321 passing, 1 Windows native skip, 0 failures; 204 route auth inventory with zero missing; OpenAPI 97 paths/123 operations. Strict SQL audit failed with 6 unresolved expressions and 18 unreviewed dynamic sites also on baseline, zero unclassified routes; manual security/SQL review and broader tests still pending. Independent source review inspected access_policy.py, firm migration 0037, tests/test_access_management.py, R11 handoff and selected app integration; no blocking issue identified in selected regions, not full security signoff or test reproduction. UI, Windows-native, installer, approved option 3 branding and integrated acceptance remain open. No merge.
+Use the active board for assignments. The frozen feature/litigation-workflow checkout is historical. Prior authorizations and evidence are retained in [the previous status](https://github.com/abdelmalek384/legal_copilot_latest/blob/69519f71b42aaf996919ae121c959a0bb5b6ff0e/docs/PROJECT_STATUS.md). Keep main and billing unchanged.

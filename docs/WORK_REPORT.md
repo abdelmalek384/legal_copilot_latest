@@ -345,3 +345,15 @@ cmp static/design-tokens.css "$server/_internal/static/design-tokens.css"
 cd "$directory"
 env -i PATH=/usr/bin:/bin HOME="$directory" TMPDIR="$directory" "$server/LegalCopilot" --live-test
 ```
+
+## R10 source search and R02 native preflight — 2026-12-24
+Application feature/phase2-users-ui a391feaebc83a63720cc1e39ee6ccf5122ca7db2. No application edits. Reconciled PROJECT_STATUS.md and AI_TASK_BOARD.md against the recorded work. Option 3 is approved. The exact image could not be identified in Downloads, project assets or relevant project archives. The white scales SVG is not the approved gold L. Requested only the source location. No artwork generated or substituted. Final branded build awaits that file.
+
+On Darwin arm64 the existing extracted 2.0.8 AppKit launcher ran with a unique temporary home and browser auto-open suppressed. Its regular application identity matched the bundle, setup returned HTTP 200 on a single loopback listener, and a normal NSRunningApplication termination request exited 0 with the child and listener gone. The Aqua RunAtLoad target matched the expected installed path. Six simulated preinstall cases passed with controlled receipt and process responses. Fresh and older versions allowed installation. Equal, newer, malformed and running-instance cases blocked it.
+
+Read-only checks used the existing package. Initial sandbox volume discovery failed. Outside the sandbox FileVault was enabled and Installer listed one selected component. The signing check reported no signature (exit 1). No installed receipt was found. The host is not confirmed as an isolated install target. No live-volume install, OS policy change, login registration, Dock interaction, Windows execution or owner sign-off. No repeat R08, build or audit suites.
+
+```sh
+/usr/sbin/pkgutil --pkg-info app.legalcopilot.standalone.test
+/usr/sbin/diskutil info / | grep -E 'Virtual|FileVault|Read-Only Volume'; /usr/sbin/installer -showChoicesXML -pkg /private/tmp/lc-release-208.P4wIYM6t/LegalCopilot-Standalone-Test-2.0.8-arm64.pkg -target /; /usr/sbin/pkgutil --check-signature /private/tmp/lc-release-208.P4wIYM6t/LegalCopilot-Standalone-Test-2.0.8-arm64.pkg
+```

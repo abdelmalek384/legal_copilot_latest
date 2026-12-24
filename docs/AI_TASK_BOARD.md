@@ -1,29 +1,22 @@
-# Active AI task board — 2026-12-23
-Read AGENTS.md and PROJECT_STATUS.md on this branch first. Only the active assignments below may be selected. Technical lead maintains queue; owner approves scope and application writes. No task is complete without recorded acceptance evidence.
+# Active AI task board — 2026-12-24
 
-| ID | Owner | Status | Assignment / acceptance |
+Use coordination/project-control for coordination only. Codex owns Phase 2 implementation, corrections, packaging and acceptance on feature/phase2-users-ui. [Current revision and package](PROJECT_STATUS.md) · [Recorded evidence](WORK_REPORT.md). Preserve the frozen litigation branch and parked work. No main merge or billing changes.
+
+| ID | Owner | State | Next action or recorded result |
 |---|---|---|---|
-| R01 | ChatGPT | Planned static review checkpoint published; F07 high priority; exhaustive legacy audit not claimed | Independent static review of frozen backend: storage/Windows handles, backup/restore, tenant authorization, migration and AI consent; exact file/line, severity, reproduction and proposed fix. No application edits. |
-| R02 | Codex | Ready with owner-approved isolated Mac | Follow frozen PHASE2_ACCEPTANCE.md; actual Installer, Dock quit, login startup, clean upgrade and recovery; stop on OS policy or live-volume risk. Do not repeat passed extracted-app tests. |
-| R03 | Codex + owner | Blocked until Windows available | Run native Windows security tests and clean NTFS installer acceptance per runbook. Record actual outcomes and skips. |
-| R04 | Codex | Partial API acceptance recorded; remaining UI checks R08 | Review outstanding fictional workflow acceptance (MFA, two-firm isolation, document original/extraction, schedule, offline research); run only missing checks on isolated data, classify failures. |
-| R05 | ChatGPT | Evaluation matrix published; execution pending | Prepare Arabic fictional relevance/evidence evaluation and frontend acceptance matrix; no new corpus. |
-| R06 | Antigravity | Waiting for availability | Separate UI branch from frozen revision, integrate documented APIs; premium navy login, collapsible sidebar, modern palette, Arabic RTL/English LTR, litigation, schedule, docs, research settings, onboarding. Real API contracts; no backend security edits. Obtain owner approval for branch writes. |
-| R07 | Codex | F01–F08 published; independent security/SQL review pending | Preserve the existing correction branch. Owner approved the following four assignments on 2026-12-23. |
-| R07-F01 | Codex | Approved | Align direct and conversational reuse of approved answers. Require explicit scope and an authorized case for firm documents. Recheck access, approval and current evidence. Test revocation and cross-firm denial. Update API contract and handoff. |
-| R07-F04 | Codex | Approved | Allow case AI with separate explicit, revocable firm-admin consent and current case access. Default off. Preserve provider consent, deployment restrictions, audit, redaction and quotas. Test denial, revocation and firm isolation using mocks only. No automatic global approval. |
-| R07-F05 | Codex | Assigned, conditional fix | Run one targeted fictional fleet recovery test. Inject manifest persistence failure after the first tenant migration, inspect durable state and verify safe restart. Fix only a confirmed defect. |
-| R07-F06 | Codex | Assigned, conditional fix | Investigate backup retention once, including directory ownership, concurrent changes and file identity. Record the conclusion. Fix only a demonstrated defect. |
-| R07-F07 | Codex | Implemented; selected source review complete | Revalidate source matter access before saving research memo; prevent unauthorized cross-matter disclosure; fictional revocation regression. See WORK_REPORT.md. |
-| R07-F08 | Codex | Implemented and reported: 215 pass, 1 Windows skip | Resolve three baseline failures: classification retention integrity, identity migration version expectation, OCR prompt fixture. Preserve security checks; focused evidence then broad regression. |
-| R10 | Codex + Antigravity | Owner approved option 3 gold L logo; integration pending | Actual approved logo in Mac ICNS, Windows ICO, installer and shortcuts, Dock/taskbar, favicon and login. Verify packaged appearance on native OS. |
-| R11 | Codex backend published 9a23e2bc5; Antigravity UI pending; independent security/SQL review pending | Centralized users, invitations, client/case assignments, module/action permissions, backend enforcement and audit. See R11 specification in AGENTS.md. Required before R08. |
-| R08 | All + owner | Waiting for integration | Full fictional acceptance; review before any main merge. |
-| R09 | Owner | Deferred | Production signing/notarization, operational readiness and lawyer review; no purchase or gate bypass. |
+| R10 | Codex | Waiting for original file | Option 3 approved. Use only the gold L with columns and scales on navy. Integrate login, sidebar, favicon and native icons, then build a new lawyer-testing package. |
+| R02 | Codex + owner | Partial | Extracted 2.0.8 native startup and quit passed. Verify system install, Finder, Dock, login, upgrade and recovery on an isolated approved Mac with the branded build. |
+| R03 | Codex + owner | Windows required | Run native fixed-NTFS security, installation, icon, startup, upgrade and recovery checks. |
+| R08 | Owner + Codex | Fictional integration recorded | Owner walkthrough and acceptance of the branded package remain open. Record findings before any release decision. |
+| R01 | Independent reviewer | Checkpoint recorded | Independent static review and manual SQL findings are in the report. No blanket security sign-off. |
+| R04 | Codex | Evidence recorded | Fictional MFA, tenant isolation, document, schedule and offline scenarios are covered by R04 and R08. |
+| R05 | Codex | Executed | E01–E10 fictional Arabic evaluation and corrections recorded at 637a49eae. |
+| R06 | Codex | Integrated | Bilingual workflows and responsive navigation corrections published through a391feaeb. |
+| R07 | Codex | F01–F08 complete | Corrections, conditional investigations and regression results recorded. |
+| R11 | Codex | Integrated | User management, granular access, audit, API/UI and negative checks recorded. |
+| R09 | Owner | Deferred | Qualified lawyer review, production signing, notarization and operational acceptance remain separate. |
 
-Codex: R07-F08 and R11 backend are published; prioritize correction work only after review, R10 native packaging when approved asset is accessible, and outstanding acceptance under the explicit authorization in AGENTS.md. Otherwise select R02 if safe and approved, otherwise consult R04 evidence in WORK_REPORT.md; do not repeat the recorded checks. R03 only on native Windows. Read existing runbook before execution. No new feature development. Local test execution in authorized isolated worktrees is allowed; application writes remain confined to explicitly authorized branch/task scopes, including fix/phase2-access-management for R11. No main merges. Report defects for approval. Technical lead starts R01 then R05. Antigravity waits for availability and branch authorization.
-
-Report format: task ID, date, exact application SHA, environment, changes, exact commands and results, skips/not-run, risks, next task. Append sanitized evidence to coordination WORK_REPORT.md only. Fetch latest and reconcile before pushing; never force-push. If reporting access fails, return a concise report to owner. Do not claim tests passed from static inspection.
+Run focused checks for actual changes. Preserve the recorded R08 and 2.0.8 results. Use fictional data and keep evidence flags unchanged. No corpus expansion, licensing changes or new features. Prior assignments and authorization history remain available in [the previous board](https://github.com/abdelmalek384/legal_copilot_latest/blob/69519f71b42aaf996919ae121c959a0bb5b6ff0e/docs/AI_TASK_BOARD.md).
 
 ## Archived task board (not actionable)
 All historical corpus tasks including #1902/#1903, reminder PRs and dependency work are parked. No further data collection or verification changes. Preserve local #1903 changes. Historical text retained below for traceability only.
