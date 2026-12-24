@@ -357,3 +357,23 @@ Read-only checks used the existing package. Initial sandbox volume discovery fai
 /usr/sbin/pkgutil --pkg-info app.legalcopilot.standalone.test
 /usr/sbin/diskutil info / | grep -E 'Virtual|FileVault|Read-Only Volume'; /usr/sbin/installer -showChoicesXML -pkg /private/tmp/lc-release-208.P4wIYM6t/LegalCopilot-Standalone-Test-2.0.8-arm64.pkg -target /; /usr/sbin/pkgutil --check-signature /private/tmp/lc-release-208.P4wIYM6t/LegalCopilot-Standalone-Test-2.0.8-arm64.pkg
 ```
+
+## Phase 2 stopping point — 2026-12-24
+
+Final application revision at pause is feature/phase2-users-ui `a391feaebc83a63720cc1e39ee6ccf5122ca7db2` (local and remote). R06, R07 and R11 implementation, R05 and R08 fictional checks, packaging and extracted Mac acceptance are recorded above. Preserved the unsigned pre-branding 2.0.8 installer outside temporary storage. The copy matched the recorded SHA-256. No rebuild, repeated acceptance suite, application edit or merge.
+
+```sh
+set -eu
+umask 077
+release="$HOME/Downloads/Legal-for-Today-Releases/Phase-2/2.0.8"
+pkg=LegalCopilot-Standalone-Test-2.0.8-arm64.pkg
+mkdir -p "$release"
+cd "$release"
+set -C
+cp -n "/private/tmp/lc-release-208.P4wIYM6t/$pkg" "$pkg"
+printf '%s  %s\n' c8fb233becc4168aec52edffb624844fd9d7a100b2bc376ac8037a52a08cb00f "$pkg" > "$pkg.sha256"
+shasum -a 256 -c "$pkg.sha256"
+ls -l
+```
+
+Pending prerequisites are the original approved Option 3 file, an approved isolated Mac for installation and upgrade, and a native Windows NTFS test machine. Final branded installer and owner walkthrough await these gates. Use fictional offices for the walkthrough. Confirm branding, bilingual navigation, access boundaries, a hearing and export, offline research, backup and restore, then record the build digest and owner decision. Stop before Phase 3 until explicitly authorized.

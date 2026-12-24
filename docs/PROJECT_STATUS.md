@@ -1,5 +1,7 @@
 # Legal for Today — Phase 2 status, 2026-12-24
 
+**Phase 2 paused by owner.** Preserve all worktrees and the validated 2.0.8 package. Only the approved artwork, native acceptance, final test installer and owner walkthrough may resume as their prerequisites become available. Phase 3 requires explicit owner approval.
+
 The lawyer-testing edition is intended for fictional data only. R08 integrated fictional acceptance is recorded. Final branded packaging and owner acceptance remain open.
 
 | Item | Current reference |
@@ -8,6 +10,7 @@ The lawyer-testing edition is intended for fictional data only. R08 integrated f
 | Coordination | coordination/project-control · [active board](AI_TASK_BOARD.md) · [evidence and commands](WORK_REPORT.md) |
 | Latest macOS test build | LegalCopilot-Standalone-Test-2.0.8-arm64.pkg · unsigned · pre-R10 |
 | SHA-256 | `c8fb233becc4168aec52edffb624844fd9d7a100b2bc376ac8037a52a08cb00f` |
+| Preserved release | `~/Downloads/Legal-for-Today-Releases/Phase-2/2.0.8/` · installer and matching `.pkg.sha256` file |
 
 ## Recorded evidence
 
