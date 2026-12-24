@@ -4,8 +4,8 @@ Use coordination/project-control for coordination only. Codex owns Phase 2 imple
 
 | ID | Owner | State | Next action or recorded result |
 |---|---|---|---|
-| R10 | Codex | Waiting for original file | Option 3 approved. Use only the gold L with columns and scales on navy. Integrate login, sidebar, favicon and native icons, then build a new lawyer-testing package. |
-| R02 | Codex + owner | Partial | Extracted 2.0.8 native startup and quit passed. Verify system install, Finder, Dock, login, upgrade and recovery on an isolated approved Mac with the branded build. |
+| R10 | Codex | Integrated | Original Option 3 ICO in web and desktop packaging at 1eb95cc76. Verify installed icons under R02/R03. |
+| R02 | Codex + owner | Partial | 2.0.9 installer and walkthrough archived. Verify install, Finder, Dock, login, upgrade and recovery on an approved isolated Mac. |
 | R03 | Codex + owner | Windows required | Run native fixed-NTFS security, installation, icon, startup, upgrade and recovery checks. |
 | R08 | Owner + Codex | Fictional integration recorded | Owner walkthrough and acceptance of the branded package remain open. Record findings before any release decision. |
 | R01 | Independent reviewer | Checkpoint recorded | Independent static review and manual SQL findings are in the report. No blanket security sign-off. |

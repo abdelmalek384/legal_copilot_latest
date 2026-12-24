@@ -377,3 +377,18 @@ ls -l
 ```
 
 Pending prerequisites are the original approved Option 3 file, an approved isolated Mac for installation and upgrade, and a native Windows NTFS test machine. Final branded installer and owner walkthrough await these gates. Use fictional offices for the walkthrough. Confirm branding, bilingual navigation, access boundaries, a hearing and export, offline research, backup and restore, then record the build digest and owner decision. Stop before Phase 3 until explicitly authorized.
+
+## R10 source received and branded Phase 2 build
+
+Application feature/phase2-users-ui `1eb95cc7611bf3cf79dfe1f71be003146c1a0117`. Original LegalForToday.ico SHA-256 b7da9e11fa9be6f80d8716ba4778dd4d18f6a6a535fbc2454792ed62c00179ff. Seven supplied PNG frames up to 256 px. No replacement artwork. Updated packaging/standalone/LegalForToday.ico, packaging/standalone/windows.iss, tools/build_standalone.py, static/index.html, static/design-tokens.css, static/app-icon.svg and static/apple-touch-icon.png.b64.
+
+Node syntax, ICO identity, SVG payload, touch dimensions and Windows configuration checks passed. One isolated Chromium test verified login/sidebar pixel equality and favicon routing. Native iconutil failed inside the sandbox and passed outside it. Darwin arm64 Python 3.12.16 build and packaged self-tests passed. Strict ad hoc bundle verification, ICNS extraction, four bundled asset comparisons and NSWorkspace icon inspection passed. NSRunningApplication exposed the correct icon and quit normally despite a sandbox extension warning. No installed Dock interaction or Windows execution. A normal browser window may show its browser's taskbar icon.
+
+Unsigned 2.0.9 installer SHA-256 6579712e1e9f08d674e3af80525ecfc9a95e91e1543c37a7940c846754923c63. Permanent copy verified with shasum. Owner guide prepared. Preserved 2.0.8. No repeated R08 or security suites. Pause continues pending isolated native installation, Windows validation and owner walkthrough. Phase 3 requires explicit approval.
+
+```sh
+sed -n '10,3172p' static/index.html | node --check
+out=$(mktemp -d /private/tmp/lc-release-209.XXXXXXXX) && echo "$out" && PYINSTALLER_CONFIG_DIR=/private/tmp/lc-build-cache PYTHONPATH=/private/tmp/lc-freezer-bade4a6d8 /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m tools.build_standalone 2.0.9 "$out/LegalCopilot-Standalone-Test-2.0.9-arm64.pkg"
+cd "$HOME/Downloads/Legal-for-Today-Releases/Phase-2/2.0.9"
+shasum -a 256 -c LegalCopilot-Standalone-Test-2.0.9-arm64.pkg.sha256
+```
