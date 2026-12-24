@@ -204,3 +204,38 @@ git diff --cached --check
 Initial archived R11 baseline ran 21 browser tests with 6 failures and 9 errors, including a missing axe bundle. An intermediate sidebar preference race also caused hidden navigation in later tests. Serialized preference saves and verified both persisted states. Final browser run passed 24/24 in 29.609s including accessibility, mobile and desktop, canceled preview, persisted permissions, restricted lawyer denial, two stages and preserved adjournment history. Targeted tests passed 250/250 in 6.251s. JavaScript syntax and diff checks passed.
 
 No backend, schema or legal evidence edits. The existing R11 migrations are required. R08 remains open for independent security and SQL review, native packaged testing and owner acceptance. No full repository suite, hosted CI, live SMTP or external AI calls. Native Arabic copy review remains pending. R10 option 3 artwork was unavailable in the fetched tree. No substitute added. Next step is integrated review against this branch.
+
+### 2026-12-24 · R11 / R08 / R02 · Codex
+
+Published feature/phase2-users-ui 4913ea5bab0b90c728428fe1232f2dc9427ae2b3. Updated static/index.html, static/ar-ui-review.json and tests/browser/test_acceptance.py. Enforced UI grants for exports, invoices and downloads. Recheck stale access on denied or missing resources. Ignore legacy saved searches without deleting them. New searches stay on-page and matter queries cannot be saved. Fixed late dashboard rendering.
+
+SQL review found no unsafe interpolation. Six unresolved entries cover three schedule queries reached by two routes. All 18 dynamic sites use fixed projections, allowlisted identifiers or bound placeholders. Strict audit still fails unchanged. Auth inventory passed 204 routes. No backend edits.
+
+Darwin arm64 Python 3.12.16, fictional fixtures. 368 tests passed. Chrome initially passed 24/25 with a litigation navigation timeout. After correction 4 dashboard checks and 25/25 Chrome tests passed. Syntax and diff checks passed.
+
+```zsh
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m tools.audit_route_sql_access --strict --json
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m tools.audit_route_auth --strict
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.test_access_management tests.test_frontend_ux_contract tests.test_first_run_wizard_frontend_contract tests.test_firm_data_export_frontend_contract tests.test_phase2_handoff tests.test_subscription_audit_frontend_contract tests.test_platform_pilot_metrics_frontend_contract tests.test_product_feedback_frontend_contract tests.test_litigation_workflow tests.test_desktop_upgrade tests.test_desktop_setup tests.test_identity_lifecycle tests.test_mfa_account_security tests.test_reminder_service tests.test_reminder_outbox tests.test_route_auth_audit
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest -k dashboard tests.test_frontend_ux_contract tests.test_first_run_wizard_frontend_contract
+TMPDIR=/private/tmp PYTHONPATH=/private/tmp/r11-browser-packages /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.browser.test_acceptance.BrowserAcceptanceTests
+PYINSTALLER_CONFIG_DIR=/private/tmp/lc-build-cache PYTHONPATH=/private/tmp/lc-freezer-bade4a6d8 /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m tools.build_standalone 2.0.4 /private/tmp/lc-release-204/LegalCopilot-Standalone-Test-2.0.4-arm64.pkg
+shasum -a 256 /private/tmp/lc-release-204/LegalCopilot-Standalone-Test-2.0.4-arm64.pkg
+pkg=/private/tmp/lc-release-204/LegalCopilot-Standalone-Test-2.0.4-arm64.pkg
+directory=$(mktemp -d /private/tmp/phase2-204.XXXXXXXX)
+echo "$directory"
+pkgutil --expand-full "$pkg" "$directory/package"
+app=$(find "$directory/package" -name 'Legal Copilot Standalone Test.app' -type d -print -quit)
+test -n "$app"
+codesign --verify --strict "$app"
+plutil -lint "$app/Contents/Info.plist" "$directory"/package/Payload/Library/LaunchAgents/*.plist
+file "$app/Contents/MacOS/Launcher"
+server="$app/Contents/Resources/server"
+cmp static/index.html "$server/_internal/static/index.html"
+cmp migrations/firm/0037_access_policy.sql "$server/_internal/migrations/firm/0037_access_policy.sql"
+cmp migrations/control_plane/0028_invited_access.sql "$server/_internal/migrations/control_plane/0028_invited_access.sql"
+cd "$directory"
+env -i PATH=/usr/bin:/bin HOME="$directory" TMPDIR="$directory" "$server/LegalCopilot" --live-test
+```
+
+2.0.4 test package SHA-256 0b2c43fc869afb80525157896b7d74982e6601d6126d0fd436eb0fe6ce0dbda6. Frozen self-tests, ad hoc integrity, plist checks, bundled file comparisons and isolated loopback passed. Unsigned installer. Next gates require approved artwork, isolated Mac Installer and Dock checks, native Windows and independent signoff. No main merge.
