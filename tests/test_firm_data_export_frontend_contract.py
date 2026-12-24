@@ -7,7 +7,7 @@ HTML = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text
 
 class FirmDataExportFrontendContractTests(unittest.TestCase):
     def test_export_action_is_admin_only_and_uses_active_firm_route(self):
-        self.assertIn("if(isAdmin)items.push(h('div',{className:'card'},h('h3',{textContent:LANG==='ar'?'تصدير بيانات المكتب':'Export firm data'})", HTML)
+        self.assertIn("if(isAdmin&&rights.confidential)items.push(h('div',{className:'card'},h('h3',{textContent:LANG==='ar'?'تصدير بيانات المكتب':'Export firm data'})", HTML)
         self.assertIn("window.location.href='/firm/data-export.zip'", HTML)
         self.assertIn("Download firm data ZIP", HTML)
         self.assertIn("تنزيل بيانات المكتب ZIP", HTML)

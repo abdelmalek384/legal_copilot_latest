@@ -413,6 +413,111 @@ class BrowserAcceptanceTests(unittest.TestCase):
             ])"""
         )
 
+    def test_access_workspace(self) -> None:
+        uid = self.runtime.create_global_identity(
+            "Fixture Access Lawyer", "access-lawyer@example.test", self.app_module.hash_pw(self.state["password"])
+        )
+        self.runtime.create_firm_membership(uid, self.state["firm_a_id"], "lawyer")
+        self.login(self.state["owner_a_email"])
+        page = self.page
+        page.locator('[data-page="access"]').click()
+        page.locator(".people-list button").first.wait_for()
+        self.assertEqual(page.locator("html").get_attribute("dir"), "rtl")
+        page.locator("[data-lang-switch]").first.click()
+        page.get_by_role("heading", name="Users & access").wait_for()
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.locator(".people-list button").filter(has_text="Fixture Access Lawyer").click()
+        page.locator('input[name="cases.view"]').wait_for()
+        self.assertEqual(page.locator("html").get_attribute("dir"), "ltr")
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        page.locator('input[name="cases.view"]').check()
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        with page.expect_response(lambda r: r.url.endswith(f"/admin/access/{uid}/preview")) as preview:
+            page.get_by_role("button", name="Preview and save").click()
+        self.assertEqual(preview.value.status, 200)
+        self.assertEqual(page.request.get(self.base_url + f"/admin/access/{uid}").json()["version"], 0)
+        page.once("dialog", lambda dialog: dialog.accept())
+        with page.expect_response(lambda r: r.url.endswith(f"/admin/access/{uid}") and r.request.method == "PUT") as saved:
+            page.get_by_role("button", name="Preview and save").click()
+        self.assertEqual(saved.value.status, 200)
+        self.assertEqual(saved.value.json()["actions"], ["cases.view"])
+        page.locator(".permission-editor").get_by_text("Lawyer · v1").wait_for()
+        for expanded in (False, True):
+            with page.expect_response(lambda r: r.url.endswith("/api/schedule/preferences") and r.request.method == "PUT") as pref:
+                page.locator(".side-switch").click()
+            self.assertEqual(pref.value.status, 200)
+            self.assertEqual(page.locator("#side").is_visible(), expanded)
+            self.assertEqual(page.request.get(self.base_url + "/api/schedule/preferences").json()["sidebar_expanded"], expanded)
+        self.context.clear_cookies()
+        self.login("access-lawyer@example.test")
+        self.assertEqual(page.locator('[data-page="access"],[data-page="finance"]').count(), 0)
+        self.assertEqual(page.request.get(self.base_url + "/admin/access/catalog").status, 403)
+        self.assertFalse(self.browser_errors)
+
+    def test_phase2_workspace_actions(self) -> None:
+        self.login(self.state["owner_a_email"])
+        page = self.page
+        page.locator("[data-lang-switch]").first.click()
+        page.locator("html[dir=ltr]").wait_for()
+        page.locator('[data-page="provider"]').click()
+        page.get_by_label("Monthly limit", exact=False).fill("14")
+        page.once("dialog", lambda dialog: dialog.accept())
+        with page.expect_response(lambda r: r.url.endswith("/admin/research-config") and r.request.method == "PUT") as saved:
+            page.get_by_role("button", name="Save", exact=True).click()
+        self.assertEqual(saved.value.status, 200)
+        page.get_by_label("Monthly limit", exact=False).wait_for()
+        self.assertEqual(page.request.get(self.base_url + "/admin/research-config").json()["monthly_limit"], 14)
+        page.locator('[data-page="library"]').click()
+        page.get_by_role("button", name="Add document").click()
+        page.get_by_label("Location", exact=True).select_option("confidential")
+        page.get_by_placeholder("Document name").fill("Example contract")
+        page.get_by_placeholder("Document text").fill("Fictional office text")
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_role("button", name="Example contract").click()
+        page.get_by_text("Fictional office text", exact=True).wait_for()
+        page.locator('[data-page="agenda"]').click()
+        page.get_by_role("link", name="Export CSV").wait_for()
+        self.assertFalse(self.browser_errors)
+
+    def test_phase2_litigation_timeline(self) -> None:
+        self.login(self.state["owner_a_email"])
+        page = self.page
+        matter = page.request.post(self.base_url + "/cases", headers=self.csrf_headers(),
+                                   data={"title": "Fictional stage workflow"})
+        self.assertTrue(matter.ok)
+        path = self.base_url + f"/cases/{matter.json()['id']}"
+        page.locator("[data-lang-switch]").first.click()
+        page.locator("html[dir=ltr]").wait_for()
+        page.locator('[data-page="cases"]').click()
+        page.get_by_text("Fictional stage workflow", exact=True).click()
+        page.get_by_role("button", name="Litigation stages").click()
+        for kind, number in (("first_instance", "TEST-1"), ("appeal", "TEST-2")):
+            page.get_by_role("combobox", name="Stage", exact=True).first.select_option(kind)
+            page.get_by_placeholder("Case number", exact=True).fill(number)
+            page.get_by_role("button", name="Add stage").click()
+            page.get_by_text(number, exact=False).first.wait_for()
+        stage = page.request.get(path + "/litigation-stages").json()[-1]["id"]
+        page.get_by_role("combobox", name="Stage", exact=True).last.select_option(str(stage))
+        page.get_by_label("Date", exact=True).fill("2027-01-05")
+        page.get_by_role("button", name="Add hearing").click()
+        page.locator("summary").filter(has_text="2027-01-05").click()
+        page.get_by_label("Next date").fill("2027-01-08")
+        page.get_by_placeholder("Reason for adjournment").fill("Synthetic postponement")
+        page.get_by_role("button", name="Adjourn", exact=True).click()
+        page.locator("summary").filter(has_text="2027-01-08").wait_for()
+        sessions = page.request.get(path + "/sessions").json()
+        self.assertEqual([s["litigation_stage_id"] for s in sessions], [stage, stage])
+        page.locator("summary").filter(has_text="2027-01-05").click()
+        page.get_by_role("button", name="History", exact=True).click()
+        page.get_by_text("Synthetic postponement", exact=False).wait_for()
+        page.get_by_placeholder("Meeting title").fill("Fictional planning")
+        page.get_by_label("Start", exact=True).fill("2027-01-07T10:00")
+        page.get_by_label("End", exact=True).fill("2027-01-07T11:00")
+        page.get_by_role("button", name="Add meeting").click()
+        page.get_by_text("Fictional planning", exact=False).wait_for()
+        self.assertFalse(self.browser_errors)
+
     def test_axe_wcag_accessibility_smoke_arabic_english_and_mobile(self) -> None:
         """Run axe-core WCAG 2.1 A/AA and 2.2 AA checks on authenticated UI states."""
         axe_path = ROOT / ".ci" / "axe" / "node_modules" / "axe-core" / "axe.min.js"
@@ -463,8 +568,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
             audit(f"Arabic dashboard {width}px")
 
         self.page.set_viewport_size({"width": 390, "height": 844})
-        self.page.get_by_role("button", name="القضايا", exact=True).click()
-        new_case_opener = self.page.get_by_role("button", name="+ قضية جديدة")
+        self.page.get_by_role("button", name="العملاء والقضايا", exact=True).click()
+        new_case_opener = self.page.get_by_role("button", name="+ قضية جديدة").first
         new_case_opener.click()
         dialog = self.page.get_by_role("dialog", name="قضية جديدة")
         dialog.wait_for(state="visible", timeout=8000)
@@ -504,8 +609,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
         for nav_name, heading_name in (
             ("المهام", "المهام"),
-            ("الأجندة والمواعيد", "الأجندة والمواعيد"),
-            ("القضايا", "القضايا"),
+            ("المهام والجلسات", "المهام والجلسات"),
+            ("العملاء والقضايا", "القضايا"),
             ("ملاحظات المنتج", "ملاحظات المنتج"),
             ("البحث القانوني", "البحث القانوني"),
         ):
@@ -536,7 +641,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.page.keyboard.press("Space")
         self.page.get_by_role("heading", name="المهام").wait_for(timeout=10000)
 
-        cases = self.page.get_by_role("button", name="القضايا", exact=True)
+        cases = self.page.get_by_role("button", name="العملاء والقضايا", exact=True)
         cases.focus()
         self.page.keyboard.press("Enter")
         self.page.get_by_role("heading", name="القضايا").wait_for(timeout=10000)
@@ -811,12 +916,12 @@ class BrowserAcceptanceTests(unittest.TestCase):
         )
         history_filter.fill("")
 
-        scope = self.page.locator(".research-controls select").nth(0)
-        matter = self.page.locator(".research-controls select").nth(1)
+        scope = self.page.locator(".research-scope-tab[data-scope=firm_documents]")
+        matter = self.page.locator(".research-composer-controls select").nth(1)
         composer = self.page.locator(".research-composer textarea")
 
-        scope.select_option("firm_documents")
-        self.page.locator(".research-composer button").click()
+        scope.click()
+        self.page.locator("[data-research-send]").click()
         self.assertIn("اختر ملف قضية", self.page.locator("body").inner_text())
 
         matter.select_option(str(case_id))
@@ -828,9 +933,9 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertIn("المدعي: طرف تجريبي", self.page.locator("body").inner_text())
         self.assertIn("المادة ١٠١", self.page.locator("body").inner_text())
         self.assertIn("رقم الصفحة غير مسجل", self.page.locator("body").inner_text())
-        classification = self.page.get_by_label("تصنيف مسودة للمستند synthetic-matter-fixture-v2.docx")
+        classification = self.page.get_by_label("تصنيف المستند synthetic-matter-fixture-v2.docx")
         classification.select_option("contract")
-        self.page.get_by_text("تم تعديل تصنيف مسودة في هذه الشاشة فقط", exact=False).wait_for(timeout=5000)
+        self.page.get_by_text("تغيير غير محفوظ", exact=False).wait_for(timeout=5000)
         self.page.get_by_label("الإصدار السابق").select_option(str(document_v1_id))
         self.page.get_by_label("الإصدار اللاحق").select_option(str(document_v2_id))
         self.page.get_by_role("button", name="مقارنة النصوص").click()
@@ -839,10 +944,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertIn("٦٠٠٠ جنيه", comparison)
         self.page.get_by_placeholder("ابحث في النصوص المستخرجة بالعربية أو الإنجليزية").fill(sentinel)
         self.page.get_by_role("button", name="بحث", exact=True).click()
-        self.page.get_by_text(sentinel, exact=False).wait_for(timeout=8000)
+        self.page.locator(".passage-results").get_by_text(sentinel, exact=False).first.wait_for(timeout=8000)
         composer.fill(sentinel)
-        self.page.locator(".research-composer button").click()
-        self.page.get_by_text("مستند مكتب غير متحقق", exact=False).wait_for(timeout=20000)
+        self.page.locator("[data-research-send]").click()
+        self.page.get_by_text("مستند مكتب غير متحقق", exact=True).first.wait_for(timeout=20000)
         answer_tabs = self.page.locator(".research-answer-tabs")
         self.assertTrue(answer_tabs.is_visible())
         authority_tab = answer_tabs.locator("[role='tab']").nth(1)
@@ -882,14 +987,14 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.page.get_by_role("button", name="إغلاق").click()
         self.assertEqual(inspect_trigger.get_attribute("aria-expanded"), "false")
         self.assertTrue(inspector.get_by_text("اختر مصدراً", exact=False).is_visible())
-        self.assertEqual(self.page.evaluate("document.activeElement.textContent"), "فحص المصدر")
+        self.assertTrue(inspect_trigger.evaluate("(el) => document.activeElement === el"))
         inspect_trigger.click()
         self.assertEqual(inspect_trigger.get_attribute("aria-expanded"), "true")
         self.page.keyboard.press("Escape")
         self.assertEqual(inspect_trigger.get_attribute("aria-expanded"), "false")
         self.assertTrue(inspector.get_by_text("اختر مصدراً", exact=False).is_visible())
-        self.assertEqual(self.page.evaluate("document.activeElement.textContent"), "فحص المصدر")
-        self.page.get_by_role("button", name="فحص المصدر").first.click()
+        self.assertTrue(inspect_trigger.evaluate("(el) => document.activeElement === el"))
+        inspect_trigger.click()
         self.assertTrue(inspector.get_by_text(sentinel, exact=False).is_visible())
         layout = self.page.locator(".research-layout")
         self.assertEqual(
@@ -902,8 +1007,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
             2,
         )
         self.assertEqual(
-            inspector.evaluate("(el) => getComputedStyle(el).gridRowStart"),
-            "2",
+            inspector.evaluate("(el) => el.closest('.research-evidence-panel').getBoundingClientRect().top >= document.querySelector('.research-main').getBoundingClientRect().bottom"),
+            True,
         )
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.wait_for_function(
@@ -935,21 +1040,25 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertEqual(saved_case.status, 200, saved_case.text())
         self.assertTrue(any(sentinel in note["text"] for note in saved_case.json()["notes"]))
 
-        scope.select_option("verified_corpus")
+        self.page.locator(".research-scope-tab[data-scope=verified_corpus]").click()
         # Start a fresh conversation so prior firm-matter messages are not part of this UI assertion.
         self.page.locator(".research-list-head").get_by_role("button", name="محادثة جديدة").click()
-        self.page.locator(".research-thread .research-empty").wait_for(timeout=10000)
+        self.page.locator(".research-empty-state").wait_for(timeout=10000)
         composer.fill(sentinel)
-        self.page.locator(".research-composer button").click()
+        self.page.locator("[data-research-send]").click()
         self.page.get_by_text("لم يُعثر على نص قانوني متحقق ذي صلة", exact=False).wait_for(timeout=20000)
         latest_assistant = self.page.locator(".research-thread .research-message.assistant").last.inner_text()
         self.assertNotIn(sentinel, latest_assistant)
 
-        scope.select_option("verified_corpus")
+        self.page.locator(".research-scope-tab[data-scope=verified_corpus]").click()
         composer.fill("synthetic verified fixture deadline example")
-        self.page.locator(".research-composer button").click()
-        self.page.get_by_text("CORPUS_ONLY_VERIFIED_SENTINEL_2C77").wait_for(timeout=12000)
-        candidate_body = self.page.locator(".research-thread").inner_text()
+        self.page.locator("[data-research-send]").click()
+        evidence = self.page.locator(".research-evidence-panel")
+        evidence.get_by_text("المادة 12", exact=False).first.wait_for(timeout=12000)
+        evidence.locator(".research-inspect-action").first.click()
+        inspector.get_by_text("CORPUS_ONLY_VERIFIED_SENTINEL_2C77", exact=False).first.wait_for(timeout=12000)
+        candidate_body = evidence.inner_text() + self.page.locator(".research-thread").inner_text()
+        self.assertNotIn(sentinel, evidence.inner_text())
         # The fixture uses example.test and has no central permission-register
         # record, so it must remain under review rather than become verified.
         self.assertIn("قيد المراجعة", candidate_body)
@@ -966,10 +1075,10 @@ class BrowserAcceptanceTests(unittest.TestCase):
         copied_answer_id = self.read_clipboard()
         self.assertRegex(copied_answer_id, r"^ans_[A-Za-z0-9_-]{32}$")
 
-        scope.select_option("metadata_only")
+        self.page.locator(".research-scope-tab[data-scope=metadata_only]").click()
         composer.fill("SYNTHETIC METADATA ONLY INSTRUMENT 2026")
-        self.page.locator(".research-composer button").click()
-        self.page.get_by_text("SYNTHETIC METADATA ONLY INSTRUMENT 2026").wait_for(timeout=10000)
+        self.page.locator("[data-research-send]").click()
+        self.page.locator(".research-thread").get_by_text("SYNTHETIC METADATA ONLY INSTRUMENT 2026").first.wait_for(timeout=10000)
         discovery = self.page.locator(".research-thread").inner_text()
         self.assertIn("لم يُسترجع أي نص قانوني", discovery)
         self.assertNotIn(sentinel, discovery)
@@ -979,15 +1088,16 @@ class BrowserAcceptanceTests(unittest.TestCase):
         research_nav = self.page.locator("#side").get_by_role("button", name="البحث القانوني")
         research_nav.focus()
         research_nav.press("Enter")
-        self.page.locator(".research-controls select").nth(0).wait_for(state="visible", timeout=10000)
+        self.page.locator(".research-scope-tab[data-scope=firm_documents]").wait_for(state="visible", timeout=10000)
 
-        scope = self.page.locator(".research-controls select").nth(0)
-        matter = self.page.locator(".research-controls select").nth(1)
+        scope = self.page.locator(".research-scope-tab[data-scope=firm_documents]")
+        matter = self.page.locator(".research-composer-controls select").nth(1)
         composer = self.page.locator(".research-composer textarea")
-        send = self.page.locator(".research-composer button")
+        send = self.page.locator("[data-research-send]")
 
         # Verify the actual Tab sequence from the scope selector through
         # matter selection, query entry, and submission; no pointer interaction.
+        self.page.get_by_text("البحث القانوني جاهز.", exact=True).wait_for()
         scope.focus()
         self.assertTrue(scope.evaluate("(el) => document.activeElement === el"))
         focusable_count = self.page.locator(
@@ -1016,12 +1126,16 @@ class BrowserAcceptanceTests(unittest.TestCase):
                 break
         self.assertTrue(composer_reached, "query composer was not reachable by Tab")
         self.page.keyboard.press("Tab")
+        if not send.evaluate("(el) => document.activeElement === el"):
+            self.page.keyboard.press("Tab")  # Attachment control
         self.assertTrue(send.evaluate("(el) => document.activeElement === el"))
 
-        scope.select_option("metadata_only")
+        self.page.locator(".research-scope-tab[data-scope=metadata_only]").click()
         composer.focus()
         self.page.keyboard.type("keyboard-only-no-source-query-xyz-2026")
         self.page.keyboard.press("Tab")
+        if not send.evaluate("(el) => document.activeElement === el"):
+            self.page.keyboard.press("Tab")  # Attachment control
         self.assertTrue(send.evaluate("(el) => document.activeElement === el"))
         self.page.keyboard.press("Enter")
         self.page.get_by_text("لم يُعثر على بيانات وصفية مطابقة", exact=False).wait_for(timeout=10000)
@@ -1107,7 +1221,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
             dialog.get_by_role("button", name="حفظ القضية").click()
             self.page.get_by_text(case_title, exact=True).wait_for(timeout=10000)
 
-            self.page.locator(".tabs a").filter(has_text="المواعيد القانونية").click()
+            self.page.locator(".matter-section-nav").get_by_role("button", name="العمل", exact=True).click()
+            self.page.locator(".matter-subnav").get_by_role("button", name="المواعيد القانونية").click()
             deadline_title = self.page.get_by_placeholder("نوع الموعد (استئناف، طعن، تقديم مستند...)")
             deadline_title.fill(f"موعد تجريبي {width}")
             deadline_date = self.page.locator('input[type="date"]').nth(1)  # first date belongs to the draft calculator
@@ -1158,7 +1273,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
             self.page.get_by_text("تم حفظ الموعد مع خطوات الحساب والتحذيرات", exact=False).wait_for(timeout=10000)
 
             self.assertEqual(self.browser_errors, [], f"browser errors before invoice at {width}px: {self.browser_errors}")
-            self.page.locator(".tabs a").filter(has_text="الفواتير").click()
+            self.page.locator(".matter-section-nav").get_by_role("button", name="المالية").click()
+            self.page.locator(".matter-subnav").get_by_role("button", name="الفواتير").click()
             self.page.get_by_placeholder("وصف الفاتورة أو نطاق العمل").fill(
                 f"فاتورة اختبار {width}"
             )
@@ -1180,6 +1296,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
             # Firm export is an end-user workflow, not merely an API contract.
             self.page.get_by_role("button", name="الإعدادات والأمان").click()
+            self.page.locator("#settings-tab-data").click()
             export_button = self.page.get_by_role("button", name="تنزيل بيانات المكتب ZIP")
             export_button.wait_for(state="visible", timeout=10000)
             export_bounds = export_button.bounding_box()
@@ -1199,7 +1316,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
             control = self.runtime.control_connection()
             control.execute(
                 "DELETE FROM api_rate_limit_windows WHERE bucket=? AND client_key=?",
-                ("/firm/data-export.zip", "127.0.0.1"),
+                ("/firm/data-export.zip", f"{self.state['firm_a_id']}:127.0.0.1"),
             )
             control.commit()
             with self.page.expect_download(timeout=15000) as export_download:
@@ -1211,7 +1328,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
     def test_invalid_utf8_matter_csv_is_rejected_before_network_submission(self) -> None:
         self.login(self.state["owner_a_email"])
-        self.page.get_by_role("button", name="القضايا", exact=True).click()
+        self.page.get_by_role("button", name="العملاء والقضايا", exact=True).click()
         submitted = []
         self.page.on(
             "request",
@@ -1452,17 +1569,20 @@ class BrowserAcceptanceTests(unittest.TestCase):
             control.commit()
 
             self.page.get_by_role("button", name="الإعدادات والأمان").click()
+            self.page.locator("#settings-tab-team").click()
             self.page.get_by_text("الاشتراك منتهي؛ الدعوات والتعديلات متوقفة في وضع القراءة فقط.", exact=True).wait_for(timeout=10000)
             settings_body = self.page.locator("body").inner_text()
             self.assertIn("تم الوصول إلى حد المقاعد. غيّر الخطة قبل دعوة مستخدم آخر.", settings_body)
             self.assertTrue(self.page.get_by_role("button", name="إرسال دعوة").is_disabled())
 
+            self.page.locator("#settings-tab-data").click()
             with self.page.expect_download(timeout=15000) as download_info:
                 self.page.get_by_role("button", name="تنزيل بيانات المكتب ZIP").click()
             download = download_info.value
             self.assertTrue(download.suggested_filename.endswith(".zip"), download.suggested_filename)
             self.assertIsNone(download.failure(), download.failure())
 
+            self.page.locator("#settings-tab-billing").click()
             self.page.get_by_role("button", name="فتح الفوترة").click()
             self.page.get_by_text("المكتب في وضع القراءة فقط", exact=True).wait_for(timeout=10000)
             billing_body = self.page.locator("body").inner_text()
@@ -1604,7 +1724,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
 
         assert_named_controls("#shell")
         self.page.get_by_role("button", name="البحث القانوني", exact=True).click()
-        self.page.locator(".research-controls select").first.wait_for(state="visible")
+        self.page.locator(".research-scope-tab").first.wait_for(state="visible")
         assert_named_controls("#main")
         self.page.get_by_role("button", name="نظرة عامة").click()
         opener = self.page.get_by_role("button", name="+ قضية جديدة")
@@ -1639,7 +1759,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.page.locator(".research-layout").wait_for(state="visible", timeout=10000)
 
         self.assertFalse(self.page.locator(".workspace-topbar").is_visible(), "global search must be removed from the focused Legal Research workspace")
-        self.assertTrue(self.page.get_by_text("ابحث في القانون مع مساعدة ذكية مدعومة بالمصادر", exact=True).is_visible())
+        self.assertTrue(self.page.get_by_text("ابحث في القانون المصري بمساعدة ذكية مدعومة بالمصادر", exact=True).is_visible())
         self.assertTrue(self.page.get_by_role("heading", name="ما الذي تحتاج إلى إثباته؟").is_visible())
 
         grid_columns = self.page.locator(".research-layout").evaluate(
@@ -1691,7 +1811,7 @@ class BrowserAcceptanceTests(unittest.TestCase):
         if language_switch.inner_text().strip() == "English":
             language_switch.click()
         self.page.get_by_role("heading", name="Legal Research").wait_for(timeout=8000)
-        self.assertTrue(self.page.get_by_text("Research UK law with source-backed AI assistance.", exact=True).is_visible())
+        self.assertTrue(self.page.get_by_text("Research Egyptian law with source-backed AI assistance.", exact=True).is_visible())
         self.assertTrue(self.page.get_by_role("heading", name="What do you need to establish?").is_visible())
         self.assertEqual(self.page.locator("html").get_attribute("dir"), "ltr")
         ltr_geometry = self.page.evaluate("""() => {
