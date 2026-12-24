@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 import plistlib
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ from tools.package_managed_client import validate
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "packaging" / "standalone"
+ICON = SOURCES / "LegalForToday.ico"
 TITLE = "Legal Copilot Standalone Test"
 ID = "app.legalcopilot.standalone.test"
 
@@ -42,12 +44,31 @@ def freeze(work):
         args.extend(["--add-data",f"{path}:{target}"])
     if sys.platform == "win32":
         import tzdata  # required on Windows, which has no system zoneinfo
-        args.extend(["--noconsole", "--collect-all", "tzdata"])
+        args.extend(["--icon", str(ICON), "--noconsole", "--collect-all", "tzdata"])
     run(*args, str(ROOT/"standalone.py"))
     payload = work/"dist"/"LegalCopilot"
     if sys.platform == "darwin":
         run(payload/"LegalCopilot","--self-test")
     return payload
+
+
+def mac_icon(work, resources):
+    """Use the supplied PNG frames at native resolution, including Retina sizes."""
+    data = ICON.read_bytes()
+    frames = {}
+    for index in range(struct.unpack_from("<H", data, 4)[0]):
+        width, height, size, offset = struct.unpack_from("<BB6xII", data, 6 + 16 * index)
+        frame = data[offset:offset + size]
+        if width != height or not frame.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Expected square PNG frames in the approved ICO")
+        frames[width or 256] = frame
+    iconset = work / "LegalForToday.iconset"
+    iconset.mkdir()
+    for points in (16, 32, 128, 256):
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            if points * scale <= 256:
+                (iconset / f"icon_{points}x{points}{suffix}.png").write_bytes(frames[points * scale])
+    run("iconutil", "-c", "icns", iconset, "-o", resources / "LegalForToday.icns")
 
 
 def mac_package(work, payload, version):
@@ -56,12 +77,13 @@ def mac_package(work, payload, version):
     executable = contents/"MacOS"/"Launcher"
     executable.parent.mkdir(parents=True)
     (contents/"Resources").mkdir()
+    mac_icon(work, contents / "Resources")
     payload.rename(contents/"Resources"/"server")
     run("swiftc","-O","-module-cache-path",work/"swift-cache",SOURCES/"Launcher.swift","-o",executable)
     (contents/"Info.plist").write_bytes(plistlib.dumps(dict(
         CFBundleName=TITLE, CFBundleDisplayName=TITLE, CFBundleIdentifier=ID, CFBundleExecutable="Launcher",
         CFBundleVersion=version, CFBundleShortVersionString=version, CFBundlePackageType="APPL",
-        NSHighResolutionCapable=True)))
+        CFBundleIconFile="LegalForToday.icns", NSHighResolutionCapable=True)))
     # Ad hoc integrity only. This carries no Developer ID or distribution trust.
     run("codesign","--force","--sign","-",contents.parent)
     run("codesign","--verify",contents.parent)
