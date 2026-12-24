@@ -199,3 +199,11 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 
 
 - 2026-12-23: Restore-side original-file metadata validation now uses bounded SQLite fetchmany and enforces both per-tenant and aggregate row ceilings before object hashing/inventory comparison. Added synthetic exact-limit, per-tenant overflow and aggregate-overflow regressions in tests/test_database_backup_restore_metadata_bounds.py. Implementation is stacked on the 2026-12-22 backup metadata bound branch; exact repository tests, full restore, AWS/S3 and production acceptance remain unexecuted. GitHub Actions were not used. See docs/AI2_manual_progress_2026-12-23_restore_metadata_bound.md.
+
+
+## 2026-12-24 — S3 backup metadata preflight residual
+
+- `_copy_s3_original_objects()` still used SQLite `fetchall()` after the local backup path had been bounded. This left the S3-backed backup path able to materialize an unbounded original-file metadata table.
+- The AI-2 follow-up branch replaces that read with `fetchmany(_MAX_ORIGINAL_OBJECT_METADATA_ROWS + 1)` and rejects overflow before S3 presence, verification, or object reads.
+- Synthetic exact-limit and limit-plus-one tests use purged tombstones and a store that raises if accessed; these tests are authored but not executed.
+- Exact-head repository tests, AWS/S3 acceptance, and backup/restore drills remain NOT RUN. GitHub Actions were not used. See `docs/AI2_manual_progress_2026-12-24_s3_backup_metadata_bound.md`.
