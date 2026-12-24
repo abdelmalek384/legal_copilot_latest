@@ -10,7 +10,7 @@
 const $=i=>document.getElementById(i),A=$('app');
 let ME=JSON.parse(sessionStorage.me||'{}'),TAB='sum',PAGE='dash';
 function cairoDateKey(date=new Date(),dayOffset=0){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date),values=Object.fromEntries(parts.filter(part=>part.type!=='literal').map(part=>[part.type,part.value])),day=new Date(Date.UTC(Number(values.year),Number(values.month)-1,Number(values.day)+dayOffset));return day.getUTCFullYear()+'-'+String(day.getUTCMonth()+1).padStart(2,'0')+'-'+String(day.getUTCDate()).padStart(2,'0')}
-const RL={admin:'مسؤول المكتب',lawyer:'محامٍ',lead:'رئيسي',associate:'محامٍ مساعد',junior:'متدرب'},today=cairoDateKey();
+const RL={admin:'مسؤول المكتب',lawyer:'محامٍ',lead:'مسؤول القضية',associate:'محامٍ مساعد',junior:'متدرب'},today=cairoDateKey();
 let generatedControlId=0;
 const h=(t,p={},...k)=>{const e=document.createElement(t);for(const [key,value] of Object.entries(p||{})){if(key==='role'||key.startsWith('aria-')||key.startsWith('data-')){if(value!=null)e.setAttribute(key,String(value))}else e[key]=value}e.append(...k.flat().filter(x=>x!=null&&x!==false));if((t==='input'||t==='textarea')&&p.placeholder&&!e.hasAttribute('aria-label'))e.setAttribute('aria-label',p.placeholder);for(let i=0;i<e.children.length-1;i++){const label=e.children[i],control=e.children[i+1];if(label.tagName==='LABEL'&&!label.htmlFor&&/^(INPUT|SELECT|TEXTAREA)$/.test(control.tagName)){if(!control.id)control.id='field-'+(++generatedControlId);label.htmlFor=control.id}}return e};
 const pill=(t,k)=>h('span',{className:'pill '+k,textContent:t}),btn=(t,f,c='')=>h('button',{textContent:t,onclick:f,className:c});
@@ -111,7 +111,7 @@ function permissionName(code){
  const labels={cases:'القضايا',tasks:'المهام',clients:'العملاء',finance:'المالية',documents:'المستندات',
  research:'البحث',schedule:'الجدول',export:'التصدير',view:'عرض',create:'إنشاء',edit:'تعديل',delete:'حذف',
  assign:'إسناد',preview:'معاينة الأصل',download:'تنزيل الأصل',ai:'الذكاء الاصطناعي',approve:'اعتماد',
- admin:'مسؤول',junior:'متدرب',lawyer:'محامٍ',associate:'مشارك',lead:'مسؤول القضية'};
+ ...RL};
  return [module,verb].filter(Boolean).map(x=>uiText(labels[x]||x,x[0].toUpperCase()+x.slice(1))).join(' · ');
 }
 function accessSummary(state){
@@ -3133,7 +3133,7 @@ const AR_EN={
 'أدخل عنوان القضية':'Enter a case title','أدخل البريد الإلكتروني وكلمة المرور':'Enter your email and password','اسم المستخدم':'Full name','البريد الإلكتروني':'Email address','كلمة المرور':'Password',
 'أدخل اسم المهمة':'Enter a task title','أدخل تاريخ الجلسة':'Enter a hearing date','أدخل نوع الموعد وتاريخه':'Enter deadline type and date','اكتب الملاحظة أولا':'Write the note first',
 'لا توجد مهام مفتوحة':'No open tasks','لا توجد جلسات قريبة':'No upcoming hearings','لا توجد مستندات':'No documents','لا توجد قضايا بعد. أنشئ أول قضية.':'No cases yet. Create your first case.',
-'إضافة عضو':'Add member','إزالة عضو':'Remove member','الدور':'Role','رئيسي':'Lead','محامٍ مساعد':'Associate lawyer','متدرب':'Junior','محامٍ':'Lawyer',
+'إضافة عضو':'Add member','إزالة عضو':'Remove member','الدور':'Role','مسؤول القضية':'Lead','محامٍ مساعد':'Associate lawyer','متدرب':'Junior','محامٍ':'Lawyer',
 'مكتمل':'Completed','مفتوح':'Open','متأخر':'Overdue','قريب الاستحقاق':'Due soon','مستند جديد':'New document','اسم المستند':'Document name','رفع المستند':'Upload document',
 'البحث القانوني':'Legal research','اكتب سؤالا أو رقم المادة':'Enter a question or article number','لا توجد نتائج':'No results','المصدر':'Source','النص':'Text',
 'حساب جديد؟':'Need an account?','اطلب حسابا':'Request an account','إنشاء الحسابات متاح لمسؤول المكتب فقط. اطلب من مسؤول المكتب إنشاء حسابك من الإعدادات.':'Account creation is managed by your firm administrator. Ask them to create your account in Settings.',
