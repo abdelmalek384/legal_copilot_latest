@@ -454,6 +454,38 @@ class BrowserAcceptanceTests(unittest.TestCase):
         self.assertEqual(page.request.get(self.base_url + "/admin/access/catalog").status, 403)
         self.assertFalse(self.browser_errors)
 
+    def test_restricted_views_hide_exports_and_private_saved_queries(self) -> None:
+        uid = self.runtime.create_global_identity(
+            "Restricted viewer", "viewer@example.test", self.app_module.hash_pw(self.state["password"])
+        )
+        firm = self.state["firm_a_id"]
+        self.runtime.create_firm_membership(uid, firm, "lawyer")
+        self.login(self.state["owner_a_email"])
+        page = self.page
+        result = page.request.put(
+            self.base_url + f"/admin/access/{uid}", headers=self.csrf_headers(),
+            data={"expected_version": 0, "actions": ["cases.view", "tasks.view", "schedule.view",
+                  "finance.view", "documents.view", "research.view", "research.ai"]},
+        )
+        self.assertEqual(result.status, 200)
+        self.context.clear_cookies()
+        self.login("viewer@example.test")
+        page.locator('[data-page="calendar"]').click()
+        page.locator(".calendar-page-actions").wait_for()
+        self.assertEqual(page.get_by_text("تصدير إلى التقويم", exact=True).count(), 0)
+        page.locator('[data-page="finance"]').click()
+        page.locator('[data-page="finance"].on').wait_for()
+        self.assertEqual(page.get_by_text("تصدير سجل الفواتير CSV", exact=True).count(), 0)
+        self.assertEqual(page.request.get(self.base_url + "/invoices/export.csv").status, 403)
+        key = f"legal-copilot-research-saved-searches-v1-{firm}-{uid}"
+        page.evaluate("k => localStorage.setItem(k, JSON.stringify([{label:'PRIVATE_FIXTURE',query:'PRIVATE_FIXTURE'}]))", key)
+        page.locator('[data-page="law"]').click()
+        page.locator(".research-scope-tab[data-scope=firm_documents]").click()
+        page.locator(".research-saved-searches").wait_for()
+        self.assertFalse(page.locator("[data-save-query]").is_visible())
+        self.assertNotIn("PRIVATE_FIXTURE", page.locator(".research-saved-searches").inner_text())
+        self.assertFalse(self.browser_errors)
+
     def test_phase2_workspace_actions(self) -> None:
         self.login(self.state["owner_a_email"])
         page = self.page
@@ -490,7 +522,8 @@ class BrowserAcceptanceTests(unittest.TestCase):
         page.locator("[data-lang-switch]").first.click()
         page.locator("html[dir=ltr]").wait_for()
         page.locator('[data-page="cases"]').click()
-        page.get_by_text("Fictional stage workflow", exact=True).click()
+        page.locator('[data-page="cases"].on').wait_for()
+        page.locator("#main .row").get_by_text("Fictional stage workflow", exact=True).click()
         page.get_by_role("button", name="Litigation stages").click()
         for kind, number in (("first_instance", "TEST-1"), ("appeal", "TEST-2")):
             page.get_by_role("combobox", name="Stage", exact=True).first.select_option(kind)

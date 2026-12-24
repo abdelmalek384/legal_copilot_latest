@@ -5,7 +5,7 @@
   "source_file": "static/index.html",
   "source_commit": "d609fdf4e9f608ab7c3b1c6a9cba2426a7311112",
   "generated_on": "2026-11-17",
-  "entry_count": 1819,
+  "entry_count": 1820,
   "entries": [
     {
       "id": "AR-0001",
@@ -20076,6 +20076,14 @@
         3063,
         3064,
         3134
+      ],
+      "review_status": "pending_native_review"
+    },
+    {
+      "id": "AR-1820",
+      "arabic": "محفوظ في هذه الصفحة فقط",
+      "source_lines": [
+        2332
       ],
       "review_status": "pending_native_review"
     }
