@@ -413,6 +413,119 @@ class BrowserAcceptanceTests(unittest.TestCase):
             ])"""
         )
 
+    def test_switch_firm_with_pending_search(self) -> None:
+        page = self.page
+        page.set_viewport_size({"width": 1280, "height": 850})
+        email = "switch@example.test"
+        uid = self.runtime.create_global_identity(
+            "Fixture switch", email, self.app_module.hash_pw(self.state["password"])
+        )
+        first, second = self.state["firm_a_id"], self.state["firm_b_id"]
+        for firm in (first, second):
+            self.runtime.create_firm_membership(uid, firm, "admin")
+        self.login(email)
+        switch = page.locator(".firm-switch select")
+        self.assertEqual(switch.input_value(), str(first))
+        matter = page.request.post(self.base_url + "/cases", headers=self.csrf_headers(),
+                                   data={"title": "R08 Blue Delta"})
+        self.assertTrue(matter.ok)
+        toggle = page.locator(".side-switch")
+
+        def flip():
+            with page.expect_response(lambda r: r.url.endswith("/api/schedule/preferences")
+                                      and r.request.method == "PUT") as saved:
+                toggle.press("Enter")
+            self.assertTrue(saved.value.ok)
+
+        flip()
+        page.reload()
+        self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
+        self.assertFalse(page.locator("#side").is_visible())
+        flip()
+        page.locator("[data-lang-switch]").first.click()
+        page.locator("html[dir=ltr]").wait_for()
+
+        # Delay the real server response until the second firm's dashboard has loaded.
+        pending = []
+        page.route("**/cases/search?*", lambda route: pending.append(route), times=1)
+        with page.expect_request("**/cases/search?*"):
+            page.locator("[data-page=cases]").press("Enter")
+        page.locator("[data-page=cases].on").wait_for()
+        route = pending.pop()
+        response = route.fetch()
+        self.assertIn("R08 Blue Delta", response.text())
+        with page.expect_response("**/session/firm") as switched:
+            switch.select_option(str(second))
+        self.assertTrue(switched.value.ok)
+        page.locator(".tenant-context").filter(has_text="Synthetic Acceptance Firm B").wait_for()
+        self.assertEqual(switch.input_value(), str(second))
+        self.assertEqual(page.request.get(self.base_url + "/session").json()["firm_id"], second)
+        with page.expect_response("**/cases/search?*"):
+            route.fulfill(response=response)
+        page.locator("[data-page=cases]").click()
+        page.get_by_text("CROSS_FIRM_PRIVATE_SENTINEL_7D3A", exact=True).first.wait_for()
+        self.assertNotIn("R08 Blue Delta", page.locator("body").inner_text())
+        page.reload()
+        self.assertEqual(switch.input_value(), str(second))
+        switch.select_option(str(first))
+        page.locator(".tenant-context").filter(has_text="Synthetic Acceptance Firm A").wait_for()
+        self.assertFalse(self.browser_errors)
+
+    def test_mobile_mfa_recovery_and_logout(self) -> None:
+        from unittest.mock import patch
+        from cryptography.fernet import Fernet
+        from tests.test_mfa_account_security import totp_code
+
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        email = "mfa-mobile@example.test"
+        password = self.state["password"]
+        uid = self.runtime.create_global_identity("Fixture MFA", email, self.app_module.hash_pw(password))
+        self.runtime.create_firm_membership(uid, self.state["firm_a_id"], "admin")
+
+        def login():
+            page.locator("input[type=email]").fill(email)
+            page.locator("input[type=password]").fill(password)
+            page.locator("button[type=submit]").press("Enter")
+
+        def logout():
+            prior = self.playwright.request.new_context(storage_state=self.context.storage_state())
+            try:
+                page.locator("#side a").filter(has_text="تسجيل الخروج").click()
+                page.locator("input[type=email]").wait_for()
+                self.assertEqual(prior.get(self.base_url + "/session").status, 401)
+            finally:
+                prior.dispose()
+
+        # Close before the harness can capture a failed enrollment screen.
+        with patch.dict(os.environ, MFA_ENCRYPTION_KEY=Fernet.generate_key().decode(),
+                        MFA_ENFORCEMENT="admins_required"):
+            try:
+                page.goto(self.base_url)
+                login()
+                page.get_by_text("إنشاء إعداد المصادقة", exact=True).wait_for()
+                page.locator(".auth-card input[type=password]").fill(password)
+                page.locator(".auth-card button[type=submit]").click()
+                secret = page.locator("pre").inner_text()
+                page.locator("input[autocomplete=one-time-code]").fill(totp_code(secret))
+                page.locator("input[type=password]").fill(password)
+                page.locator("button[type=submit]").click()
+                page.get_by_text("احفظ رموز الاسترداد", exact=True).wait_for()
+                code = page.locator("pre").inner_text().splitlines()[0]
+                page.locator(".auth-card button").click()
+                for expected in (200, 401):
+                    page.locator("#side").wait_for()
+                    logout()
+                    login()
+                    page.get_by_label("رمز الاسترداد", exact=True).fill(code)
+                    with page.expect_response("**/account/mfa/verify") as verified:
+                        page.locator("button[type=submit]").click()
+                    self.assertEqual(verified.value.status, expected)
+                self.assertEqual(page.locator("#side").count(), 0)
+                self.assertFalse(self.browser_errors)
+            finally:
+                page.close()
+
     def test_access_workspace(self) -> None:
         uid = self.runtime.create_global_identity(
             "Fixture Access Lawyer", "access-lawyer@example.test", self.app_module.hash_pw(self.state["password"])
