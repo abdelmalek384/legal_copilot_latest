@@ -1,3 +1,7 @@
+**Live checkpoint — 2026-12-24.** PR #2068 head before this documentation series contains application/test commits `0b7d4ebf3a583a17f91933296a7b6bf31a651215` (adapter) and `c8e8d65a48f2ad5c8495822d4bb6cd4c98ea7f90` (synthetic regression). New regression: latest evidence revision for a version claims a different source ID; the adapter must select that latest version-wide row and fail closed rather than fall back to an older source-matching packet. **No tests executed for these commits yet.** Prior exact-head run `51284979708`, focused job `158421589599`, had all four focused test steps succeed; aggregate job `158421588855` failed at responsive workspace layout step 14. Dependency audit `51284979733` failed; CodeQL `51284979675` passed; non-database `51284979935` and browser `51284979868` failed. Main SHA `d94222bd7e2bb3de8d0d030ba47554926771b628`; PR compare: 130 ahead / 12 behind, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Local `git ls-remote https://github.com/abdelmalek384/legal_copilot_latest.git HEAD` failed exit 128: DNS resolution for github.com unavailable. PR remains draft/unmerged; production and `verified_corpus` gates unchanged; pilot NOT READY.
+
+---
+
 # AI Task Board — Legal for Today
 
 Checkpoint: 2026-12-02. Main `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. Estimates are task-oriented, not release-readiness scores.
