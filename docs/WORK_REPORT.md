@@ -239,3 +239,37 @@ env -i PATH=/usr/bin:/bin HOME="$directory" TMPDIR="$directory" "$server/LegalCo
 ```
 
 2.0.4 test package SHA-256 0b2c43fc869afb80525157896b7d74982e6601d6126d0fd436eb0fe6ce0dbda6. Frozen self-tests, ad hoc integrity, plist checks, bundled file comparisons and isolated loopback passed. Unsigned installer. Next gates require approved artwork, isolated Mac Installer and Dock checks, native Windows and independent signoff. No main merge.
+
+## 2026-12-24 independent static security review checkpoint (accepted)
+- Reviewed release-critical areas on `feature/phase2-users-ui` exact head `4913ea5ba`: R11 permission enforcement/revocation, confidentiality/cross-firm isolation, frontend stale state, SQL expressions/dynamic sites, transaction safety, administrator restrictions.
+- `access_policy.py` (new) wired centrally into `user` dependency (`app.py:3567-3593`); route enforcement via `access.enforce`/`enforce_admin`; mutating access routes use `BEGIN IMMEDIATE` + `recheck` (`access_policy.py:148-154`, `_access_writer` `app.py:6987-6998`, rollback decorator `app.py:4250-4258`, `delete_case` `app.py:931-932`).
+- Tenant-plane mutating routes consistently call `need()` firm-scoping before writes (`add_member`, `remove_member`, `new_task`, `patch_case`, `new_session`, `create_schedule_meeting`, `patch_schedule_meeting`, `delete_schedule_meeting`, schedule contacts, task claim); `case_draft_skeleton` (`app.py:8023`) uses parameterized firm-scoped reads.
+- Admin demotion (`update_firm_member_role`, `app.py:7071-7140`) and membership suspension (`disable_user`, `app.py:7215-7284`) run `BEGIN IMMEDIATE` + rowcount re-check + session revocation + platform audit; last-active-admin lockout protected (`app.py:7110-7117`).
+- Frontend stale state mitigated by `checkWorkspace`/`refreshRights` revalidating `/access/me` with `location.reload()` on role/active/version/effective_case_ids/memberships change (`static/index.html:82-104`); residual stale nav presentation only, no authorization bypass (server authoritative).
+- `can`/`is_lead`/`_ensure_client_profile`/`upcoming`/`dashboard`/`cases`/`search_cases`/`schedule-preparation` all firm-scoped via parameterized queries; `enforce_admin` gated by `resolve_context` active status checks (`tenant_context.py:73-94`), so deactivated/suspended admins never reach admin enforcement.
+- Conclusion: no confirmed defect; independent static review checkpoint accepted. No application changes required.
+
+## 2026-12-24 R11 and R02 follow-up
+Nemotron's preceding review was moved verbatim from the uncommitted root report addition. It covers 4913ea5bab0b90c728428fe1232f2dc9427ae2b3. The malformed Arabic label was local only. Application commit 0016d304d71d81fc2949d834552fc32cfa27c16b shares Arabic role names and retains مسؤول القضية for Lead.
+
+macOS arm64, Python 3.12.16. Node reproduced the unexpected colon before correction. Syntax and three role assertions passed afterward. Access workspace browser smoke and encrypted temporary Path setup/recovery passed (2/2). Existing deprecation warnings only. New unsigned test package 2.0.5 SHA-256 35ed4d3971b2086df7e450cda0dfeb3c4ced8a78c9aeff2571e550442e2d6bdb passed frozen checks, strict ad hoc signature verification, both plist checks, HTML comparison and isolated loopback. No repeat of prior full suites or security audits. No migration or authorization changes. Pending approved artwork, isolated Mac installation/Dock/login/upgrade, native Windows, broader fictional acceptance and human review. No main merge.
+
+```sh
+sed -n '10,3172p' static/index.html | node --check
+{ sed -n '13p;109,116p' static/index.html; echo "function cairoDateKey(){} function uiText(ar,en){return ar} require('node:assert/strict').deepEqual(['admin','associate','lead'].map(permissionName),['مسؤول المكتب','محامٍ مساعد','مسؤول القضية'])"; } | node
+TMPDIR=/private/tmp PYTHONPATH=/private/tmp/r11-browser-packages /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.browser.test_acceptance.BrowserAcceptanceTests.test_access_workspace tests.test_desktop_setup
+out=$(mktemp -d /private/tmp/lc-release-205.XXXXXXXX) && echo "$out" && PYINSTALLER_CONFIG_DIR=/private/tmp/lc-build-cache PYTHONPATH=/private/tmp/lc-freezer-bade4a6d8 /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m tools.build_standalone 2.0.5 "$out/LegalCopilot-Standalone-Test-2.0.5-arm64.pkg"
+set -e
+pkg=/private/tmp/lc-release-205.YE4NT47a/LegalCopilot-Standalone-Test-2.0.5-arm64.pkg
+shasum -a 256 "$pkg"
+directory=$(mktemp -d /private/tmp/phase2-205.XXXXXXXX)
+pkgutil --expand-full "$pkg" "$directory/package"
+app=$(find "$directory/package" -name 'Legal Copilot Standalone Test.app' -type d -print -quit)
+test -n "$app"
+codesign --verify --strict "$app"
+plutil -lint "$app/Contents/Info.plist" "$directory"/package/Payload/Library/LaunchAgents/*.plist
+server="$app/Contents/Resources/server"
+cmp static/index.html "$server/_internal/static/index.html"
+cd "$directory"
+env -i PATH=/usr/bin:/bin HOME="$directory" TMPDIR="$directory" "$server/LegalCopilot" --live-test
+```
