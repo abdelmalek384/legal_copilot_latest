@@ -273,3 +273,43 @@ cmp static/index.html "$server/_internal/static/index.html"
 cd "$directory"
 env -i PATH=/usr/bin:/bin HOME="$directory" TMPDIR="$directory" "$server/LegalCopilot" --live-test
 ```
+
+## R05 fictional Arabic evaluation and R02 build — 2026-12-24
+Application 637a49eae71a5fe1b4abe6d23010e04cd0ef72ec on feature/phase2-users-ui, macOS arm64 Python 3.12.16. Before correction four subtests failed. Two short courtesy variants missed, direct historical lookup returned undated knowledge and an impossible date returned 200. Updated app.py, docs/ANTIGRAVITY_PHASE2.md and tests/test_litigation_workflow.py. No schema or evidence flag changes.
+
+- E01–03 owner, firm_documents. Expected and received A17 from the reviewed fictional DOCX chunk with verified=false for three variants. Arabic ١٢٠٠ matched 1200. Larger, negative, decimal, changed hearing date and negated questions missed.
+- E04–06 and E10. Conversation A17 then 2026-01-05 matched the explicit subject. Contract B did not inherit A. Review withdrawal stopped reuse. Other firm owner and nonmember lawyer/junior denied reuse, history and original. Owner original bytes matched. Focused prior scope and ambiguous subject regressions passed.
+- E07–09. Empty verified_corpus abstained without sources. No LLM calls in the fictional conversation test. Explicit historical dates prevented direct and conversational reuse, invalid date returned 422. One mocked unsupported citation produced abstention and a citation warning. No external provider calls.
+- 12 focused tests and one research browser smoke passed. Node syntax passed. OpenAPI export included as_of. Unsigned 2.0.6 SHA-256 a1957db5efe3169085d79bb09090b42c04a43ab3531474450bc3e3401924a386 passed frozen tests, strict ad hoc signature, plists, HTML comparison and loopback. Deprecation warnings only. Full prior suites omitted. Next R08 manual workflows, approved artwork, isolated Mac installation and native Windows remain pending. Fictional evaluation provides no legal sign-off.
+
+```sh
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.test_litigation_workflow.LitigationWorkflowTests.test_fictional_contract_reuse
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.test_litigation_workflow.LitigationWorkflowTests.test_fictional_contract_reuse tests.test_litigation_workflow.LitigationWorkflowTests.test_review_queue_and_matter_reuse tests.test_litigation_workflow.LitigationWorkflowTests.test_arabic_scoped_research_scenarios tests.test_litigation_workflow.LitigationWorkflowTests.test_knowledge_review_reuse_and_evidence_change tests.test_research_prompt_injection_boundary
+sed -n '10,3172p' static/index.html | node --check && TMPDIR=/private/tmp PYTHONPATH=/private/tmp/r11-browser-packages /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.browser.test_acceptance.BrowserAcceptanceTests.test_research_scopes_keep_metadata_and_firm_documents_separate
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m tools.phase2_contracts | /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -c 'import json,sys; print([x["name"] for x in json.load(sys.stdin)["paths"]["/research/knowledge/reuse"]["get"]["parameters"]])'
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B - <<'PY'
+from unittest.mock import patch
+from tests.test_research_prompt_injection_boundary import ResearchPromptInjectionBoundaryTests, app
+t = ResearchPromptInjectionBoundaryTests()
+t.setUp()
+with patch.object(app, "search", return_value=[t.hit]), patch.object(app, "LLM", return_value="رقم العقد A17 [99].") as model:
+    result = app.ask(object(), "ما رقم العقد؟")
+    model.assert_called_once()
+    assert result["abstained"] and result["answer"] is None
+    print(result["message"])
+PY
+out=$(mktemp -d /private/tmp/lc-release-206.XXXXXXXX) && echo "$out" && PYINSTALLER_CONFIG_DIR=/private/tmp/lc-build-cache PYTHONPATH=/private/tmp/lc-freezer-bade4a6d8 /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m tools.build_standalone 2.0.6 "$out/LegalCopilot-Standalone-Test-2.0.6-arm64.pkg"
+set -e
+pkg=/private/tmp/lc-release-206.r8U6SPkR/LegalCopilot-Standalone-Test-2.0.6-arm64.pkg
+shasum -a 256 "$pkg"
+directory=$(mktemp -d /private/tmp/phase2-206.XXXXXXXX)
+pkgutil --expand-full "$pkg" "$directory/package"
+app=$(find "$directory/package" -name 'Legal Copilot Standalone Test.app' -type d -print -quit)
+test -n "$app"
+codesign --verify --strict "$app"
+plutil -lint "$app/Contents/Info.plist" "$directory"/package/Payload/Library/LaunchAgents/*.plist
+server="$app/Contents/Resources/server"
+cmp static/index.html "$server/_internal/static/index.html"
+cd "$directory"
+env -i PATH=/usr/bin:/bin HOME="$directory" TMPDIR="$directory" "$server/LegalCopilot" --live-test
+```
