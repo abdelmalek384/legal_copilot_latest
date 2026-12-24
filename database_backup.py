@@ -456,7 +456,14 @@ def _copy_s3_original_objects(
             select += ",purged_at"
         if has_purge_audit:
             select += ",purged_by_user_id,purge_reason"
-        rows = db.execute(f"SELECT {select} FROM original_file_objects ORDER BY object_id").fetchall()
+        cursor = db.execute(
+            f"SELECT {select} FROM original_file_objects ORDER BY object_id"
+        )
+        rows = cursor.fetchmany(_MAX_ORIGINAL_OBJECT_METADATA_ROWS + 1)
+        if len(rows) > _MAX_ORIGINAL_OBJECT_METADATA_ROWS:
+            raise DatabaseBundleError(
+                f"Firm {firm_id} has too many original-file metadata rows for backup"
+            )
     finally:
         db.close()
 
