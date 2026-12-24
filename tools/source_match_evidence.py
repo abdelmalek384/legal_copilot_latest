@@ -103,13 +103,13 @@ def load_source_match_evidence(connection, version_id, source_id):
         FROM legal_source_match_evidence e
         JOIN legal_document_versions v ON v.version_id=e.version_id
         JOIN legal_documents d ON d.document_id=v.document_id
-        JOIN legal_sources independent_source
+        LEFT JOIN legal_sources independent_source
           ON independent_source.source_id=e.independent_copy_source_id
-        WHERE e.version_id=? AND e.source_id=? AND d.source_id=e.source_id
+        WHERE e.version_id=?
         ORDER BY e.evidence_revision DESC, e.evidence_id DESC
         LIMIT 1
         """,
-        (version_id, source_id),
+        (version_id,),
     )
     row = cursor.fetchone()
     if row is None:
@@ -125,7 +125,8 @@ def load_source_match_evidence(connection, version_id, source_id):
     publication_date = record.get("publication_date")
     effective_date = record.get("effective_date")
     if (
-        record.get("registry_source_id") != source_id
+        record.get("source_id") != source_id
+        or record.get("registry_source_id") != source_id
         or record.get("registry_publication_date") != publication_date
         or record.get("registry_effective_date") != effective_date
         or not _valid_iso_date(publication_date)
