@@ -387,6 +387,14 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
         self.assertEqual(self._search(), [])
 
     def test_latest_mismatched_source_revision_supersedes_older_packet(self):
+        # Imported legacy corpora may lack the write-time trigger. Exercise the
+        # adapter's independent read-time boundary with that trigger disabled.
+        triggers = self.db.execute(
+            "SELECT name FROM sqlite_master WHERE type='trigger' "
+            "AND tbl_name='legal_source_match_evidence'"
+        ).fetchall()
+        for (trigger_name,) in triggers:
+            self.db.execute('DROP TRIGGER "' + trigger_name.replace('"', '""') + '"')
         # A newer evidence row for this version must invalidate the older packet
         # even when the newer row claims a different registered source identity.
         self.db.execute(
