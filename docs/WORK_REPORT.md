@@ -180,3 +180,27 @@ Strict SQL audit failed on both approved base and candidate with 6 unresolved ex
 
 ### Technical lead independent R11 checkpoint — 2026-12-23
 Fetched actual GitHub commits 9a23e2bc5c78e1811d188ceb6700ce52ebca2551 and 7346b469f2d03c2b55944c9f1894e4a081419091. Verified ancestry: R11 is one commit ahead of approved F08 base 1d463c57e7da82a0c950d43da009c6a108c3dd73, zero behind, 11 files. Read full access_policy.py (229 lines), firm migration 0037, R11 tests (221 lines), Antigravity handoff, and selected app.py guards/routes (user dependency, selected endpoint mapping, access endpoints, case membership, client filtering, write rechecks), reminder integration. Confirmed 204 named routes mapped in policy by test assertion (not independently executed), selected/assigned membership intersection, versioned recheck, audit immutability trigger, fail-closed newly invited users, admin self-edit restriction, role ceilings, snapshot/future selection, and signed-off only as source-level observations. Independent test execution not performed. The user-provided Codex report records 320 passed, 1 Windows skip, 0 failures in selected run; auth inventory zero missing; OpenAPI 97 paths/123 operations; baseline-matching strict SQL audit failure (6 unresolved,18 dynamic sites,0 unclassified). Outstanding: independent manual review of unresolved SQL and remaining routes/transactions, broader regression/stress checks, real UI and native Windows acceptance. Admin confidential limit deliberately narrows admin/confidential library permissions, not all case/finance access per contract; ensure UI explains this. R10 owner approved option 3 gold-L navy icon; integrate actual asset only after verified import, no placeholder. No main/frozen/application changes or merges in this checkpoint.
+
+### 2026-12-24 · Codex · R06 and R11 frontend
+
+The owner reassigned Antigravity’s UI work directly to Codex. Published feature/phase2-users-ui at 3fea617cd4fcb68dfea99f44c17dcff46cced690 from R11 backend 9a23e2bc5c78e1811d188ceb6700ce52ebca2551. No PR or main merge. Other implementation worktrees preserved.
+
+- static/index.html connects administration, invitations, roles, assignments, permission preview and history, litigation stages, hearings, meetings, agenda export, document library and research settings and review to existing APIs. Permission checks filter navigation and actions. The server remains authoritative. Preview uses its own endpoint.
+- static/design-tokens.css updates sign-in, collapsible navigation, access controls and responsive research layout. static/ar-ui-review.json adds pending Arabic review entries.
+- tests/browser/test_acceptance.py adds access, library, offline configuration and litigation workflows. Updated existing selectors for grouped matter tabs, scope buttons, settings panels and the evidence inspector. The export fixture now targets the synthetic firm’s scoped loopback rate bucket. tests/test_firm_data_export_frontend_contract.py requires both administration and confidential access.
+
+Local validation on Darwin arm64, Python 3.12.16, headless installed Chrome and fictional data. The temporary Playwright sitecustomize.py selects channel="chrome" for BrowserType.launch. No application requests were mocked for the new workflows. The project’s axe bundle and diagnostic screenshots were moved outside the worktree after tests.
+
+```zsh
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m pip install --target /private/tmp/r11-browser-packages -r requirements-browser.txt
+npm install --prefix .ci/axe --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+/private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.test_access_management tests.test_frontend_ux_contract tests.test_first_run_wizard_frontend_contract tests.test_firm_data_export_frontend_contract tests.test_phase2_handoff tests.test_subscription_audit_frontend_contract tests.test_platform_pilot_metrics_frontend_contract tests.test_product_feedback_frontend_contract
+TMPDIR=/private/tmp PYTHONPATH=/private/tmp/r11-browser-packages /private/tmp/legal-copilot-litigation-workflow/.venv-phase2/bin/python -B -m unittest tests.browser.test_acceptance.BrowserAcceptanceTests >/private/tmp/r11-nine.log 2>&1
+sed -n '/^<script>$/,/^<\/script>$/p' static/index.html | sed '1d;$d' | node --check
+git diff --check
+git diff --cached --check
+```
+
+Initial archived R11 baseline ran 21 browser tests with 6 failures and 9 errors, including a missing axe bundle. An intermediate sidebar preference race also caused hidden navigation in later tests. Serialized preference saves and verified both persisted states. Final browser run passed 24/24 in 29.609s including accessibility, mobile and desktop, canceled preview, persisted permissions, restricted lawyer denial, two stages and preserved adjournment history. Targeted tests passed 250/250 in 6.251s. JavaScript syntax and diff checks passed.
+
+No backend, schema or legal evidence edits. The existing R11 migrations are required. R08 remains open for independent security and SQL review, native packaged testing and owner acceptance. No full repository suite, hosted CI, live SMTP or external AI calls. Native Arabic copy review remains pending. R10 option 3 artwork was unavailable in the fetched tree. No substitute added. Next step is integrated review against this branch.
