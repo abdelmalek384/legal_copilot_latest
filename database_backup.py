@@ -38,6 +38,8 @@ _OBJECT_ID = re.compile(r"^[0-9a-f]{32}\.blob$")
 _FIRM_OBJECT_DIR = re.compile(r"^firm-[1-9][0-9]*$")
 _MAX_ARCHIVE_BYTES = 8 * 1024 * 1024 * 1024
 _MAX_ENTRIES = 2048
+_MAX_LOCAL_ORIGINAL_OBJECTS = 1_000_000
+_MAX_LOCAL_OBJECT_NAMESPACES = 1_000
 # Fernet adds a 57-byte envelope and up to 16 bytes of block padding before base64 encoding.
 _MAX_ENCRYPTED_BUNDLE_BYTES = ((_MAX_ARCHIVE_BYTES + 73 + 2) // 3) * 4
 
@@ -552,6 +554,8 @@ def _scan_original_object_root(object_root: Path) -> set[str]:
         raise DatabaseBundleError("Original-object storage root must be a real directory")
 
     found: set[str] = set()
+    namespace_count = 0
+    object_count = 0
     if (
         os.name != "nt"
         and getattr(os, "O_DIRECTORY", 0)
@@ -576,6 +580,9 @@ def _scan_original_object_root(object_root: Path) -> set[str]:
                 raise DatabaseBundleError("Original-object storage root changed during inventory")
             with os.scandir(root_fd) as namespaces:
                 for namespace in namespaces:
+                    namespace_count += 1
+                    if namespace_count > _MAX_LOCAL_OBJECT_NAMESPACES:
+                        raise DatabaseBundleError("Original-object storage contains too many firm namespaces")
                     namespace_info = os.stat(
                         namespace.name, dir_fd=root_fd, follow_symlinks=False
                     )
@@ -597,6 +604,9 @@ def _scan_original_object_root(object_root: Path) -> set[str]:
                             raise DatabaseBundleError("Original-object namespace changed during inventory")
                         with os.scandir(namespace_fd) as objects:
                             for item in objects:
+                                object_count += 1
+                                if object_count > _MAX_LOCAL_ORIGINAL_OBJECTS:
+                                    raise DatabaseBundleError("Original-object storage inventory exceeds the configured object limit")
                                 item_info = os.stat(
                                     item.name, dir_fd=namespace_fd, follow_symlinks=False
                                 )

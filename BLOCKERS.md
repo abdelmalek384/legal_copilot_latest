@@ -193,3 +193,11 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+
+## AI-2 local backup inventory bound — 2026-12-25
+
+- Local original-object root scanning now enforces a 1,000-namespace ceiling and a 1,000,000-object ceiling while enumerating through pinned no-follow directory descriptors. The scanner aborts immediately on limit-plus-one and never returns a partial set.
+- Added synthetic exact-limit, object-overflow, and namespace-overflow regressions in `tests/test_database_backup_bundle.py`.
+- Source and test changes are committed on `ai2/bound-local-object-inventory-20261225`. Repository tests, local syscall harness, browser/device tests, and backup/restore acceptance were not run in this environment. GitHub Actions were not used.
+- This bounds the scanner's retained object set; it does not establish a complete backup/restore acceptance result. The separate restore manifest, archive, provider, and cross-tenant gates remain open.
