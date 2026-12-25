@@ -168,6 +168,53 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         )
         restored_runtime.close_current_thread()
 
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    def test_original_object_inventory_accepts_exact_configured_limit(self):
+        from unittest.mock import patch
+        from database_backup import _scan_original_object_root
+
+        object_root = self.root / "bounded-object-root"
+        namespace = object_root / "firm-1"
+        namespace.mkdir(parents=True)
+        for index in range(2):
+            (namespace / (f"{index:032x}" + ".blob")).write_bytes(b"x")
+
+        with patch("database_backup._MAX_LOCAL_ORIGINAL_OBJECTS", 2):
+            self.assertEqual(
+                _scan_original_object_root(object_root),
+                {f"firm-1/{index:032x}.blob" for index in range(2)},
+            )
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    def test_original_object_inventory_rejects_limit_plus_one(self):
+        from unittest.mock import patch
+        from database_backup import _scan_original_object_root
+
+        object_root = self.root / "overflow-object-root"
+        namespace = object_root / "firm-1"
+        namespace.mkdir(parents=True)
+        for index in range(3):
+            (namespace / (f"{index:032x}" + ".blob")).write_bytes(b"x")
+
+        with patch("database_backup._MAX_LOCAL_ORIGINAL_OBJECTS", 2):
+            with self.assertRaisesRegex(DatabaseBundleError, "configured object limit"):
+                _scan_original_object_root(object_root)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
+    def test_original_object_inventory_rejects_namespace_limit_plus_one(self):
+        from unittest.mock import patch
+        from database_backup import _scan_original_object_root
+
+        object_root = self.root / "namespace-overflow-root"
+        object_root.mkdir()
+        for firm_id in range(1, 3):
+            (object_root / f"firm-{firm_id}").mkdir()
+
+        with patch("database_backup._MAX_LOCAL_OBJECT_NAMESPACES", 1):
+            with self.assertRaisesRegex(DatabaseBundleError, "too many firm namespaces"):
+                _scan_original_object_root(object_root)
+
     @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux syscalls")
     def test_original_object_inventory_rejects_dangling_and_nested_symlinks(self):
         from database_backup import _scan_original_object_root
