@@ -5,6 +5,21 @@ from tests.invoice_test_support import InvoiceTestSupport
 
 
 class InvoiceCoreRouteTests(InvoiceTestSupport, unittest.TestCase):
+    def test_discount_is_exact_and_invalid_edit_rolls_back(self):
+        payload = {"lines": [{"description": "Expense", "unit_price_piasters": 1201}],
+                   "discount_piasters": 102}
+        result = self.mutate(self.client_a, "post", f"/cases/{self.case_id}/invoices", json=payload)
+        self.assertEqual(result.status_code, 200, result.text)
+        record = result.json()
+        self.assertEqual((record["subtotal_piasters"], record["total_piasters"]), (1201, 1099))
+        path = f"/invoices/{record['id']}"
+        for amount in (1202, -1, 1.5, True):
+            payload["discount_piasters"] = amount
+            self.assertEqual(self.mutate(self.client_a, "put", path, json=payload).status_code, 422)
+        self.assertEqual(self.client_a.get(path).json()["total_piasters"], 1099)
+        payload["discount_piasters"] = 1
+        self.assertEqual(self.mutate(self.client_a, "put", path, json=payload).json()["total_piasters"], 1200)
+
     def test_create_draft_calculates_exact_piasters_and_snapshots_client(self):
         response = self.create_draft()
         self.assertEqual(response.status_code, 200, response.text)

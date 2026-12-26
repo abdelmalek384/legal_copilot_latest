@@ -2,13 +2,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Legal for Today | إعداد المكتب</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eff3f8;color:#14284b;font:16px/1.55 system-ui}
+*{box-sizing:border-box}body{margin:0;background:#F5F8FC;color:#14284b;font:16px/1.55 system-ui}
 main{width:min(94%,32rem);margin:5vh auto;padding:clamp(18px,5vw,34px);background:white;border-radius:22px;box-shadow:0 16px 48px #14284b18}
 header,nav{display:flex;align-items:center;gap:12px}header select{margin-inline-start:auto;width:auto}
 h1{font-size:1.55rem;margin:.7em 0 .25em}p,small{color:#45607a}label{display:block;margin:12px 0}
-input,select,button{font:inherit;border:1px solid #afbece;border-radius:9px;padding:10px;width:100%;background:white;color:inherit}
+input,select,button{font:inherit;border:1px solid #B8CCFA;border-radius:9px;padding:10px;width:100%;background:white;color:inherit}
 input[type=checkbox]{width:auto}button{cursor:pointer}button.primary{background:#14284b;color:white;border:0}
-progress{width:100%;accent-color:#16716c;margin-top:22px}button.link{border:none;color:#11635f;margin-top:8px}
+progress{width:100%;accent-color:#14284B;margin-top:22px}button.link{border:none;color:#244E92;margin-top:8px}
 #result{color:#913510;overflow-wrap:anywhere;white-space:pre-line}button:disabled{opacity:.6}
 </style>
 <main><header><img width="56" height="56" src="data:image/png;base64,ICON_DATA" alt=""><strong>Legal for Today</strong>
@@ -52,7 +52,7 @@ function render(){
  else if(!fresh&&!manage&&mode!=='unlock')field('root',t('مجلد المكتب إن لم يكن الافتراضي','Office folder if different from default'),'text',false);
  field('phrase',t('عبارة الاسترداد • 12 حرفاً على الأقل، مختلفة عن كلمة المرور','Recovery phrase • 12+ characters, different from password'),'password');
  if(fresh){field('confirm',t('تأكيد العبارة','Confirm phrase'),'password');
- field('safe',t('سأحفظ العبارة ونسخة منفصلة من recovery.lck في مكان آمن','I will keep the phrase and a separate copy of recovery.lck safe'),'checkbox')}
+ field('safe',t('سأحفظ العبارة ونسخة من ملف recovery.lck الموجود في مجلد LegalCopilotPreview داخل مجلد المستخدم بمكان منفصل وآمن','I will keep the phrase and a separate copy of recovery.lck safe. The file is in LegalCopilotPreview in my home folder.'),'checkbox')}
  if(!manage)field('remember',t('حفظ عبارة الاسترداد بحماية الجهاز وفتح شاشة الدخول تلقائياً','Save the recovery phrase with device protection and open sign-in automatically'),'checkbox',false);
  }
  if(!step&&(fresh||mode==='unlock'))link(t('لدي مكتب بالفعل','I already have an office'),'open');
@@ -71,7 +71,12 @@ form.onsubmit=async event=>{
  }
  $('next').disabled=true;out.textContent=t('جارٍ التحقق…','Checking…');
  try{const r=await fetch('/',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Setup':key},body:JSON.stringify(body)});
- out.textContent=await r.text();if(r.ok){form.hidden=true;$('links').replaceChildren();for(const el of Object.values(inputs))el.value=''}}
+ out.textContent=await r.text();if(r.ok){form.hidden=true;$('links').replaceChildren();for(const el of Object.values(inputs))el.value='';
+ if(r.headers.get('X-Open-Office')==='yes'){
+  const check=await fetch('/',{cache:'no-store',signal:AbortSignal.timeout(45000)});
+  if(!check.ok)throw Error();
+  location.replace('/');
+ }}}
  catch{out.textContent=t('انتهت الجلسة. أعد تشغيل التطبيق','Session expired. Restart the application.')}
  finally{$('next').disabled=false}
 };

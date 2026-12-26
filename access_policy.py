@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # Audited endpoint names. Compound actions require every permission.
 ROUTES = {}
 for line in """account = my_access mfa_confirm mfa_disable mfa_enroll mfa_reenroll mfa_rotate_recovery_codes mfa_verify change_password logout current_session switch_firm accept_invitation_existing_identity get_reminder_preferences put_reminder_preferences
-admin = set_admin_limits read_access preview_access write_access access_catalog access_history list_firm_answer_corrections review_answer_correction list_firm_product_feedback review_product_feedback get_research_config put_research_config test_research_config get_firm_security_policy put_firm_security_policy case_deletion_audit security_events export_security_events_csv get_firm_billing submit_subscription_payment start_firm_subscription_trial export_firm_data_zip get_firm_profile update_firm_profile list_firm_invitations create_firm_invitation revoke_firm_invitation law_import legal_review_catalog legal_review_coverage legal_review_queue legal_review_events create_legal_review_event add_existing_user_membership list_platform_payment_submissions approve_subscription_payment reject_subscription_payment platform_pilot_metrics export_platform_pilot_metrics setup_first_run setup_health send_setup_test_reminder users create_user disable_user enable_user update_firm_member_role list_firm_answer_ratings export_firm_answer_ratings_csv add_member remove_member put_deadline_holidays
+admin = desktop_maintenance set_admin_limits read_access preview_access write_access access_catalog access_history list_firm_answer_corrections review_answer_correction list_firm_product_feedback review_product_feedback get_research_config put_research_config test_research_config get_firm_security_policy put_firm_security_policy case_deletion_audit security_events export_security_events_csv get_firm_billing submit_subscription_payment start_firm_subscription_trial export_firm_data_zip get_firm_profile update_firm_profile list_firm_invitations create_firm_invitation revoke_firm_invitation law_import legal_review_catalog legal_review_coverage legal_review_queue legal_review_events create_legal_review_event add_existing_user_membership list_platform_payment_submissions approve_subscription_payment reject_subscription_payment platform_pilot_metrics export_platform_pilot_metrics setup_first_run setup_health send_setup_test_reminder users create_user disable_user enable_user update_firm_member_role list_firm_answer_ratings export_firm_answer_ratings_csv add_member remove_member put_deadline_holidays
 cases.view = cases search_cases case list_litigation_stages list_case_communications
 cases.create clients.view = new_case
 admin = import_cases_csv
@@ -91,7 +91,7 @@ def enforce_admin(c, u, name):
     u["_confidential"] = confidential
     if not administration and "admin" in ROUTES.get(name, {"admin"}):
         raise HTTPException(403, "Administration restricted")
-    if not confidential and name in {"export_firm_data_zip", "library_history", "update_firm_member_role", "set_admin_limits"}:
+    if not confidential and name in {"desktop_maintenance", "export_firm_data_zip", "library_history", "update_firm_member_role", "set_admin_limits"}:
         raise HTTPException(403, "Confidential access restricted")
 
 

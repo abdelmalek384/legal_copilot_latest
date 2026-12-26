@@ -131,7 +131,15 @@ class SetupHandler(BaseHTTPRequestHandler):
             return self.reply(422, "تعذرت العملية. تحقق من البيانات والمسار وعبارة الاسترداد. Check the details, path and recovery phrase.")
         self.server.selection = selection
         self.server.done = True
-        self.reply(200, message)
+        if selection and self.server.handoff:
+            self.send_response(200)
+            self.send_header("X-Open-Office", "yes")
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(message.encode())
+        else:
+            self.reply(200, message)
 
 
 class SetupServer(TCPServer):
@@ -145,6 +153,7 @@ class SetupServer(TCPServer):
         self.authority = f"127.0.0.1:{self.server_address[1]}"
         self.token = secrets.token_urlsafe(32)
         self.lease = ExitStack()
+        self.handoff = False
         self.done = False
         self.selection = None
         self.timeout = 1
@@ -164,6 +173,7 @@ def run_setup(lease=None, *, mode="new", root=None, language="ar"):
     if os.getenv("COPILOT_ENV", "development").strip().lower() != "development" or os.getenv("COPILOT_DB"):
         raise SystemExit("Preview only")
     with SetupServer(mode, root, language) as server:
+        server.handoff = lease is not None
         if not webbrowser.open("http://" + server.authority + "/#" + server.token):
             raise RuntimeError("Browser unavailable")
         deadline = time.monotonic() + 600
@@ -171,6 +181,9 @@ def run_setup(lease=None, *, mode="new", root=None, language="ar"):
             server.handle_request()
         if lease is not None:
             lease.enter_context(server.lease.pop_all())
+            if server.selection:
+                # Keep the authorized loopback port bound until Uvicorn takes over.
+                lease.desktop_socket = lease.enter_context(server.socket.dup())
         return (*server.selection, server.language) if server.selection else None
 
 def startup(lease, recovery=False):

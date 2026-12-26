@@ -3,7 +3,7 @@
 SetupIconFile=LegalForToday.ico
 UninstallDisplayIcon={app}\LegalCopilot.exe
 AppId=LegalCopilotStandaloneTest
-AppName=Legal Copilot Standalone Test
+AppName=Legal for Today
 AppVersion={#Version}
 DefaultDirName={localappdata}\Programs\LegalCopilotStandaloneTest
 PrivilegesRequired=lowest
@@ -18,8 +18,8 @@ Source: "{#Payload}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs
 Name: "login"; Description: "Open Legal for Today and the browser at sign-in"; Flags: unchecked
 [Icons]
 Name: "{userprograms}\Legal for Today Recovery"; Filename: "{app}\LegalCopilot.exe"; Parameters: "--recover"
-Name: "{userprograms}\Legal Copilot Standalone Test"; Filename: "{app}\LegalCopilot.exe"; IconFilename: "{app}\LegalCopilot.exe"; IconIndex: 0
-Name: "{userstartup}\Legal Copilot Standalone Test"; Filename: "{app}\LegalCopilot.exe"; IconFilename: "{app}\LegalCopilot.exe"; IconIndex: 0; Tasks: login
+Name: "{userprograms}\Legal for Today"; Filename: "{app}\LegalCopilot.exe"; IconFilename: "{app}\LegalCopilot.exe"; IconIndex: 0
+Name: "{userstartup}\Legal for Today"; Filename: "{app}\LegalCopilot.exe"; IconFilename: "{app}\LegalCopilot.exe"; IconIndex: 0; Tasks: login
 [Run]
 Filename: "{app}\LegalCopilot.exe"; Description: "Open local office"; Flags: postinstall nowait skipifsilent
 [Code]

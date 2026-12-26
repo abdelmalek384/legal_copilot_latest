@@ -53,10 +53,10 @@ def check():
         page.check("[name=safe]")
         page.check("[name=remember]")
         page.click("#next")
-        page.locator("#setup").wait_for(state="hidden")
+        page.wait_for_selector("input[type=email]", timeout=20000)
         assert phrase.encode() not in desktop_profile.profile().read_bytes()
-        home_url = urls.get(timeout=12)
-        page.goto(home_url)
+        home_url = page.url
+        assert urls.empty() and len(page.context.pages)==1
         page.wait_for_selector('input[type=email]')
         assert page.locator('html').get_attribute('lang') == 'en'
         print("First launch and English sign-in passed", flush=True)

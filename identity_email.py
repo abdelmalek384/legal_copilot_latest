@@ -15,7 +15,7 @@ class IdentityEmailError(RuntimeError):
     """Raised when secure identity-email delivery is unavailable."""
 
 
-def send_identity_email(recipient: str, subject: str, body: str) -> None:
+def send_identity_email(recipient: str, subject: str, body: str, *, desktop_sender=None) -> None:
     recipient = str(recipient).strip()
     if not recipient or any(char in recipient for char in "\r\n"):
         raise IdentityEmailError("recipient address is invalid")
@@ -23,6 +23,9 @@ def send_identity_email(recipient: str, subject: str, body: str) -> None:
         raise IdentityEmailError("message subject is invalid")
     host = os.environ.get("COPILOT_EMAIL_SMTP_HOST", "").strip()
     sender = os.environ.get("COPILOT_EMAIL_FROM", "").strip()
+    if desktop_sender is not None:
+        # Fixed, certificate-validated relay. No caller-supplied host or process-wide credentials.
+        host, sender = "smtp.gmail.com", desktop_sender.address
     if not host or not sender or any(char in sender for char in "\r\n"):
         raise IdentityEmailError("SMTP host and sender must be configured")
     try:
@@ -39,6 +42,9 @@ def send_identity_email(recipient: str, subject: str, body: str) -> None:
         raise IdentityEmailError("unencrypted SMTP is disabled in production")
     username = os.environ.get("COPILOT_EMAIL_SMTP_USERNAME", "").strip()
     password = os.environ.get("COPILOT_EMAIL_SMTP_PASSWORD", "")
+    if desktop_sender is not None:
+        port, security = 465, "ssl"
+        username, password = sender, desktop_sender.app_password.get_secret_value()
     if bool(username) != bool(password):
         raise IdentityEmailError("SMTP username and password must be configured together")
 

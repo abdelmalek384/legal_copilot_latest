@@ -2478,7 +2478,7 @@ def ask(c, q, case_id=None, firm_id=1, as_of=None, conversation_context=None, sc
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator
 
 MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024  # 15 MB upload cap plus multipart overhead
 
@@ -2586,7 +2586,7 @@ class RequestBodyLimitMiddleware:
         await send({"type": "http.response.body", "body": body})
 
 
-app = FastAPI(title="Legal Copilot MVP", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Legal for Today MVP", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.on_event("startup")
@@ -3036,7 +3036,13 @@ class ExistingMembershipIn(BaseModel):
     email: str = Field(min_length=3, max_length=200)
     role: str = Field(pattern=r"^(lawyer|junior)$")
 
+class DesktopInvitationSender(BaseModel):
+    address: str = Field(max_length=200, pattern=r"^[a-zA-Z0-9._+-]+@gmail[.]com$")
+    app_password: SecretStr = Field(min_length=16, max_length=16)
+
+
 class InvitationCreateIn(BaseModel):
+    desktop_sender: DesktopInvitationSender | None = Field(None, exclude=True, repr=False)
     email: str = Field(min_length=3, max_length=200)
     role: str = Field(pattern=r"^(lawyer|junior)$")
 
@@ -3274,6 +3280,7 @@ class InvoiceLineIn(BaseModel):
 
 
 class InvoiceDraftIn(BaseModel):
+    discount_piasters: int = Field(0, strict=True, ge=0, le=1_000_000_000_000)
     description: str = Field("", max_length=2000)
     due_date: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     lines: list[InvoiceLineIn] = Field(min_length=1, max_length=30)
@@ -4420,7 +4427,7 @@ def home(request: Request):
     pwa_head = (
         '<meta name="theme-color" content="#14284B">'
         '<meta name="apple-mobile-web-app-capable" content="yes">'
-        '<meta name="apple-mobile-web-app-title" content="المساعد القانوني">'
+        '<meta name="apple-mobile-web-app-title" content="Legal for Today">'
         '<meta name="apple-mobile-web-app-status-bar-style" content="default">'
         '<link rel="manifest" href="/manifest.webmanifest">'
         '<link rel="icon" href="/app-icon.svg" type="image/svg+xml">'
@@ -6020,9 +6027,9 @@ def _send_identity_link(recipient: str, *, purpose: str, token: str) -> None:
     base = _identity_public_base_url()
     if purpose == "invitation":
         link = base + "/invite/accept#token=" + quote(token, safe="")
-        subject = "Your Legal Copilot firm invitation"
+        subject = "Your Legal for Today firm invitation"
         body = (
-            "A firm administrator invited you to join Legal Copilot.\n\n"
+            "A firm administrator invited you to join Legal for Today.\n\n"
             "Open the following link to accept the invitation. The one-time token is kept "
             "in the URL fragment and is not sent to the web server as part of the request URL:\n"
             + link + "\n\n"
@@ -6030,9 +6037,9 @@ def _send_identity_link(recipient: str, *, purpose: str, token: str) -> None:
         )
     else:
         link = base + "/account/recovery#token=" + quote(token, safe="")
-        subject = "Reset your Legal Copilot password"
+        subject = "Reset your Legal for Today password"
         body = (
-            "A password recovery was requested for your Legal Copilot account.\n\n"
+            "A password recovery was requested for your Legal for Today account.\n\n"
             "Open the following link to set a new password. The one-time token is kept "
             "in the URL fragment and is not sent to the web server as part of the request URL:\n"
             + link + "\n\n"
@@ -6418,6 +6425,8 @@ def create_firm_invitation(b: InvitationCreateIn, u: dict = Depends(user)):
     if not _separate_runtime_enabled():
         raise HTTPException(404, "invitations are available only in separate-database mode")
     require_admin(u)
+    if b.desktop_sender is not None and not _desktop_office:
+        raise HTTPException(403, "desktop delivery unavailable")
     email_display = b.email.strip()
     email_normalized = normalize_email(email_display)
     if "@" not in email_normalized or "." not in email_normalized.rsplit("@", 1)[-1]:
@@ -6482,7 +6491,16 @@ def create_firm_invitation(b: InvitationCreateIn, u: dict = Depends(user)):
         raise HTTPException(503, "invitation was not committed") from exc
 
     try:
-        _send_identity_link(email_display, purpose="invitation", token=token)
+        if b.desktop_sender is not None:
+            send_identity_email(
+                email_display, "Legal for Today | دعوة إلى المكتب",
+                "On the office computer, choose Accept invitation at sign-in. "
+                "This single-use code expires in 24 hours. Do not share it.\n"
+                "على جهاز المكتب اختر قبول الدعوة عند تسجيل الدخول. الرمز صالح ليوم واحد ولا تشاركه مع أحد.\n\n"
+                + token, desktop_sender=b.desktop_sender,
+            )
+        else:
+            _send_identity_link(email_display, purpose="invitation", token=token)
     except (IdentityEmailError, ValueError):
         try:
             control.execute("BEGIN IMMEDIATE")
@@ -7424,7 +7442,7 @@ def export_calendar(u: dict = Depends(user)):
                                  "Hearing: " + (item.get("title") or item.get("note") or "Court hearing"),
                                  "Case: " + (item.get("title") or "")))
 
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Legal Copilot//Case Calendar//EN",
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Legal for Today//Case Calendar//EN",
              "CALSCALE:GREGORIAN", "METHOD:PUBLISH"] + events + ["END:VCALENDAR"]
     return Response(
         content="\r\n".join(lines) + "\r\n",
@@ -9253,6 +9271,7 @@ def _invoice_record(c, row):
     result = dict(row)
     result.update({
         "lines": lines, "payments": payments, "events": events,
+        "discount_piasters": int(row["subtotal_piasters"]) - total,
         "paid_piasters": paid, "balance_piasters": balance,
         "payment_state": payment_state, "as_of_date": as_of,
     })
@@ -9300,10 +9319,13 @@ def create_invoice(cid: int, b: InvoiceDraftIn, u: dict = Depends(user)):
         (cid, case["client"] or "", case["title"] or "", b.description.strip(),
          b.due_date, u["id"]),
     ).lastrowid
-    total = _invoice_write_lines(c, invoice_id, b.lines)
+    subtotal = _invoice_write_lines(c, invoice_id, b.lines)
+    if b.discount_piasters > subtotal:
+        raise HTTPException(422, "discount exceeds subtotal")
+    total = subtotal - b.discount_piasters
     c.execute("UPDATE invoices SET subtotal_piasters=?,total_piasters=? WHERE id=?",
-              (total, total, invoice_id))
-    _invoice_event(c, invoice_id, int(u["id"]), "created", {"line_count": len(b.lines)})
+              (subtotal, total, invoice_id))
+    _invoice_event(c, invoice_id, int(u["id"]), "created", {"line_count": len(b.lines), "discount_piasters": b.discount_piasters})
     c.commit()
     row = c.execute("SELECT * FROM invoices WHERE id=?", (invoice_id,)).fetchone()
     return _invoice_record(c, row)
@@ -9428,13 +9450,16 @@ def update_invoice(invoice_id: int, b: InvoiceDraftIn, u: dict = Depends(user)):
     if row["status"] != "draft":
         raise HTTPException(409, "only draft invoices can be edited")
     c.execute("DELETE FROM invoice_lines WHERE invoice_id=?", (invoice_id,))
-    total = _invoice_write_lines(c, invoice_id, b.lines)
+    subtotal = _invoice_write_lines(c, invoice_id, b.lines)
+    if b.discount_piasters > subtotal:
+        raise HTTPException(422, "discount exceeds subtotal")
+    total = subtotal - b.discount_piasters
     c.execute(
         "UPDATE invoices SET description=?,due_date=?,subtotal_piasters=?,total_piasters=? "
         "WHERE id=? AND status='draft'",
-        (b.description.strip(), b.due_date, total, total, invoice_id),
+        (b.description.strip(), b.due_date, subtotal, total, invoice_id),
     )
-    _invoice_event(c, invoice_id, int(u["id"]), "draft_updated", {"line_count": len(b.lines)})
+    _invoice_event(c, invoice_id, int(u["id"]), "draft_updated", {"line_count": len(b.lines), "discount_piasters": b.discount_piasters})
     c.commit()
     return _invoice_record(c, c.execute("SELECT * FROM invoices WHERE id=?", (invoice_id,)).fetchone())
 
@@ -9682,7 +9707,9 @@ table{{width:100%;border-collapse:collapse;margin:18px 0}}th,td{{border:1px soli
 <div>العميل: {esc(str(data["client_name_snapshot"]))}</div><div>القضية: {esc(str(data["case_title_snapshot"]))}</div>
 <div>تاريخ الإصدار: {esc(str(data["issue_date"] or "—"))}</div><div>تاريخ الاستحقاق: {esc(str(data["due_date"] or "—"))}</div></div>
 <p>{esc(str(data["description"]))}</p><table><thead><tr><th>البيان</th><th>الكمية</th><th>سعر الوحدة (جنيه)</th><th>الإجمالي (جنيه)</th></tr></thead>
-<tbody>{line_rows}</tbody></table><div class="total">الإجمالي: {data["total_piasters"] // 100}.{data["total_piasters"] % 100:02d} ج.م</div>
+<tbody>{line_rows}</tbody></table>
+<div>الخصم: {data["discount_piasters"] // 100}.{data["discount_piasters"] % 100:02d} ج.م</div>
+<div class="total">الإجمالي: {data["total_piasters"] // 100}.{data["total_piasters"] % 100:02d} ج.م</div>
 <div>المدفوع: {data["paid_piasters"] // 100}.{data["paid_piasters"] % 100:02d} ج.م</div>
 <div>المتبقي: {data["balance_piasters"] // 100}.{data["balance_piasters"] % 100:02d} ج.م</div>
 <h2>سجل المدفوعات</h2><table><thead><tr><th>التاريخ</th><th>الطريقة</th><th>المبلغ (جنيه)</th><th>المرجع</th></tr></thead><tbody>{payment_rows}</tbody></table>

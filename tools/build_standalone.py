@@ -14,7 +14,7 @@ from tools.package_managed_client import validate
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "packaging" / "standalone"
 ICON = SOURCES / "LegalForToday.ico"
-TITLE = "Legal Copilot Standalone Test"
+TITLE = "Legal for Today"
 ID = "app.legalcopilot.standalone.test"
 
 
@@ -98,7 +98,7 @@ def mac_package(work, payload, version):
     guard = scripts/"preinstall"
     guard.write_text(f"""#!/bin/sh
 set -eu
-if /usr/bin/pgrep -f '/Applications/{TITLE}.app/Contents/' >/dev/null; then exit 1; fi
+if /usr/bin/pgrep -f '/Applications/({TITLE}|Legal Copilot Standalone Test).app/Contents/' >/dev/null; then exit 1; fi
 if /usr/sbin/pkgutil --pkg-info {ID} >/dev/null 2>&1; then
     old=$(/usr/sbin/pkgutil --pkg-info {ID} | /usr/bin/awk '/^version:/ {{print $2}}')
     /usr/bin/awk -v a="$old" -v b="{version}" 'BEGIN {{

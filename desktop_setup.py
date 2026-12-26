@@ -91,7 +91,7 @@ def configure(root, password):
     return app.app
 
 
-def launch(root, password, *, on_ready=None, language="ar"):
+def launch(root, password, *, on_ready=None, language="ar", listener=None):
     import threading
     import webbrowser
     import uvicorn
@@ -109,7 +109,9 @@ def launch(root, password, *, on_ready=None, language="ar"):
             if server.started:
                 port = server.servers[0].sockets[0].getsockname()[1]
                 url = f"http://127.0.0.1:{port}/"
-                if on_ready is None:
+                if listener is not None:
+                    opened.set()
+                elif on_ready is None:
                     try:
                         if not webbrowser.open(url):
                             return
@@ -124,7 +126,7 @@ def launch(root, password, *, on_ready=None, language="ar"):
             time.sleep(.1)
         server.should_exit = True
     threading.Thread(target=open_when_ready, daemon=True).start()
-    server.run()
+    server.run(sockets=[listener] if listener is not None else None)
     if not opened.is_set():
         raise RuntimeError("Local office did not start")
     return server.maintenance
@@ -143,7 +145,7 @@ def main():
             if not selection:
                 return
             root, phrase, language = selection
-            maintenance = launch(root, phrase, language=language)
+            maintenance = launch(root, phrase, language=language, listener=getattr(lease, "desktop_socket", None))
     except BlockingIOError:
         notify("المكتب مفتوح بالفعل. أغلقه ثم أعد المحاولة.\nOffice already running. Quit it before trying again.")
         return
