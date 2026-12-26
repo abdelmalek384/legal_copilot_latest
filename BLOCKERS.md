@@ -193,3 +193,10 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+
+## AI-2 restore manifest memory bound — 2026-12-26
+
+- Restore ZIP preflight now rejects a `manifest.json` member larger than 4 MiB (and rejects a directory at that exact path) before archive extraction or JSON decoding. This bounds the manifest object and tenant/file inventory parsed into memory; the existing 2,048-entry and 8 GiB expanded-archive limits remain in force.
+- Added synthetic exact-limit and limit-plus-one regressions against `_safe_archive_members`; repository tests have not been executed.
+- Dedicated branch: `ai2/bound-restore-manifest-size-20261226`. No GitHub Actions, AWS/S3 calls, browser/device tests, production operations, or restore drill were performed. Pilot remains NOT READY.
