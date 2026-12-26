@@ -16,6 +16,9 @@ for stylesheet in re.findall(r'<link\\b[^>]*href=["\\'](/static/[^"\\']+\\.css)(
 
 
 class WorkspaceLayoutRegressionTests(unittest.TestCase):
+    def test_layout_contract_includes_the_linked_stylesheet(self):
+        self.assertIn('href="/static/design-tokens.css"', HTML)
+        self.assertIn('grid-template-columns:minmax(225px,245px) minmax(0,1fr) minmax(160px,180px)!important;', HTML)
     def test_main_content_uses_available_desktop_width(self):
         self.assertIn('#main:has(.research-layout){width:auto!important;flex:1 1 0%!important;min-width:0!important;max-width:none!important', HTML)
 
