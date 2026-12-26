@@ -938,5 +938,103 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
             S3PrivateObjectStore(self.client, "private-matter-files", "")
 
 
+class S3ReconciliationCliFailureTests(unittest.TestCase):
+    def _invoke(self, argv, env, runtime_failure=None, boto3_missing=False):
+        import os
+        import sys
+        import types
+        from contextlib import redirect_stdout, redirect_stderr
+        from unittest.mock import patch
+        import tools.reconcile_s3_original_file_storage as cli
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        fake_boto3 = types.ModuleType("boto3")
+        fake_boto3.client = lambda *args, **kwargs: object()
+        boto3_mapping = {"boto3": None if boto3_missing else fake_boto3}
+        with patch.object(sys, "argv", argv), patch.dict(os.environ, env, clear=False):
+            with patch.dict(sys.modules, boto3_mapping, clear=False):
+                with redirect_stdout(stdout), redirect_stderr(stderr):
+                    if runtime_failure is None or boto3_missing:
+                        code = cli.main()
+                    else:
+                        with patch.object(cli.S3PrivateObjectStore, "__init__", return_value=None):
+                            with patch.object(cli.DatabaseRuntime, "from_env", side_effect=runtime_failure):
+                                code = cli.main()
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def _assert_incomplete_json(self, stdout, *, error_code, error_type):
+        report = json.loads(stdout)
+        self.assertEqual(report["status"], "error")
+        self.assertFalse(report["report_complete"])
+        self.assertFalse(report["findings_complete"])
+        self.assertTrue(report["manual_review_required"])
+        self.assertIsNone(report["clean"])
+        self.assertIsNone(report["checked_databases"])
+        self.assertIsNone(report["checked_metadata_rows"])
+        self.assertIsNone(report["checked_objects"])
+        self.assertEqual(report["findings"], [])
+        self.assertEqual(report["mutations_performed"], 0)
+        self.assertEqual(report["error"]["code"], error_code)
+        self.assertEqual(report["error"]["type"], error_type)
+
+    def test_wrong_backend_emits_incomplete_json(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile-s3", "--json"],
+            {"COPILOT_OBJECT_STORAGE_BACKEND": "local"},
+        )
+        self.assertEqual(code, 2)
+        self._assert_incomplete_json(
+            stdout, error_code="reconciliation_preflight_failed", error_type="ValueError"
+        )
+        self.assertIn("COPILOT_OBJECT_STORAGE_BACKEND=s3", stderr)
+
+    def test_missing_s3_configuration_emits_incomplete_json(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile-s3", "--json"],
+            {"COPILOT_OBJECT_STORAGE_BACKEND": "s3", "COPILOT_S3_BUCKET": "", "COPILOT_S3_REGION": "", "COPILOT_S3_KMS_KEY_ID": ""},
+        )
+        self.assertEqual(code, 2)
+        self._assert_incomplete_json(
+            stdout, error_code="reconciliation_preflight_failed", error_type="ValueError"
+        )
+        self.assertIn("COPILOT_S3_BUCKET", stderr)
+
+    def test_missing_aws_sdk_emits_incomplete_json(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile-s3", "--json"],
+            {"COPILOT_OBJECT_STORAGE_BACKEND": "s3", "COPILOT_S3_BUCKET": "synthetic-bucket", "COPILOT_S3_REGION": "eu-central-1", "COPILOT_S3_KMS_KEY_ID": "synthetic-key"},
+            boto3_missing=True,
+        )
+        self.assertEqual(code, 2)
+        self._assert_incomplete_json(
+            stdout, error_code="reconciliation_incomplete", error_type="ModuleNotFoundError"
+        )
+        self.assertIn("boto3", stderr)
+
+    def test_runtime_failure_emits_json_and_keeps_diagnostic_on_stderr(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile-s3", "--json"],
+            {"COPILOT_OBJECT_STORAGE_BACKEND": "s3", "COPILOT_S3_BUCKET": "synthetic-bucket", "COPILOT_S3_REGION": "eu-central-1", "COPILOT_S3_KMS_KEY_ID": "synthetic-key"},
+            runtime_failure=OSError("synthetic catalog read failure"),
+        )
+        self.assertEqual(code, 2)
+        self._assert_incomplete_json(
+            stdout, error_code="reconciliation_incomplete", error_type="OSError"
+        )
+        self.assertIn("synthetic catalog read failure", stderr)
+
+    def test_runtime_failure_without_json_keeps_stdout_empty(self):
+        code, stdout, stderr = self._invoke(
+            ["reconcile-s3"],
+            {"COPILOT_OBJECT_STORAGE_BACKEND": "s3", "COPILOT_S3_BUCKET": "synthetic-bucket", "COPILOT_S3_REGION": "eu-central-1", "COPILOT_S3_KMS_KEY_ID": "synthetic-key"},
+            runtime_failure=OSError("synthetic catalog read failure"),
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(stdout, "")
+        self.assertIn("synthetic catalog read failure", stderr)
+
+
+
+
 if __name__ == "__main__":
     unittest.main()
