@@ -348,3 +348,10 @@ Adapter source blob `b4784a32232c4da33e56f9574c7afffcca2c2516`; candidate retrie
 
 
 Exact commands from the focused job: `PYTHONPATH=. python tests/test_document_intelligence.py` (48), `PYTHONPATH=. python tests/test_research_inspector.py` (35), `PYTHONPATH=. python tests/test_firm_test_source_matched_mode.py` (13), `PYTHONPATH=. python tests/test_source_matched_candidate_retrieval.py` (21). The four focused commands passed on head `f6df5158e3f62354c39e29b7cf6c1ab106fefc62`; the layout-contract test fix on `465991eca88871831556a502e0231f01ffd10db3` is unexecuted. Do not transfer prior results to the new head.
+
+## 2026-12-26 follow-up — CI fixture corrections
+
+- Commit `58b6267afa9558a9a0eea16092dd6ffdcdcefaf8` updates only the synthetic environment in `tests/test_deployment_preflight.py` to supply a dedicated fixture-only `COPILOT_IDENTITY_RATE_LIMIT_KEY` of at least 32 bytes. The production preflight requirement and validation logic are unchanged; this does not introduce a real secret or weaken the gate.
+- The previous head's Non-database run `51920751408` / job `160527160748` failed specifically at `Test deployment preflight` because this fixture omitted the required key. This fix is committed but has not yet been verified by a new exact-head run.
+- Workspace layout test contract fix remains in `tests/test_workspace_layout_regression.py` blob `2b6f4ce257843c9c9ef2d03b78ff853adf13a5c3`; it reads linked local CSS as well as the HTML shell. No exact-head test result is yet available for either fixture correction.
+- P0 application adapter/retrieval implementation is unchanged; prior focused suite remains 117/117 on `f6df5158e3f62354c39e29b7cf6c1ab106fefc62` only. Do not transfer this result to later commits.
