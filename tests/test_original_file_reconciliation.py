@@ -357,5 +357,45 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), self.payload)
 
 
+
+    def test_expected_index_limit_fails_closed(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        self._create_database(rows=[
+            (self.object_id, self.payload, "ready"),
+            ("b" * 32, self.payload, "ready"),
+        ])
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_INDEX_ENTRIES", 1):
+            with self.assertRaisesRegex(ValueError, "expected-object index.*incomplete"):
+                self._reconcile()
+
+    def test_metadata_row_limit_fails_closed_before_full_materialization(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        self._create_database(rows=[
+            (self.object_id, self.payload, "ready"),
+            ("b" * 32, self.payload, "ready"),
+        ])
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT", 1):
+            with self.assertRaisesRegex(ValueError, "metadata inventory.*incomplete"):
+                self._reconcile()
+
+    def test_tenant_database_limit_consumes_only_one_over_limit(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        consumed = []
+        def tenants():
+            for firm_id in range(1, 5):
+                consumed.append(firm_id)
+                yield TenantDatabase(firm_id=firm_id, path=self.db)
+
+        with patch.object(reconciliation, "_MAX_RECONCILIATION_TENANT_DATABASES", 2):
+            with self.assertRaisesRegex(ValueError, "tenant database inventory.*incomplete"):
+                reconciliation.reconcile_original_file_storage(self.objects, tenants())
+        self.assertEqual(consumed, [1, 2, 3])
+
 if __name__ == "__main__":
     unittest.main()

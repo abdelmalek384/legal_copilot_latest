@@ -17,6 +17,9 @@ from typing import Iterable, Mapping
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
 _FIRM_DIR = re.compile(r"^firm-([1-9][0-9]*)$")
 _MAX_RECONCILIATION_OBJECT_BYTES = 15_000_000
+_MAX_RECONCILIATION_INDEX_ENTRIES = 1_000_000
+_MAX_RECONCILIATION_TENANT_DATABASES = 1_000
+_MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT = 100_000
 
 
 class _ObjectSizeLimitExceeded(ValueError):
@@ -49,6 +52,32 @@ class ReconciliationReport:
     @property
     def clean(self) -> bool:
         return not self.findings
+
+
+
+
+def _bounded_tenant_databases(tenant_databases: Iterable[TenantDatabase]) -> tuple[TenantDatabase, ...]:
+    """Materialize a trusted tenant catalog only within its hard invocation limit."""
+    from itertools import islice
+
+    databases = tuple(islice(iter(tenant_databases), _MAX_RECONCILIATION_TENANT_DATABASES + 1))
+    if len(databases) > _MAX_RECONCILIATION_TENANT_DATABASES:
+        raise ValueError("tenant database inventory exceeds the reconciliation limit; report is incomplete")
+    return databases
+
+
+def _add_bounded_index_entry(index, key, value, *, label: str) -> None:
+    """Retain one reconciliation index entry or abort before exceeding its cap."""
+    if key not in index and len(index) >= _MAX_RECONCILIATION_INDEX_ENTRIES:
+        raise ValueError(f"{label} exceeds the reconciliation index limit; report is incomplete")
+    index[key] = value
+
+
+def _add_bounded_observed_key(index: set, key, *, label: str) -> None:
+    """Retain one observed key or abort before exceeding its cap."""
+    if key not in index and len(index) >= _MAX_RECONCILIATION_INDEX_ENTRIES:
+        raise ValueError(f"{label} exceeds the reconciliation index limit; report is incomplete")
+    index.add(key)
 
 
 def _read_only_connection(path: Path) -> sqlite3.Connection:
@@ -155,7 +184,7 @@ def reconcile_original_file_storage(
     expected: dict[tuple[int, str, str], tuple[str, int, str]] = {}
     checked_rows = 0
     checked_objects = 0
-    databases = list(tenant_databases)
+    databases = _bounded_tenant_databases(tenant_databases)
     seen_firms: set[int] = set()
 
     for tenant in databases:
@@ -184,10 +213,13 @@ def reconcile_original_file_storage(
                     "firm database has no original_file_objects table",
                 ))
                 continue
-            rows = connection.execute(
+            cursor = connection.execute(
                 "SELECT object_id,storage_backend,sha256,byte_size,state,purged_at,purged_by_user_id,purge_reason "
                 "FROM original_file_objects ORDER BY object_id"
-            ).fetchall()
+            )
+            rows = cursor.fetchmany(_MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT + 1)
+            if len(rows) > _MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT:
+                raise ValueError("tenant metadata inventory exceeds the reconciliation limit; report is incomplete")
             checked_rows += len(rows)
             for row in rows:
                 object_id = row["object_id"]
@@ -220,13 +252,13 @@ def reconcile_original_file_storage(
                         "metadata contains an unsupported storage state",
                     ))
                     continue
-                expected[(tenant.firm_id, object_id, "blob")] = (
+                _add_bounded_index_entry(expected, (tenant.firm_id, object_id, "blob"), (
                     str(row["sha256"]), int(row["byte_size"]), state
-                )
+                ), label="expected-object index")
                 if state == "staged":
-                    expected[(tenant.firm_id, object_id, "staged")] = (
+                    _add_bounded_index_entry(expected, (tenant.firm_id, object_id, "staged"), (
                         str(row["sha256"]), int(row["byte_size"]), state
-                    )
+                    ), label="expected-object index")
         finally:
             connection.close()
 
@@ -306,7 +338,7 @@ def reconcile_original_file_storage(
                                 ))
                                 continue
                             key = (firm_id, object_id, suffix[1:])
-                            observed.add(key)
+                            _add_bounded_observed_key(observed, key, label="observed-object index")
                             checked_objects += 1
                             metadata = expected.get(key)
                             if metadata is None:

@@ -938,5 +938,62 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
             S3PrivateObjectStore(self.client, "private-matter-files", "")
 
 
+
+    def test_s3_expected_index_limit_fails_closed(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "firm.sqlite3"
+            db = sqlite3.connect(path)
+            db.executescript("""
+                CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
+                CREATE TABLE original_file_objects(
+                    object_id TEXT PRIMARY KEY, firm_id INTEGER NOT NULL, storage_backend TEXT NOT NULL,
+                    sha256 TEXT NOT NULL, byte_size INTEGER NOT NULL, state TEXT NOT NULL, purged_at TEXT
+                );
+                INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,12);
+            """)
+            digest = hashlib.sha256(b"synthetic").hexdigest()
+            db.executemany(
+                "INSERT INTO original_file_objects VALUES(?,?,?,?,?,'ready',NULL)",
+                [("a" * 32, 12, "s3", digest, 9), ("b" * 32, 12, "s3", digest, 9)],
+            )
+            db.commit()
+            db.close()
+            with patch.object(reconciliation, "_MAX_RECONCILIATION_INDEX_ENTRIES", 1):
+                with self.assertRaisesRegex(ValueError, "expected-object index.*incomplete"):
+                    reconcile_s3_original_file_storage(
+                        self.store, [TenantDatabase(firm_id=12, path=path)]
+                    )
+
+    def test_s3_metadata_row_limit_fails_closed(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "firm.sqlite3"
+            db = sqlite3.connect(path)
+            db.executescript("""
+                CREATE TABLE tenant_database_binding(singleton INTEGER PRIMARY KEY, firm_id INTEGER NOT NULL);
+                CREATE TABLE original_file_objects(
+                    object_id TEXT PRIMARY KEY, firm_id INTEGER NOT NULL, storage_backend TEXT NOT NULL,
+                    sha256 TEXT NOT NULL, byte_size INTEGER NOT NULL, state TEXT NOT NULL, purged_at TEXT
+                );
+                INSERT INTO tenant_database_binding(singleton,firm_id) VALUES(1,12);
+            """)
+            digest = hashlib.sha256(b"synthetic").hexdigest()
+            db.executemany(
+                "INSERT INTO original_file_objects VALUES(?,?,?,?,?,'ready',NULL)",
+                [("a" * 32, 12, "s3", digest, 9), ("b" * 32, 12, "s3", digest, 9)],
+            )
+            db.commit()
+            db.close()
+            with patch.object(reconciliation, "_MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT", 1):
+                with self.assertRaisesRegex(ValueError, "metadata inventory.*incomplete"):
+                    reconcile_s3_original_file_storage(
+                        self.store, [TenantDatabase(firm_id=12, path=path)]
+                    )
+
 if __name__ == "__main__":
     unittest.main()

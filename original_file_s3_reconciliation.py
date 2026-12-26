@@ -6,7 +6,12 @@ import sqlite3
 from pathlib import Path
 from typing import Iterable
 
-from original_file_reconciliation import ReconciliationFinding, ReconciliationReport, TenantDatabase
+from original_file_reconciliation import (
+    ReconciliationFinding, ReconciliationReport, TenantDatabase,
+    _MAX_RECONCILIATION_INDEX_ENTRIES, _MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT,
+    _bounded_tenant_databases, _add_bounded_index_entry,
+    _add_bounded_observed_key,
+)
 from original_file_storage import ObjectStorageError
 from s3_original_file_storage import S3PrivateObjectStore
 
@@ -31,7 +36,7 @@ def reconcile_s3_original_file_storage(
     expected: dict[tuple[int, str], tuple[str, int, str, str | None]] = {}
     checked_rows = 0
     checked_objects = 0
-    databases = list(tenant_databases)
+    databases = _bounded_tenant_databases(tenant_databases)
     seen_firms: set[int] = set()
 
     for tenant in databases:
@@ -55,9 +60,12 @@ def reconcile_s3_original_file_storage(
             selected = "object_id,firm_id,storage_backend,sha256,byte_size,state,purged_at"
             if audit_columns_present:
                 selected += ",purged_by_user_id,purge_reason"
-            rows = db.execute(
+            cursor = db.execute(
                 f"SELECT {selected} FROM original_file_objects ORDER BY object_id"
-            ).fetchall()
+            )
+            rows = cursor.fetchmany(_MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT + 1)
+            if len(rows) > _MAX_RECONCILIATION_METADATA_ROWS_PER_TENANT:
+                raise ValueError("tenant metadata inventory exceeds the reconciliation limit; report is incomplete")
             for row in rows:
                 checked_rows += 1
                 object_id = row["object_id"]
@@ -82,9 +90,9 @@ def reconcile_s3_original_file_storage(
                 if row["purged_at"] is not None and audit_columns_present:
                     if row["purged_by_user_id"] is None or not str(row["purge_reason"] or "").strip():
                         findings.append(ReconciliationFinding("invalid_purge_tombstone", tenant.firm_id, object_id, "purged metadata is missing its actor or reason"))
-                expected[(tenant.firm_id, object_id)] = (
+                _add_bounded_index_entry(expected, (tenant.firm_id, object_id), (
                     row["sha256"], row["byte_size"], row["state"], row["purged_at"]
-                )
+                ), label="expected-object index")
         finally:
             db.close()
 
@@ -96,7 +104,7 @@ def reconcile_s3_original_file_storage(
             findings.append(ReconciliationFinding("unexpected_object_key", None, None, "unexpected key exists under the reserved firms/ namespace"))
             continue
         firm_id, object_id, state = int(match.group(1)), match.group(2), match.group(3)
-        observed.add((firm_id, object_id, state))
+        _add_bounded_observed_key(observed, (firm_id, object_id, state), label="observed-object index")
         record = expected.get((firm_id, object_id))
         if record is None or record[3] is not None:
             findings.append(ReconciliationFinding("orphaned_object", firm_id, object_id, "S3 object has no live metadata row"))
