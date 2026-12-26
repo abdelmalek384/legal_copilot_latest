@@ -38,6 +38,7 @@ _OBJECT_ID = re.compile(r"^[0-9a-f]{32}\.blob$")
 _FIRM_OBJECT_DIR = re.compile(r"^firm-[1-9][0-9]*$")
 _MAX_ARCHIVE_BYTES = 8 * 1024 * 1024 * 1024
 _MAX_ENTRIES = 2048
+_MAX_MANIFEST_BYTES = 4 * 1024 * 1024
 # Fernet adds a 57-byte envelope and up to 16 bytes of block padding before base64 encoding.
 _MAX_ENCRYPTED_BUNDLE_BYTES = ((_MAX_ARCHIVE_BYTES + 73 + 2) // 3) * 4
 
@@ -923,6 +924,10 @@ def _safe_archive_members(archive: zipfile.ZipFile) -> set[str]:
     for info in infos:
         raw_name = info.filename
         is_directory = info.is_dir()
+        if raw_name == "manifest.json" and (
+            is_directory or info.file_size > _MAX_MANIFEST_BYTES
+        ):
+            raise DatabaseBundleError("Backup bundle manifest exceeds the supported size limit")
         canonical_name = raw_name[:-1] if is_directory else raw_name
         name = PurePosixPath(canonical_name)
         parts = canonical_name.split("/")
