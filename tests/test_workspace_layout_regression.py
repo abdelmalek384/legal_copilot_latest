@@ -44,8 +44,8 @@ class WorkspaceLayoutRegressionTests(unittest.TestCase):
         self.assertIn('@media(max-width:800px){\n #main .research-layout{\n  grid-template-columns:minmax(0,1fr)!important;\n  grid-template-areas:"main" "history" "inspector"!important;', HTML)
 
 
-    def test_legal_research_hides_global_search_and_uses_remaining_shell_width(self):
-        self.assertIn('#main:has(.research-layout)>.workspace-topbar{display:none!important}', HTML)
+    def test_legal_research_keeps_global_search_and_uses_remaining_shell_width(self):
+        self.assertIn('#main .workspace-topbar { display: flex !important; }', HTML)
         self.assertIn('#main:has(.research-layout){width:auto!important;flex:1 1 0%!important', HTML)
         self.assertIn('@media(max-width:1180px) and (min-width:801px){#main:has(.research-layout){width:auto!important;flex:1 1 0%!important}', HTML)
         self.assertIn('@media(max-width:800px){#main:has(.research-layout){width:100%!important;flex:1 1 auto!important}', HTML)
@@ -65,7 +65,7 @@ class WorkspaceLayoutRegressionTests(unittest.TestCase):
     def test_demo_safety_notice_remains_visible_but_compact_in_research(self):
         self.assertIn('#main:has(.research-layout)>.demo-banner{', HTML)
         self.assertIn('border-inline-start:3px solid #c48a35!important;', HTML)
-        self.assertIn('font-size:10px!important;', HTML)
+        self.assertIn('font-size:12px!important;', HTML)
         self.assertNotIn('#main:has(.research-layout)>.demo-banner{display:none', HTML)
 
     def test_ltr_research_reverses_rail_track_widths_with_semantic_panes(self):
@@ -115,7 +115,7 @@ class WorkspaceLayoutRegressionTests(unittest.TestCase):
 
     def test_answer_tabs_remain_balanced_on_small_screens(self):
         self.assertIn('@media(max-width:480px){\n #main .research-thread .research-answer-tabs{gap:4px!important;padding:3px!important}', HTML)
-        self.assertIn('min-height:40px!important;padding:7px 4px!important;font-size:11px!important', HTML)
+        self.assertIn('min-height:40px!important;padding:7px 4px!important;font-size:12px!important', HTML)
 
 
 if __name__ == "__main__":
