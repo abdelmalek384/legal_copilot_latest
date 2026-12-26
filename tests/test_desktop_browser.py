@@ -18,6 +18,9 @@ class SetupBrowserTests(unittest.TestCase):
     def test_bootstrap_gate_and_open(self):
         with tempfile.TemporaryDirectory() as temp, SetupServer() as server:
             root = Path(temp).resolve() / "Fixture"
+            default = patch("desktop_browser.default_root", return_value=root)
+            default.start()
+            self.addCleanup(default.stop)
             body = dict(action="new", root=str(root), firm="Fixture", owner="Owner",
                         email="owner@example.test", password="Fixture-Owner-2026!",
                         phrase="Fixture-Recovery-2026!", confirm="Fixture-Recovery-2026!")
@@ -45,3 +48,22 @@ class SetupBrowserTests(unittest.TestCase):
             self.assertTrue(server.done)
             self.assertEqual(request("POST"),403)
             self.assertEqual(server.selection[0],root)
+
+    def test_damaged_profile_never_reinitializes_office(self):
+        from contextlib import ExitStack
+        import desktop_browser
+        with ExitStack() as stack:
+            stack.enter_context(patch("desktop_profile.load", side_effect=ValueError))
+            setup = stack.enter_context(patch("desktop_browser.run_setup"))
+            desktop_browser.startup(stack)
+            self.assertEqual(setup.call_args.kwargs["mode"], "failure")
+
+    def test_manual_unlock_retains_location_without_phrase(self):
+        from contextlib import ExitStack
+        import desktop_browser
+        root = Path.home() / "Fictional"
+        with ExitStack() as stack:
+            stack.enter_context(patch("desktop_profile.load", return_value=(root, "", "en")))
+            setup = stack.enter_context(patch("desktop_browser.run_setup"))
+            desktop_browser.startup(stack)
+            setup.assert_called_once_with(stack, mode="unlock", root=root, language="en")

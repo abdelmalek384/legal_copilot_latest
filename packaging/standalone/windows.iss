@@ -15,8 +15,9 @@ RestartApplications=no
 [Files]
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 [Tasks]
-Name: "login"; Description: "Open the office unlock screen at sign-in"; Flags: unchecked
+Name: "login"; Description: "Open Legal for Today and the browser at sign-in"; Flags: unchecked
 [Icons]
+Name: "{userprograms}\Legal for Today Recovery"; Filename: "{app}\LegalCopilot.exe"; Parameters: "--recover"
 Name: "{userprograms}\Legal Copilot Standalone Test"; Filename: "{app}\LegalCopilot.exe"; IconFilename: "{app}\LegalCopilot.exe"; IconIndex: 0
 Name: "{userstartup}\Legal Copilot Standalone Test"; Filename: "{app}\LegalCopilot.exe"; IconFilename: "{app}\LegalCopilot.exe"; IconIndex: 0; Tasks: login
 [Run]

@@ -13,38 +13,15 @@ import webbrowser
 
 from desktop_setup import initialize, unlock, backup, recover
 
-PAGE = """<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
-<title>إعداد المكتب التجريبي</title>
-<style>body{max-width:34rem;margin:3rem auto;padding:1rem;font:18px system-ui;color:#163044}
-label,input,select,button{display:block;width:100%;box-sizing:border-box}
-input,select,button{padding:.65rem;margin:.4rem 0 1rem;font:inherit}
-button{background:#164f51;color:white;border:0} [hidden]{display:none}</style>
-<h1>إعداد المكتب التجريبي</h1><p>استخدم بيانات خيالية فقط. احتفظ بنسخة منفصلة من recovery.lck وعبارة الاسترداد.</p>
-<form id="setup" autocomplete="off"><label>العملية<select name="action" id="action">
-<option value="open">فتح المكتب</option><option value="new">إنشاء مكتب</option>
-<option value="backup">نسخ احتياطي بعد إيقاف كل عمليات الكتابة</option>
-<option value="restore">استعادة في مجلد جديد</option></select></label>
-<label>مسار مجلد المكتب الكامل (اتركه فارغاً للمجلد الافتراضي)<input name="root" dir="ltr"></label>
-<section id="newFields" hidden><label>اسم المكتب<input name="firm"></label>
-<label>اسم المدير<input name="owner"></label><label>البريد الإلكتروني<input name="email" type="email"></label>
-<label>كلمة مرور المدير<input name="password" type="password"></label>
-<label>تأكيد عبارة الاسترداد<input name="confirm" type="password"></label></section>
-<section id="restoreFields" hidden><label>مسار ملف النسخة الاحتياطية<input name="bundle" dir="ltr"></label>
-<label>مسار ملف recovery.lck<input name="vault" dir="ltr"></label></section>
-<label>عبارة الاسترداد (مختلفة عن كلمة مرور المدير، 12 حرفاً على الأقل)<input name="phrase" type="password" required></label>
-<button>متابعة</button></form><p role="status" id="result"></p>
-<script nonce="NONCE">
-const key=location.hash.slice(1);history.replaceState(null,"","/");
-const form=document.querySelector("#setup"), action=document.querySelector("#action");
-action.onchange=()=>{document.querySelector("#newFields").hidden=action.value!=="new";
-document.querySelector("#restoreFields").hidden=action.value!=="restore";};
-form.onsubmit=async e=>{e.preventDefault();const out=document.querySelector("#result");
-if(action.value==="backup"&&!confirm("هل أوقفت التطبيق وكل عمليات الكتابة؟"))return;
-const body=JSON.stringify(Object.fromEntries(new FormData(form)));
-form.querySelectorAll('input[type=password]').forEach(el=>el.value="");
-try{const r=await fetch("/",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json","X-Setup":key},body});
-out.textContent=await r.text();if(r.ok)form.hidden=true;}catch{out.textContent="أعد تشغيل برنامج الإعداد";}};
-</script></html>"""
+import desktop_profile
+
+BASE = Path(__file__).resolve().parent
+PAGE = (BASE / "desktop_wizard.html").read_text(encoding="utf-8").replace(
+    "ICON_DATA", (BASE / "static/apple-touch-icon.png.b64").read_text().strip())
+
+
+def default_root():
+    return Path.home() / "LegalCopilotPreview"
 
 
 def local_path(value):
@@ -59,7 +36,7 @@ def local_path(value):
 def execute(fields, lease):
     phrase = fields["phrase"]
     action = fields["action"]
-    root = local_path(fields.get("root") or str(Path.home() / "LegalCopilotPreview"))
+    root = local_path(fields.get("root") or str(default_root()))
     if action == "new":
         if phrase != fields["confirm"]:
             raise ValueError("Recovery phrases differ")
@@ -68,8 +45,9 @@ def execute(fields, lease):
         destination = root.parent / ("Backup-" + secrets.token_hex(8))
         with office_lock(root):
             bundle = backup(root, destination, phrase)
-        return None, str(bundle)
+        return None, "تم التحقق من النسخة • Backup verified. Restart the app / أعد تشغيل التطبيق\n" + str(bundle)
     elif action == "restore":
+        root = default_root().parent / ("Restored-" + secrets.token_hex(8))
         recover(local_path(fields["bundle"]), local_path(fields["vault"]), phrase, root)
     elif action != "open":
         raise ValueError("Unknown action")
@@ -80,9 +58,9 @@ def execute(fields, lease):
             raise ValueError("Incomplete installation")
     lease.enter_context(office_lock(root))
     snapshot = upgrade_office(root, phrase)
-    message = "جارٍ فتح التطبيق من " + str(root)
+    message = "جارٍ فتح المكتب • Opening office\n" + str(root / "recovery.lck")
     if snapshot:
-        message += " — نسخة ما قبل التحديث " + str(snapshot)
+        message += " — نسخة ما قبل التحديث • Pre-upgrade backup " + str(snapshot)
     return (root, phrase), message
 
 
@@ -99,7 +77,7 @@ class SetupHandler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; "
-                         "base-uri 'none'; form-action 'none'; connect-src 'self'; "
+                         "img-src data:; base-uri 'none'; form-action 'none'; connect-src 'self'; "
                          f"style-src 'unsafe-inline'; script-src 'nonce-{nonce}'")
         self.end_headers()
         self.wfile.write(data)
@@ -111,7 +89,7 @@ class SetupHandler(BaseHTTPRequestHandler):
         if not self.valid_host():
             return self.reply(403, "")
         nonce = secrets.token_hex(16)
-        self.reply(200, PAGE.replace("NONCE", nonce), nonce)
+        self.reply(200, PAGE.replace("NONCE", nonce).replace("MODE", self.server.mode).replace("LANGUAGE", self.server.language), nonce)
 
     def do_POST(self):
         if (not self.valid_host() or self.headers.get("Origin") != "http://" + self.server.authority
@@ -125,13 +103,32 @@ class SetupHandler(BaseHTTPRequestHandler):
             fields = json.loads(self.rfile.read(size))
             if not isinstance(fields, dict) or not all(isinstance(v, str) for v in fields.values()):
                 raise ValueError
+            mode = self.server.mode
+            if fields["action"] not in self.server.actions:
+                return self.reply(403, "")
+            if mode in ("manage", "unlock"):
+                fields["root"] = str(self.server.root)
+            if fields["action"] == "new" and mode == "new":
+                fields["root"] = str(default_root())
+            language = fields.get("language", "ar")
+            if language not in ("ar", "en"):
+                raise ValueError
             with ExitStack() as lease:
                 selection, message = execute(fields, lease)
                 self.server.lease.enter_context(lease.pop_all())
+            self.server.language = language
+            if selection and "remember" in fields:
+                remember = fields["remember"] == "yes"
+                try:
+                    desktop_profile.save(selection[0], selection[1] if remember else "", language)
+                except Exception:
+                    message += "\nتعذر الحفظ الآمن. ستحتاج لعبارة الاسترداد. • Secure storage unavailable. Unlock manually next time."
+            if selection and mode == "manage":
+                message = "تمت الاستعادة. أعد التشغيل • Restored. Restart the app.\n" + str(selection[0]) + "\n" + message.partition("\n")[2]
         except BlockingIOError:
-            return self.reply(409, "المكتب مفتوح بالفعل. أغلق التطبيق قبل النسخ أو التحديث.")
+            return self.reply(409, "المكتب مفتوح بالفعل. أغلق التطبيق قبل النسخ أو التحديث. Office already open. Quit it before retrying.")
         except Exception:
-            return self.reply(422, "تعذرت العملية. تحقق من البيانات والمسار وعبارة الاسترداد.")
+            return self.reply(422, "تعذرت العملية. تحقق من البيانات والمسار وعبارة الاسترداد. Check the details, path and recovery phrase.")
         self.server.selection = selection
         self.server.done = True
         self.reply(200, message)
@@ -140,7 +137,10 @@ class SetupHandler(BaseHTTPRequestHandler):
 class SetupServer(TCPServer):
     allow_reuse_address = False
 
-    def __init__(self):
+    def __init__(self, mode="new", root=None, language="ar"):
+        self.mode, self.root, self.language = mode, root, language
+        self.actions = {"new": {"new", "open", "restore"}, "manage": {"backup", "restore"},
+                        "unlock": {"open", "restore"}, "failure": {"open", "restore"}, "open": {"open", "restore"}}[mode]
         super().__init__(("127.0.0.1", 0), SetupHandler)
         self.authority = f"127.0.0.1:{self.server_address[1]}"
         self.token = secrets.token_urlsafe(32)
@@ -160,14 +160,35 @@ class SetupServer(TCPServer):
         return sock, addr
 
 
-def run_setup(lease=None):
+def run_setup(lease=None, *, mode="new", root=None, language="ar"):
     if os.getenv("COPILOT_ENV", "development").strip().lower() != "development" or os.getenv("COPILOT_DB"):
         raise SystemExit("Preview only")
-    with SetupServer() as server:
-        webbrowser.open("http://" + server.authority + "/#" + server.token)
+    with SetupServer(mode, root, language) as server:
+        if not webbrowser.open("http://" + server.authority + "/#" + server.token):
+            raise RuntimeError("Browser unavailable")
         deadline = time.monotonic() + 600
         while not server.done and time.monotonic() < deadline:
             server.handle_request()
         if lease is not None:
             lease.enter_context(server.lease.pop_all())
-        return server.selection
+        return (*server.selection, server.language) if server.selection else None
+
+def startup(lease, recovery=False):
+    if recovery:
+        return run_setup(lease, mode="failure")
+    try:
+        saved = desktop_profile.load()
+        if saved:
+            root, phrase, language = saved
+            if not phrase:
+                return run_setup(lease, mode="unlock", root=root, language=language)
+            with ExitStack() as held:
+                selection, _ = execute(dict(action="open", root=str(root), phrase=phrase), held)
+                lease.enter_context(held.pop_all())
+            return (*selection, language)
+        mode = "unlock" if default_root().exists() else "new"
+    except BlockingIOError:
+        raise
+    except Exception:
+        mode = "failure"
+    return run_setup(lease, mode=mode, root=default_root())

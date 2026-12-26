@@ -35,6 +35,7 @@ def freeze(work):
         for entry in subprocess.check_output(["git","ls-files","-z",directory],cwd=ROOT).decode().split("\0"):
             if entry:
                 extras.append((ROOT/entry,str(Path(entry).parent)))
+    extras.append((ROOT/"desktop_wizard.html","."))
     extras.append((ROOT/"data"/"arabic_legal_lexicon.json","data"))
     for filename in ("source_permission_register.json","phase_2_document_inventory.json"):
         extras.append((ROOT/"docs"/filename,"docs"))
@@ -87,10 +88,11 @@ def mac_package(work, payload, version):
     # Ad hoc integrity only. This carries no Developer ID or distribution trust.
     run("codesign","--force","--sign","-",contents.parent)
     run("codesign","--verify",contents.parent)
+    # Retire the old system-wide login item on upgrades. Login is now per-user.
     agent = root/"Library"/"LaunchAgents"/(ID+".plist")
     agent.parent.mkdir(parents=True)
-    agent.write_bytes(plistlib.dumps({"Label":ID, "RunAtLoad":True, "LimitLoadToSessionType":"Aqua",
-                                      "ProgramArguments":["/usr/bin/open","/Applications/"+TITLE+".app"]}))
+    agent.write_bytes(plistlib.dumps({"Label":ID, "Disabled":True, "RunAtLoad":False,
+                                      "ProgramArguments":["/usr/bin/true"]}))
     scripts = work/"scripts"
     scripts.mkdir()
     guard = scripts/"preinstall"

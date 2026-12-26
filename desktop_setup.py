@@ -91,13 +91,18 @@ def configure(root, password):
     return app.app
 
 
-def launch(root, password, *, on_ready=None):
+def launch(root, password, *, on_ready=None, language="ar"):
     import threading
     import webbrowser
     import uvicorn
     application = configure(root, password)
     server = uvicorn.Server(uvicorn.Config(application, host="127.0.0.1", port=0, access_log=False,
                                           proxy_headers=False, log_config=None))
+    application.state.desktop_language = language
+    application.state.desktop_server = server
+    server.maintenance = False
+    opened = threading.Event()
+
     def open_when_ready():
         import time
         for _ in range(300):
@@ -105,25 +110,61 @@ def launch(root, password, *, on_ready=None):
                 port = server.servers[0].sockets[0].getsockname()[1]
                 url = f"http://127.0.0.1:{port}/"
                 if on_ready is None:
-                    webbrowser.open(url)
+                    try:
+                        if not webbrowser.open(url):
+                            return
+                        opened.set()
+                    finally:
+                        if not opened.is_set():
+                            server.should_exit = True
                 else:
                     on_ready(url, server)
+                    opened.set()
                 return
             time.sleep(.1)
+        server.should_exit = True
     threading.Thread(target=open_when_ready, daemon=True).start()
     server.run()
+    if not opened.is_set():
+        raise RuntimeError("Local office did not start")
+    return server.maintenance
 
 
 def main():
     if os.environ.get("COPILOT_ENV", "development").strip().lower() != "development" or os.getenv("COPILOT_DB"):
         raise SystemExit("Preview only")
     os.environ["COPILOT_ALLOWED_HOSTS"] = "127.0.0.1"
-    from desktop_browser import run_setup
+    import sys
+    from desktop_browser import run_setup, startup
     from contextlib import ExitStack
-    with ExitStack() as lease:
-        selection = run_setup(lease)
-        if selection:
-            launch(*selection)
+    try:
+        with ExitStack() as lease:
+            selection = startup(lease, "--recover" in sys.argv)
+            if not selection:
+                return
+            root, phrase, language = selection
+            maintenance = launch(root, phrase, language=language)
+    except BlockingIOError:
+        notify("المكتب مفتوح بالفعل. أغلقه ثم أعد المحاولة.\nOffice already running. Quit it before trying again.")
+        return
+    except (Exception, SystemExit):
+        run_setup(mode="failure")
+        notify("أعد تشغيل التطبيق بعد الاسترداد.\nRestart the app after recovery.")
+        return
+    if maintenance:
+        if run_setup(mode="manage", root=root, language=language):
+            notify("تمت الاستعادة في مجلد جديد. أعد التشغيل.\nRestored to a new folder. Restart the app.")
+
+
+def notify(message):
+    import sys
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, "Legal for Today", 0x30)
+    elif sys.platform == "darwin":
+        import subprocess
+        subprocess.run(["/usr/bin/osascript", "-e", 'on run argv', "-e",
+                        'display alert "Legal for Today" message (item 1 of argv)', "-e", "end run", message])
 
 
 if __name__ == "__main__":

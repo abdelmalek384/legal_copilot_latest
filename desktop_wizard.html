@@ -1,0 +1,78 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legal for Today | إعداد المكتب</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f8;color:#14284b;font:16px/1.55 system-ui}
+main{width:min(94%,32rem);margin:5vh auto;padding:clamp(18px,5vw,34px);background:white;border-radius:22px;box-shadow:0 16px 48px #14284b18}
+header,nav{display:flex;align-items:center;gap:12px}header select{margin-inline-start:auto;width:auto}
+h1{font-size:1.55rem;margin:.7em 0 .25em}p,small{color:#45607a}label{display:block;margin:12px 0}
+input,select,button{font:inherit;border:1px solid #afbece;border-radius:9px;padding:10px;width:100%;background:white;color:inherit}
+input[type=checkbox]{width:auto}button{cursor:pointer}button.primary{background:#14284b;color:white;border:0}
+progress{width:100%;accent-color:#16716c;margin-top:22px}button.link{border:none;color:#11635f;margin-top:8px}
+#result{color:#913510;overflow-wrap:anywhere;white-space:pre-line}button:disabled{opacity:.6}
+</style>
+<main><header><img width="56" height="56" src="data:image/png;base64,ICON_DATA" alt=""><strong>Legal for Today</strong>
+<select id="language" aria-label="اللغة / Language"><option value="ar">العربية</option><option value="en">English</option></select></header>
+<p id="warning"></p><progress id="steps" max="3"></progress><h1 id="title"></h1>
+<form id="setup" autocomplete="off"><div id="fields"></div><nav><button type="button" id="back"></button><button class="primary" id="next"></button></nav></form>
+<div id="links"></div><p role="status" id="result"></p></main>
+<script nonce="NONCE">
+const key=location.hash.slice(1);history.replaceState(null,"","/");
+const $=id=>document.getElementById(id),form=$('setup'),lang=$('language'),out=$('result');
+const initial="MODE",t=(ar,en)=>lang.value==='ar'?ar:en;
+lang.value="LANGUAGE";
+let mode=initial,step=0;
+const inputs={};
+function field(name,label,type='text',required=true){
+ const el=inputs[name]??=document.createElement('input');
+ el.name=name;el.type=type;el.required=required;
+ if(type==='password'){el.minLength=12;if(name==='password')el.maxLength=200;el.autocomplete='new-password'}
+ if(type==='email'||['root','vault','bundle'].includes(name))el.dir='ltr';
+ const row=document.createElement('label');row.append(label,el);$('fields').append(row);
+}
+function link(label,target){
+ const b=document.createElement('button');b.className='link';b.textContent=label;
+ b.onclick=()=>{mode=target;step=0;out.textContent='';render()};$('links').append(b)
+}
+function render(){
+ document.documentElement.lang=lang.value;document.documentElement.dir=t('rtl','ltr');
+ $('fields').replaceChildren();$('links').replaceChildren();
+ $('warning').textContent=initial==='failure'?t('تعذر فتح المكتب. تحقق من التخزين وسلسلة المفاتيح أو استعد نسخة في مجلد جديد.','Startup failed. Check storage and device credentials or restore to a new folder.'):t('نسخة تجريبية • استخدم بيانات خيالية فقط','Preview • Use fictional data only');
+ const fresh=mode==='new',manage=mode==='manage',restore=mode==='restore';
+ $('steps').hidden=!fresh;$('steps').value=step+1;
+ $('title').textContent=fresh?[t('مرحباً بك في مكتبك','Welcome to your office'),t('حساب المدير','Administrator account'),t('تأمين الاسترداد','Secure recovery')][step]:manage?t('النسخ الاحتياطي والاسترداد','Backup and recovery'):restore?t('استعادة في مجلد جديد','Restore to a new folder'):t('فتح مكتب موجود','Open existing office');
+ $('back').hidden=!step;$('back').textContent=t('السابق','Back');
+ $('next').textContent=fresh&&step<2?t('التالي','Next'):manage?t('إنشاء نسخة مشفرة','Create encrypted backup'):restore?t('استعادة','Restore'):t('فتح المكتب','Open office');
+ if(fresh&&step===0)field('firm',t('اسم المكتب','Office name'));
+ else if(fresh&&step===1){
+ field('owner',t('اسم المدير','Administrator name'));field('email',t('البريد الإلكتروني','Email'),'email');
+ field('password',t('كلمة المرور • 12 حرفاً على الأقل','Password • at least 12 characters'),'password');
+ }else{
+ if(restore){field('bundle',t('مسار النسخة المشفرة','Encrypted backup path'));field('vault',t('مسار ملف recovery.lck','Path to recovery.lck'))}
+ else if(!fresh&&!manage&&mode!=='unlock')field('root',t('مجلد المكتب إن لم يكن الافتراضي','Office folder if different from default'),'text',false);
+ field('phrase',t('عبارة الاسترداد • 12 حرفاً على الأقل، مختلفة عن كلمة المرور','Recovery phrase • 12+ characters, different from password'),'password');
+ if(fresh){field('confirm',t('تأكيد العبارة','Confirm phrase'),'password');
+ field('safe',t('سأحفظ العبارة ونسخة منفصلة من recovery.lck في مكان آمن','I will keep the phrase and a separate copy of recovery.lck safe'),'checkbox')}
+ if(!manage)field('remember',t('حفظ عبارة الاسترداد بحماية الجهاز وفتح شاشة الدخول تلقائياً','Save the recovery phrase with device protection and open sign-in automatically'),'checkbox',false);
+ }
+ if(!step&&(fresh||mode==='unlock'))link(t('لدي مكتب بالفعل','I already have an office'),'open');
+ if(!step&&!restore)link(t('استعادة نسخة احتياطية','Restore a backup'),'restore');
+ if(mode!==initial)link(t('رجوع','Go back'),initial);
+}
+lang.onchange=render;$('back').onclick=()=>{step--;render()};render();
+form.onsubmit=async event=>{
+ event.preventDefault();out.textContent='';
+ if(mode==='new'&&step<2){step++;render();return}
+ if(mode==='new'&&(inputs.phrase.value!==inputs.confirm.value||inputs.password.value===inputs.phrase.value)){
+ out.textContent=t('راجع تأكيد العبارة واستخدم عبارة مختلفة عن كلمة المرور','Check the confirmation and use a phrase different from the password');return}
+ const body={action:mode==='manage'?'backup':['failure','unlock'].includes(mode)?'open':mode,language:lang.value};
+ for(const [name,el] of Object.entries(inputs)){
+ if(el.isConnected||mode==='new'&&['firm','owner','email','password'].includes(name))body[name]=el.type==='checkbox'?(el.checked?'yes':'no'):el.value;
+ }
+ $('next').disabled=true;out.textContent=t('جارٍ التحقق…','Checking…');
+ try{const r=await fetch('/',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Setup':key},body:JSON.stringify(body)});
+ out.textContent=await r.text();if(r.ok){form.hidden=true;$('links').replaceChildren();for(const el of Object.values(inputs))el.value=''}}
+ catch{out.textContent=t('انتهت الجلسة. أعد تشغيل التطبيق','Session expired. Restart the application.')}
+ finally{$('next').disabled=false}
+};
+</script></html>

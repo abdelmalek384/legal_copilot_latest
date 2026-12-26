@@ -91,5 +91,9 @@ if __name__ == "__main__":
     if sys.argv[1:] in (["--self-test"], ["--live-test"]):
         smoke(sys.argv[1] == "--live-test")
     else:
-        from desktop_setup import main
-        main()
+        from desktop_setup import main, notify
+        try:
+            main()
+        except Exception:
+            notify("تعذر فتح التطبيق أو المتصفح. تحقق من التثبيت والمتصفح الافتراضي.\nStartup failed. Check the installation and default browser.")
+            raise

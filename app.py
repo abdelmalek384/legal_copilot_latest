@@ -4293,6 +4293,21 @@ class ResearchConfigIn(BaseModel):
     monthly_limit: int=Field(0,ge=0,le=100000)
 
 
+@app.post("/admin/desktop-maintenance")
+def desktop_maintenance(u:dict=Depends(user)):
+    require_admin(u)
+    server = getattr(app.state, "desktop_server", None)
+    if not _desktop_office or server is None:
+        raise HTTPException(404)
+    # A firm administrator must never manage a different firm's data.
+    firms = control_conn().execute("SELECT id FROM firms LIMIT 2").fetchall()
+    if len(firms) != 1 or firms[0][0] != u["firm_id"]:
+        raise HTTPException(403)
+    server.maintenance = True
+    server.should_exit = True
+    return {"stopping": True}
+
+
 @app.get("/admin/research-config")
 def get_research_config(u:dict=Depends(user)):
     require_admin(u); row=conn().execute("SELECT provider,model,endpoint,external_processing_approved,matter_processing_approved,monthly_limit,monthly_used,(encrypted_api_key != '') AS api_key_masked FROM firm_research_config WHERE firm_id=?",(u["firm_id"],)).fetchone()
@@ -4398,6 +4413,10 @@ app.include_router(platform_router)
 def home(request: Request):
     with open(os.path.join(os.path.dirname(__file__), "static", "index.html"), encoding="utf-8") as f:
         page = f.read()
+    if _desktop_office and getattr(app.state, "desktop_server", None):
+        language = "en" if app.state.desktop_language == "en" else "ar"
+        page = page.replace('<html lang="ar" dir="rtl">',
+                            f'<html lang="{language}" dir="{"ltr" if language == "en" else "rtl"}" data-desktop="1">', 1)
     pwa_head = (
         '<meta name="theme-color" content="#14284B">'
         '<meta name="apple-mobile-web-app-capable" content="yes">'

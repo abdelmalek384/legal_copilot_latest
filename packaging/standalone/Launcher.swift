@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 final class Launcher: NSObject, NSApplicationDelegate {
     private let child = Process()
@@ -8,11 +9,20 @@ final class Launcher: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         let appItem = NSMenuItem()
         let submenu = NSMenu()
-        submenu.addItem(withTitle: "Quit Legal Copilot", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        if #available(macOS 13.0, *) {
+            let item = submenu.addItem(withTitle: "Open app and browser at login • الفتح عند تسجيل الدخول",
+                                       action: #selector(toggleStartup(_:)), keyEquivalent: "")
+            item.target = self
+            item.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        }
+        submenu.addItem(withTitle: "Quit Legal for Today", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = submenu
         menu.addItem(appItem)
         NSApp.mainMenu = menu
         child.executableURL = Bundle.main.resourceURL!.appendingPathComponent("server/LegalCopilot")
+        if NSEvent.modifierFlags.contains(.option) {
+            child.arguments = ["--recover"]
+        }
         child.terminationHandler = { proc in
             DispatchQueue.main.async {
                 if self.quitting {
@@ -26,10 +36,26 @@ final class Launcher: NSObject, NSApplicationDelegate {
         do { try child.run() } catch { warn(); NSApp.terminate(nil) }
     }
 
+    @available(macOS 13.0, *)
+    @objc private func toggleStartup(_ item: NSMenuItem) {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled {
+                try service.unregister()
+            } else {
+                try service.register()
+                if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+            }
+            item.state = service.status == .enabled ? .on : .off
+        } catch {
+            SMAppService.openSystemSettingsLoginItems()
+        }
+    }
+
     private func warn() {
         let alert = NSAlert()
         alert.messageText = "تعذّر تشغيل المكتب المحلي"
-        alert.informativeText = "Keep the office folder and recovery file intact. Check the installation before trying again."
+        alert.informativeText = "Startup failed. Hold Option while opening for recovery. اضغط مطولاً على Option عند الفتح للاسترداد."
         alert.runModal()
     }
 
