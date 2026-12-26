@@ -455,6 +455,8 @@ class DeploymentPreflightTests(unittest.TestCase):
         env = {
             "ADMIN_TOKEN": "a" * 40,
             "MIN_SCORE": "0.3",
+            # Synthetic test-only key; production preflight still enforces the same 32-byte rule.
+            "COPILOT_IDENTITY_RATE_LIMIT_KEY": "fixture-only-identity-rate-limit-key-2026-12",
             "COPILOT_CONTROL_DB": str(root / "control" / "control.sqlite3"),
             "COPILOT_TENANT_DB_ROOT": str(tenant_root),
             "COPILOT_CORPUS_DB": str(root / "corpus" / "corpus.sqlite3"),
