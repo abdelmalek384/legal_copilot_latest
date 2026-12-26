@@ -100,6 +100,31 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         hash_file.assert_not_called()
         zip_file.assert_not_called()
 
+    def test_archive_manifest_accepts_exact_configured_size(self):
+        from unittest.mock import patch
+        from database_backup import _safe_archive_members
+
+        archive_path = self.root / "exact-manifest-size.zip"
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            archive.writestr("manifest.json", b"x" * 16)
+
+        with patch("database_backup._MAX_MANIFEST_BYTES", 16):
+            with zipfile.ZipFile(archive_path, "r") as archive:
+                self.assertEqual(_safe_archive_members(archive), {"manifest.json"})
+
+    def test_archive_manifest_rejects_limit_plus_one_during_preflight(self):
+        from unittest.mock import patch
+        from database_backup import _safe_archive_members
+
+        archive_path = self.root / "oversized-manifest.zip"
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            archive.writestr("manifest.json", b"x" * 17)
+
+        with patch("database_backup._MAX_MANIFEST_BYTES", 16):
+            with zipfile.ZipFile(archive_path, "r") as archive:
+                with self.assertRaisesRegex(DatabaseBundleError, "manifest exceeds"):
+                    _safe_archive_members(archive)
+
     def test_backup_requires_literal_quiescence_and_positive_integer_retention(self):
         for false_like in (False, None, 0, "true", "yes", 1):
             with self.subTest(quiesced=false_like):
