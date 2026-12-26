@@ -357,5 +357,29 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), self.payload)
 
 
+    def test_directory_entry_limit_fails_closed_before_returning_partial_report(self):
+        from unittest.mock import patch
+
+        (self.objects / "unexpected-one").write_text("x")
+        (self.objects / "unexpected-two").write_text("y")
+        with patch("original_file_reconciliation._MAX_RECONCILIATION_DIRECTORY_ENTRIES", 1):
+            with self.assertRaisesRegex(ValueError, "directory-entry limit exceeded"):
+                self._reconcile()
+
+
+    def test_directory_entry_limit_is_aggregate_across_root_and_firm_namespace(self):
+        from unittest.mock import patch
+
+        self._create_database()
+        directory = self.objects / "firm-7"
+        directory.mkdir()
+        (directory / "unexpected-object").write_text("x")
+
+        # The firm directory consumes one entry and its child consumes the
+        # second. A per-directory limit would miss this aggregate overflow.
+        with patch("original_file_reconciliation._MAX_RECONCILIATION_DIRECTORY_ENTRIES", 1):
+            with self.assertRaisesRegex(ValueError, "directory-entry limit exceeded"):
+                self._reconcile()
+
 if __name__ == "__main__":
     unittest.main()
