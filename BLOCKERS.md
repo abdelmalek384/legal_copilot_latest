@@ -193,3 +193,10 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+
+## Reconciliation finding-memory bound — 2026-12-07
+
+- Local and S3 original-file reconciliation now share a 10,000-entry finding accumulator. Additional findings set truncation state rather than being retained; ReconciliationReport.clean is false whenever findings were truncated. Both JSON CLIs expose findings_truncated, preventing a bounded report from being mistaken for a complete clean inventory.
+- Added focused synthetic collector/report regressions to both reconciliation test modules. Exact repository tests and full scanner integration remain unexecuted because the supported Python 3.12 checkout/runtime is unavailable. GitHub Actions were not used.
+- This bounds retained finding objects only. Expected/observed maps, directory enumeration, metadata row materialization and upstream S3 inventory remain separate resource concerns.

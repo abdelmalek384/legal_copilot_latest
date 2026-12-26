@@ -7,6 +7,9 @@ from pathlib import Path
 
 from original_file_reconciliation import (
     TenantDatabase,
+    ReconciliationFinding,
+    ReconciliationReport,
+    _FindingCollector,
     reconcile_original_file_storage,
 )
 
@@ -55,6 +58,19 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         return reconcile_original_file_storage(
             self.objects, [TenantDatabase(firm_id=firm_id, path=self.db)]
         )
+
+    def test_finding_accumulator_is_bounded_and_report_cannot_be_clean_when_truncated(self):
+        from unittest.mock import patch
+
+        collector = _FindingCollector()
+        finding = ReconciliationFinding("synthetic", 7, None, "synthetic finding")
+        with patch("original_file_reconciliation._MAX_RECONCILIATION_FINDINGS", 1):
+            collector.append(finding)
+            collector.append(finding)
+        report = ReconciliationReport(1, 0, 0, tuple(collector), collector.truncated)
+        self.assertEqual(len(report.findings), 1)
+        self.assertTrue(report.findings_truncated)
+        self.assertFalse(report.clean)
 
     def test_clean_ready_object_passes_integrity_check(self):
         self._create_database(rows=[(self.object_id, self.payload, "ready")])

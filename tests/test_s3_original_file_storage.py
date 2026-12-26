@@ -12,7 +12,9 @@ from s3_original_file_storage import S3PrivateObjectStore
 from tools.verify_s3_original_file_roundtrip import (
     build_acceptance_report, roundtrip_preflight_blockers, run_s3_roundtrip,
 )
-from original_file_reconciliation import TenantDatabase
+from original_file_reconciliation import (
+    TenantDatabase, ReconciliationFinding, ReconciliationReport, _FindingCollector,
+)
 from original_file_s3_reconciliation import reconcile_s3_original_file_storage
 from database_backup import _copy_s3_original_objects, _scan_s3_original_object_inventory
 
@@ -816,6 +818,19 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
         self.assertIn(f"firms/12/originals/{one.object_id}.blob", keys)
         self.assertIn(f"firms/13/originals/{other.object_id}.staged", keys)
         self.assertTrue(all(key.startswith("firms/") for key in keys))
+
+    def test_s3_finding_accumulator_is_bounded_and_report_cannot_be_clean_when_truncated(self):
+        from unittest.mock import patch
+
+        collector = _FindingCollector()
+        finding = ReconciliationFinding("synthetic", 12, None, "synthetic finding")
+        with patch("original_file_reconciliation._MAX_RECONCILIATION_FINDINGS", 1):
+            collector.append(finding)
+            collector.append(finding)
+        report = ReconciliationReport(1, 0, 0, tuple(collector), collector.truncated)
+        self.assertEqual(len(report.findings), 1)
+        self.assertTrue(report.findings_truncated)
+        self.assertFalse(report.clean)
 
     def test_s3_reconciliation_checks_metadata_integrity_and_orphans_read_only(self):
         with tempfile.TemporaryDirectory() as temp:
