@@ -12,7 +12,18 @@ import sqlite3
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from itertools import islice
 from typing import Iterable, Mapping
+
+MAX_RECONCILIATION_TENANT_DATABASES = 1000
+
+
+def _bounded_tenant_databases(tenant_databases: Iterable[TenantDatabase]) -> list[TenantDatabase]:
+    """Materialize a bounded trusted-catalog snapshot; refuse partial inventories."""
+    databases = list(islice(tenant_databases, MAX_RECONCILIATION_TENANT_DATABASES + 1))
+    if len(databases) > MAX_RECONCILIATION_TENANT_DATABASES:
+        raise ValueError("tenant database inventory exceeds reconciliation limit; report is incomplete")
+    return databases
 
 _OBJECT_ID = re.compile(r"^[0-9a-f]{32}$")
 _FIRM_DIR = re.compile(r"^firm-([1-9][0-9]*)$")
@@ -155,7 +166,7 @@ def reconcile_original_file_storage(
     expected: dict[tuple[int, str, str], tuple[str, int, str]] = {}
     checked_rows = 0
     checked_objects = 0
-    databases = list(tenant_databases)
+    databases = _bounded_tenant_databases(tenant_databases)
     seen_firms: set[int] = set()
 
     for tenant in databases:

@@ -356,6 +356,21 @@ class OriginalFileReconciliationTests(unittest.TestCase):
         self.assertIn("unsafe_object_entry", {finding.code for finding in report.findings})
         self.assertEqual(outside.read_bytes(), self.payload)
 
+    def test_reconciliation_rejects_oversized_tenant_database_inventory(self):
+        import original_file_reconciliation as reconciliation
+        from unittest.mock import patch
+
+        consumed = []
+        def tenants():
+            for firm_id in range(1, 8):
+                consumed.append(firm_id)
+                yield reconciliation.TenantDatabase(firm_id, Path(f"/synthetic/{firm_id}.sqlite3"))
+
+        with patch.object(reconciliation, "MAX_RECONCILIATION_TENANT_DATABASES", 3):
+            with self.assertRaisesRegex(ValueError, "tenant database inventory exceeds"):
+                reconciliation._bounded_tenant_databases(tenants())
+        self.assertEqual(consumed, [1, 2, 3, 4])
+
 
 if __name__ == "__main__":
     unittest.main()

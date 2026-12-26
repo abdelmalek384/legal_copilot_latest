@@ -193,3 +193,12 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+
+## 2026-12-06 — Reconciliation tenant-input bound
+
+- Added a shared hard ceiling of 1,000 tenant database descriptors per reconciliation invocation. The iterable is consumed only through limit+1; oversized inputs fail closed before any tenant database is opened, so no partial inventory is returned as clean.
+- Both local and S3 scanners use the same bounded materializer. Added synthetic generator regressions asserting early stop at the first over-limit descriptor.
+- This is distinct from per-tenant metadata row limits and does not bound findings, expected-object maps, observed-object sets, or provider inventory materialization. Those remain explicit blockers.
+- Repository Python 3.12 runtime is unavailable; tests were authored but not executed. No GitHub Actions, browser tests, live AWS, production data, purge, or backup/restore operations were used.
+- Pilot remains NOT READY.

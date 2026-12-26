@@ -937,6 +937,21 @@ class S3PrivateObjectStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             S3PrivateObjectStore(self.client, "private-matter-files", "")
 
+    def test_s3_reconciliation_rejects_oversized_tenant_database_inventory(self):
+        from unittest.mock import patch
+        import original_file_reconciliation as reconciliation
+
+        consumed = []
+        def tenants():
+            for firm_id in range(1, 8):
+                consumed.append(firm_id)
+                yield TenantDatabase(firm_id, Path(f"/synthetic/{firm_id}.sqlite3"))
+
+        with patch.object(reconciliation, "MAX_RECONCILIATION_TENANT_DATABASES", 3):
+            with self.assertRaisesRegex(ValueError, "tenant database inventory exceeds"):
+                reconcile_s3_original_file_storage(self.store, tenants())
+        self.assertEqual(consumed, [1, 2, 3, 4])
+
 
 if __name__ == "__main__":
     unittest.main()
