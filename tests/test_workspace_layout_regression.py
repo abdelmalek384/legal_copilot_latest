@@ -5,15 +5,12 @@ import unittest
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 HTML = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-# The main-branch shell serves its layout rules from linked static stylesheets.
-# Include those local assets in this static contract so a stylesheet extraction
-# does not make the regression inspect only the HTML shell.
-for stylesheet in re.findall(r'<link\\b[^>]*href=["\\'](/static/[^"\\']+\\.css)(?:\\?[^"\\']*)?["\\']', HTML):
+# Include locally linked stylesheets in the static layout contract.
+for stylesheet in re.findall(r'<link\b[^>]*href=["\'](/static/[^"\']+\.css)(?:\?[^"\']*)?["\']', HTML):
     relative_path = stylesheet.removeprefix("/static/").split("?", 1)[0]
     css_path = (STATIC_DIR / relative_path).resolve()
     if css_path.is_relative_to(STATIC_DIR.resolve()) and css_path.is_file():
-        HTML += "\\n" + css_path.read_text(encoding="utf-8")
-
+        HTML += "\n" + css_path.read_text(encoding="utf-8")
 
 class WorkspaceLayoutRegressionTests(unittest.TestCase):
     def test_layout_contract_includes_the_linked_stylesheet(self):
