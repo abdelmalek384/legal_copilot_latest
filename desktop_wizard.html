@@ -10,10 +10,17 @@ input,select,button{font:inherit;border:1px solid #B8CCFA;border-radius:9px;padd
 input[type=checkbox]{width:auto}button{cursor:pointer}button.primary{background:#14284b;color:white;border:0}
 progress{width:100%;accent-color:#14284B;margin-top:22px}button.link{border:none;color:#244E92;margin-top:8px}
 #result{color:#913510;overflow-wrap:anywhere;white-space:pre-line}button:disabled{opacity:.6}
+#stages{display:flex;gap:6px;margin-top:20px}
+#stages[hidden]{display:none}
+#stages span{flex:1;font-size:.88rem;color:#45607a;border-top:4px solid #dce6f5;padding-top:6px}
+#stages .done{border-color:#6483b4}
+#stages [aria-current]{color:#14284b;border-color:#14284b;font-weight:700}
+#result.busy{color:#14284b;font-weight:600}
+:focus-visible{outline:3px solid #406ca7;outline-offset:3px}
 </style>
 <main><header><img width="56" height="56" src="data:image/png;base64,ICON_DATA" alt=""><strong>Legal for Today</strong>
 <select id="language" aria-label="اللغة / Language"><option value="ar">العربية</option><option value="en">English</option></select></header>
-<p id="warning"></p><progress id="steps" max="3"></progress><h1 id="title"></h1>
+<p id="warning"></p><div id="stages" hidden></div><progress id="steps" hidden></progress><h1 id="title"></h1>
 <form id="setup" autocomplete="off"><div id="fields"></div><nav><button type="button" id="back"></button><button class="primary" id="next"></button></nav></form>
 <div id="links"></div><p role="status" id="result"></p></main>
 <script nonce="NONCE">
@@ -39,7 +46,14 @@ function render(){
  $('fields').replaceChildren();$('links').replaceChildren();
  $('warning').textContent=initial==='failure'?t('تعذر فتح المكتب. تحقق من التخزين وسلسلة المفاتيح أو استعد نسخة في مجلد جديد.','Startup failed. Check storage and device credentials or restore to a new folder.'):t('نسخة تجريبية • استخدم بيانات خيالية فقط','Preview • Use fictional data only');
  const fresh=mode==='new',manage=mode==='manage',restore=mode==='restore';
- $('steps').hidden=!fresh;$('steps').value=step+1;
+ $('stages').hidden=!fresh;
+ $('stages').replaceChildren(...[t('المكتب','Office'),t('المدير','Admin'),t('الاسترداد','Recovery')].map((name,i)=>{
+  const label=document.createElement('span');
+  label.textContent=(i+1)+' · '+name;
+  if(i===step)label.setAttribute('aria-current','step');
+  if(i<step)label.className='done';
+  return label;
+ }));
  $('title').textContent=fresh?[t('مرحباً بك في مكتبك','Welcome to your office'),t('حساب المدير','Administrator account'),t('تأمين الاسترداد','Secure recovery')][step]:manage?t('النسخ الاحتياطي والاسترداد','Backup and recovery'):restore?t('استعادة في مجلد جديد','Restore to a new folder'):t('فتح مكتب موجود','Open existing office');
  $('back').hidden=!step;$('back').textContent=t('السابق','Back');
  $('next').textContent=fresh&&step<2?t('التالي','Next'):manage?t('إنشاء نسخة مشفرة','Create encrypted backup'):restore?t('استعادة','Restore'):t('فتح المكتب','Open office');
@@ -69,15 +83,28 @@ form.onsubmit=async event=>{
  for(const [name,el] of Object.entries(inputs)){
  if(el.isConnected||mode==='new'&&['firm','owner','email','password'].includes(name))body[name]=el.type==='checkbox'?(el.checked?'yes':'no'):el.value;
  }
- $('next').disabled=true;out.textContent=t('جارٍ التحقق…','Checking…');
+ if($('next').disabled)return;
+ const controls=[...document.querySelectorAll('button,select,input')].filter(el=>!el.disabled);
+ controls.forEach(el=>el.disabled=true);
+ const progress=message=>{
+  $('steps').hidden=false;$('steps').setAttribute('aria-label',message);
+  out.className='busy';out.textContent=message;
+ };
+ progress(mode==='manage'?t('جارٍ إنشاء النسخة المشفرة…','Creating encrypted backup…'):
+  mode==='restore'?t('جارٍ استعادة المكتب…','Restoring office…'):
+  mode==='new'?t('جارٍ تجهيز المكتب…','Preparing office…'):t('جارٍ التحقق…','Checking…'));
  try{const r=await fetch('/',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Setup':key},body:JSON.stringify(body)});
  out.textContent=await r.text();if(r.ok){form.hidden=true;$('links').replaceChildren();for(const el of Object.values(inputs))el.value='';
  if(r.headers.get('X-Open-Office')==='yes'){
+  progress(t('جارٍ فتح المكتب في هذه الصفحة…','Opening your office in this tab…'));
   const check=await fetch('/',{cache:'no-store',signal:AbortSignal.timeout(45000)});
   if(!check.ok)throw Error();
   location.replace('/');
  }}}
  catch{out.textContent=t('انتهت الجلسة. أعد تشغيل التطبيق','Session expired. Restart the application.')}
- finally{$('next').disabled=false}
+ finally{
+  $('steps').hidden=true;out.className='';
+  controls.forEach(el=>el.disabled=false);
+ }
 };
 </script></html>

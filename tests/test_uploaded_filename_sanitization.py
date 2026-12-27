@@ -25,6 +25,12 @@ class UploadedFilenameSanitizationTests(unittest.TestCase):
     def test_trims_and_caps_length(self):
         self.assertEqual(app._sanitize_uploaded_filename("  " + "x" * 250), "x" * 200)
 
+    def test_long_upload_keeps_the_actual_document_extension(self):
+        for ext in (".DOCX", ".pdf"):
+            original = "ملف" * 80 + ext
+            cleaned = app._sanitize_uploaded_filename("../" + original)
+            self.assertEqual(cleaned, original[:200 - len(ext)] + ext)
+
     def test_empty_or_filtered_name_falls_back(self):
         self.assertEqual(app._sanitize_uploaded_filename("\u202e\u200b"), "doc")
 

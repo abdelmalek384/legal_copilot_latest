@@ -35,6 +35,40 @@ class AccessTests(unittest.TestCase):
         return self._mutate(self.client_a, "put", f"/admin/access/{uid}",
                             json=dict(expected_version=version, actions=actions, **options))
 
+    def test_desktop_creation_is_new_identity_only_and_audited(self):
+        body = dict(name="Example Member", email="local@example.test",
+                    role="junior", password=self.password_b)
+
+        def create(client, **change):
+            return self._mutate(client, "post", "/users", json=body | change)
+
+        self.assertEqual(create(self.client_a).status_code, 410)
+        _, member = self.member()
+        with patch.object(app, "_desktop_office", True), patch.object(
+            app.app.state, "desktop_server", object(), create=True
+        ):
+            self.assertEqual(create(member).status_code, 403)
+            self.assertEqual(create(self.client_a, role="admin").status_code, 422)
+            self.assertEqual(create(self.client_a, password="weak").status_code, 422)
+            self.assertEqual(create(self.client_a, email="Litigation-B@example.test").status_code, 409)
+            result = create(self.client_a)
+            self.assertEqual(result.status_code, 200, result.text)
+            uid = result.json()["id"]
+            self.assertEqual(create(self.client_b).status_code, 409)
+            c = self.runtime.control_connection()
+            memberships = c.execute(
+                "SELECT firm_id,firm_role,requires_access_policy FROM firm_memberships WHERE user_id=?",
+                (uid,),
+            ).fetchall()
+            self.assertEqual([tuple(row) for row in memberships], [(self.firm_a, "junior", 1)])
+            event = c.execute(
+                "SELECT detail_json FROM platform_security_events WHERE actor_user_id=? "
+                "AND target_user_id=? AND firm_id=? AND event_type='membership_created'",
+                (self.user_a, uid, self.firm_a),
+            ).fetchone()
+            self.assertEqual(json.loads(event[0]), {"method": "local_desktop", "firm_role": "junior"})
+            self.assertNotIn(self.password_b, result.text)
+
     def test_route_inventory(self):
         routes = audit_sources(default_sources())["routes"]
         self.assertEqual({r["handler"] for r in routes if r["authentication"] == "Depends(user)"},

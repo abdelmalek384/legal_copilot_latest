@@ -3190,3 +3190,99 @@ html #shell #main .research-scope-tabs button[aria-pressed=false]:not(.g):not(.c
 html #shell #main .settings-tabs{flex-wrap:wrap;overflow:visible}
 html #shell #main .settings-tabs button[role=tab]:not(.on){background:#FFFFFF!important;color:#14284B!important;border:1px solid #DCE6F5!important}
 html #shell #main .settings-tabs button[role=tab].on{background:#EAF1FF!important;color:#14284B!important;border:1px solid #B8CCFA!important}
+
+/* Keep section headings out of the compact icon rail. */
+#shell #side .nav-section {
+  color:#b8ccfa;
+  font-size:12px;
+  font-weight:650;
+  padding:12px 12px 3px;
+}
+html[lang=en] #side .nav-section {text-transform:uppercase;letter-spacing:.1em}
+#shell.side-closed #side .nav-section {display:none}
+html #shell #main .schedule-dates {grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+#main .schedule-dates + details {border-block:1px solid #dce6f5;padding-block:10px}
+#main .receivables .row {gap:12px}
+#main .receivables .row b {flex:1;overflow-wrap:anywhere}
+#shell #main .tools:has(+ .receivables) {justify-content:space-between}
+#shell #main .tools:has(+ .receivables) select {width:auto}
+@media(max-width:760px){
+ html #shell #main .schedule-dates {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .schedule-dates>:first-child {grid-column:1/-1}
+ .schedule-dates input {min-width:0;max-width:100%}
+}
+
+/* Office directory and full-width member editor */
+#main .member-workspace {display:grid;gap:14px;min-width:0}
+#main .member-workspace .people-list {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));
+  max-height:none;overflow:visible
+}
+#main .member-workspace .permission-editor {gap:18px}
+#main .member-workspace .permission-editor fieldset {background:#f7faff}
+#main .schedule-views summary {padding:10px 12px;color:#244e92}
+html #shell #main .research-conversation-row .research-conversation {
+  display:block!important;white-space:normal;overflow-wrap:anywhere;text-align:start!important
+}
+#main .research-conversation-row .research-conversation::before {display:none}
+#main .research-conversation-row .research-conversation span {display:block}
+#main .research-conversation-row small {display:block;font-size:12px;line-height:1.6;opacity:.9}
+#main .research-evidence-panel:focus {outline:2px solid #4873a8;outline-offset:3px}
+#main .dashboard-stats .stat:nth-child(1){--accent:#2458a5;--wash:#edf4ff}
+#main .dashboard-stats .stat:nth-child(2){--accent:#996009;--wash:#fff7e6}
+#main .dashboard-stats .stat:nth-child(3){--accent:#126856;--wash:#e7f7f2}
+#main .dashboard-stats .stat:nth-child(4){--accent:#68489e;--wash:#f4efff}
+html #shell #main .dashboard-stats .card.stat {background:var(--wash)!important;border-top-color:var(--accent)!important}
+html #shell #main .dashboard-stats .card.stat b {color:var(--accent)!important}
+html #shell #main .dashboard-stats .card.stat.overdue b {color:#a62527!important}
+
+html #shell #main>h2:has(.search-launch) {display:flex!important;align-items:center;justify-content:space-between;gap:12px}
+html #shell #main button.search-launch {width:40px!important;min-width:40px!important;flex:none!important;font-size:25px!important;line-height:1!important;padding:5px!important}
+#main .case-strip {display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;max-width:100%;padding:4px 0 8px}
+html #shell #main .case-strip button {flex:0 0 auto!important;width:auto!important;min-width:0!important;font-size:14px!important;padding:7px 10px!important;white-space:nowrap}
+#main .case-data {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:18px;margin:0 0 18px}
+#main .case-data dt {font-size:13px;color:#45607a}
+#main .case-data dd {font-weight:600;margin:4px 0;overflow-wrap:anywhere}
+#main .local-account {max-width:660px}
+html #shell #main[data-page=calendar] {display:flex!important;flex-direction:column!important;min-width:0}
+#main .schedule-results,#main .office-calendar,#main .month-scroll {width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+#main .month-scroll {overflow-x:auto;border-radius:12px;border:1px solid #dce6f5}
+#main .office-month {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:630px;gap:1px;background:#dce6f5}
+#main .office-month>b {padding:9px 0;background:#f6f8fb;text-align:center}
+#main .office-month>section {background:white;padding:5px;min-height:100px;min-width:0;display:flex;flex-direction:column;gap:4px}
+#main .office-month>section[aria-current] {box-shadow:inset 0 0 0 2px #4873a8}
+html #shell #main .office-month section button.g {display:flex!important;justify-content:space-between!important;text-align:start!important;white-space:normal!important;overflow-wrap:anywhere!important;min-width:0!important;min-height:32px!important;width:100%!important;height:auto!important;padding:5px!important;font-size:13px!important;line-height:1.4!important;border:0!important;background:#eaf1ff!important;color:#14284b!important}
+#main .office-month .day-head {display:flex;gap:3px;align-items:center;min-width:0}
+html #shell #main .office-month .day-head button.g {background:transparent!important;align-items:center!important;font-weight:700!important;padding:2px!important}
+html #shell #main .office-month .day-head button.day-add {width:28px!important;flex:none;justify-content:center!important;color:#2458a5!important}
+#main .office-month [aria-current=date] .calendar-day-number {border-radius:50%;background:#14284b;color:white;padding:4px}
+#main .office-month section:has([aria-pressed=true]) {background:#f0f6ff;box-shadow:inset 0 0 0 1px #83b5ea}
+html #shell #main .office-month section button.event-chip {display:block!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important;text-align:start!important}
+html #shell #main .office-month section button.session {background:#e9f5ee!important;color:#205441!important}
+#main .day-summary {padding:12px 0}
+html #shell #main .schedule-modes .view-select {flex:0 0 auto!important;width:auto!important;min-width:0!important;position:relative;display:inline-flex;align-items:center;padding:10px 14px;border:1px solid #b8ccfa;background:white;border-radius:9px;font-weight:600}
+#main .view-select:focus-within {outline:2px solid #14284b}
+#main .view-select select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+html #shell #main :is(.schedule-modes,.schedule-options,.office-calendar>.tools) {display:flex!important;align-items:center;flex-wrap:wrap;gap:8px;margin-block:5px}
+html #shell #main :is(.schedule-modes,.schedule-options,.office-calendar>.tools)>:is(button,input,select) {flex:0 1 auto!important;width:auto!important;max-width:100%;min-width:0!important}
+#main .office-calendar>.tools {justify-content:space-between}
+#main .schedule-options details[open] {flex-basis:100%}
+#main .schedule-options summary {cursor:pointer;padding:8px}
+#main .office-agenda section {border-inline-start:3px solid #b8ccfa;margin-block:12px;background:white;padding:12px}
+#main .office-agenda section button {margin:4px}
+#main .research-evidence-panel:has(.research-inspector:not([hidden])) {max-height:78vh;overflow:auto}
+@media print {#main .schedule-reports {display:none}}
+html #shell #main .research-evidence-panel:has(.research-inspector:not([hidden])) {
+ flex-basis:100%!important;max-width:100%!important
+}
+#main .research-inspector-passage p {white-space:pre-wrap;line-height:1.85;overflow-wrap:anywhere}
+@media(max-width:900px){
+ html #shell #main .research-evidence-panel:has(.research-inspector:not([hidden])) {max-width:100%!important}
+}
+
+html #shell #main .research-layout>:is(.research-list,.research-main,.research-evidence-panel):not([hidden]) {
+ flex:1 1 100%!important;width:100%!important;max-width:100%!important;position:static!important;max-height:none!important
+}
+#main .research-layout .research-inspector {width:100%;overflow-wrap:anywhere}
+#main .research-evidence-panel:has(.research-inspector:not([hidden]))>:is(.research-evidence-filters,.research-evidence-coverage) {display:none!important}
+html #shell #main[data-page=dash] .workspace-hero {background:white!important}

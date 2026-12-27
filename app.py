@@ -7322,11 +7322,63 @@ def disable_user(uid: int, u: dict = Depends(user)):
     return {"ok": True}
 
 
+def _create_local_member(b: UserCreateIn, u: dict):
+    """Provision a new desktop identity with no inherited module permissions."""
+    require_admin(u)
+    if not (_desktop_office and getattr(app.state, "desktop_server", None)
+            and os.environ.get("COPILOT_ENV") == "development"):
+        raise HTTPException(410, "direct user creation is disabled; send an email invitation instead")
+    if not u.get("_confidential", False):
+        raise HTTPException(403, "Confidential access restricted")
+    name, email = b.name.strip(), b.email.strip()
+    address = normalize_email(email)
+    if not name or not re.fullmatch(r"[^@\s]+@[^@\s]+[.][^@\s]+", address):
+        raise HTTPException(422, "name and valid email required")
+    password_hash = hash_pw(b.password)
+    control = control_conn()
+    try:
+        control.execute("BEGIN IMMEDIATE")
+        actor = control.execute(
+            "SELECT 1 FROM firm_memberships m JOIN firms f ON f.id=m.firm_id "
+            "JOIN users u ON u.id=m.user_id WHERE m.firm_id=? AND m.user_id=? "
+            "AND m.firm_role='admin' AND m.status='active' AND f.status='active' AND u.status='active'",
+            (u["firm_id"], u["id"]),
+        ).fetchone()
+        if not actor:
+            raise HTTPException(403, "active firm administrator required")
+        _require_firm_seat(control, u["firm_id"])
+        if control.execute(
+            "SELECT 1 FROM identity_invitations WHERE email_normalized=? "
+            "AND status='sent' AND expires_at>?", (address, int(time.time()))
+        ).fetchone():
+            raise HTTPException(409, "local account unavailable")
+        uid = control.execute(
+            "INSERT INTO users(name,email_display,email_normalized,password_hash,status) "
+            "VALUES(?,?,?,?,'active')", (name, email, address, password_hash),
+        ).lastrowid
+        control.execute(
+            "INSERT INTO firm_memberships(user_id,firm_id,firm_role,status,created_by_user_id,requires_access_policy) "
+            "VALUES(?,?,?,'active',?,1)", (uid, u["firm_id"], b.role, u["id"]),
+        )
+        control.execute(
+            "INSERT INTO platform_security_events(actor_user_id,target_user_id,firm_id,event_type,detail_json) "
+            "VALUES(?,?,?,'membership_created',?)",
+            (u["id"], uid, u["firm_id"], json.dumps({"method": "local_desktop", "firm_role": b.role})),
+        )
+        control.commit()
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(409, "local account unavailable") from exc
+    finally:
+        if control.in_transaction:
+            control.rollback()
+    return {"id": uid, "name": name, "role": b.role}
+
+
 @app.post("/users")
 def create_user(b: UserCreateIn, u: dict = Depends(user)):
     require_admin(u)
     if _separate_runtime_enabled():
-        raise HTTPException(410, "direct user creation is disabled; send an email invitation instead")
+        return _create_local_member(b, u)
     c = conn()
     try:
         cur = c.execute(
@@ -9751,6 +9803,10 @@ def _sanitize_uploaded_filename(filename):
     cleaned = cleaned.strip().rstrip(" .")
     if cleaned in {"", ".", ".."}:
         return "doc"
+    # The extractor and preview use the sanitized suffix to select the parser.
+    if len(cleaned) > 200 and cleaned.lower().endswith((".pdf", ".docx")):
+        suffix = cleaned[cleaned.rindex("."):]
+        return (cleaned[:200 - len(suffix)].rstrip(" .") or "doc") + suffix
     return cleaned[:200].rstrip(" .") or "doc"
 
 
