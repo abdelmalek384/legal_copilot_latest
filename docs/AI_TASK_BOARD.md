@@ -295,3 +295,10 @@ Priority actions: (1) obtain exact-head CI for stylesheet-aware layout regressio
 - PR #2050 remains merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; its authoring body explicitly says tests not run. Historical CI must not be presented as author-run evidence. No reopening warranted absent a concrete regression.
 - Local checkout/runtime remains unavailable through the current environment; GitHub connector read/write and hosted CI are available. No local Python tests were run. The new test corrections have not yet been executed on their resulting head.
 - Estimates unchanged: #1903 86% (0 pp); frontend 72%; security 80%; legal/compliance 43%; business readiness 28%; overall historical 76.8% (0 pp, not recalculated). Pilot NOT READY. No production access, `verified_corpus` relaxation, lawyer-verification promotion, or Law 14/2025 activation.
+
+
+### 2026-12-27 follow-up — corrected test-only regressions
+
+- Workspace UI test loader commit `55c4f0452343a3a21b07e518a4375bdbe214e7d2` replaces an over-escaped stylesheet regex with a narrow local `href="/static/…css"` matcher and appends the CSS using a real newline. This corrects the first test-only loader edit; no product CSS or runtime code changed.
+- Reminder CLI test commit `1615830506d77785a13405c8d847b2b67a163ccc` corrects the expected stderr terminator from a literal backslash-plus-n to the actual newline emitted by `print(..., file=sys.stderr)`.
+- Both are test-only changes. They have not been executed on the resulting head. Do not mark the aggregate or non-database workflows green until new exact-head results are inspected.
