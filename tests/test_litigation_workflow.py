@@ -428,6 +428,48 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(self.client_b.get(query).json()["library_items"], [])
         self.assertEqual(self._mutate(self.client_a, "post", path, files={"file":("bad.docx", b"broken")}).status_code,422)
 
+    def test_scoped_files_and_history_after_removing_access(self):
+        def post(actor, path, **data):
+            result = self._mutate(actor, "post", path, json=data)
+            self.assertIn(result.status_code, (200, 201), result.text)
+            return result.json()
+
+        path = "/documents/library"
+        cid = self.case_id
+        doc = post(self.client_a, path, location="case", case_id=cid, category="contract",
+                   name="Fixture.txt", text="Orchid delivery Friday")
+        detail = f"{path}/{doc['id']}"
+        post(self.client_a, path, location="confidential", category="contract",
+             name="Restricted.txt", text="Orchid private Monday")
+        post(self.client_a, f"/cases/{cid}/docs", name="Exhibit.txt", text="Orchid delivery Friday")
+        uid = self.runtime.create_global_identity("Fixture", "files@example.test", app.hash_pw("Files-Fixture-2026!"))
+        self.runtime.create_firm_membership(uid, self.firm_a, "lawyer")
+        post(self.client_a, f"/cases/{cid}/members", user_id=uid, role="associate")
+        files = path+"?mode=text&q=Orchid"
+        indexed = "/documents/search?text_only=true&q=Orchid"
+        self.assertEqual(self.client_b.get(files).json()["items"], [])
+        self.assertEqual(self.client_b.get(detail).status_code, 404)
+        with TestClient(app.app) as lawyer:
+            self._login(lawyer, "files@example.test", "Files-Fixture-2026!")
+            self.assertEqual([x["id"] for x in lawyer.get(files).json()["items"]], [doc["id"]])
+            self.assertEqual(lawyer.get(indexed).json()["total"], 1)
+            base = "/research/conversations"
+            chat = base + "/" + str(post(lawyer, base)["id"])
+            post(lawyer, chat+"/messages", message="Orchid delivery Friday", scope="firm_documents", case_id=cid)
+            turn = lawyer.get(chat).json()["messages"][-1]
+            self.assertTrue(turn["sources"])
+            self.assertNotIn("Monday", str(turn))
+            removed = self._mutate(self.client_a, "delete", f"/cases/{cid}/members/{uid}")
+            self.assertEqual(removed.status_code, 200, removed.text)
+            self.assertEqual(lawyer.get(files).json()["items"], [])
+            self.assertEqual(lawyer.get(indexed).json()["total"], 0)
+            self.assertEqual(lawyer.get(detail).status_code, 404)
+            self.assertEqual(lawyer.get(chat).status_code, 404)
+            self.assertEqual(lawyer.get(base).json(), [])
+            denied = self._mutate(lawyer, "post", chat+"/messages",
+                                  json=dict(message="Orchid", scope="firm_documents", case_id=cid))
+            self.assertEqual(denied.status_code, 404)
+
     def test_library_permissions_and_movement(self):
         path = "/documents/library"
         def save(url, **body):
@@ -780,9 +822,16 @@ class LitigationWorkflowTests(unittest.TestCase):
         session_id = next(item["id"] for item in self.client_a.get(
             f"/cases/{self.case_id}/sessions"
         ).json() if item["date"] == "2026-05-01")
+        from datetime import date, timedelta
+        future = (date.today() + timedelta(days=10)).isoformat()
+        denied = self._mutate(
+            self.client_a, "post", f"/cases/{self.case_id}/sessions/{session_id}/adjournments",
+            json={"next_date": "2000-01-01", "reason": "Past date"},
+        )
+        self.assertEqual(denied.status_code, 422)
         adjourned = self._mutate(
             self.client_a, "post", f"/cases/{self.case_id}/sessions/{session_id}/adjournments",
-            json={"next_date": "2026-06-20", "reason": "Synthetic adjournment reason", "note": "Next hearing note"},
+            json={"next_date": future, "reason": "Synthetic adjournment reason", "note": "Next hearing note"},
         )
         self.assertEqual(adjourned.status_code, 201, adjourned.text)
         self.assertEqual(adjourned.json()["previous_session_id"], session_id)
@@ -797,7 +846,7 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(old["decision"], "Initial decision note")
         self.assertEqual(old["status"], "adjourned")
         self.assertEqual(old["adjourned_to_session_id"], next_hearing["id"])
-        self.assertEqual(next_hearing["date"], "2026-06-20")
+        self.assertEqual(next_hearing["date"], future)
         self.assertEqual(next_hearing["note"], "Next hearing note")
         self.assertEqual(next_hearing["litigation_stage_id"], stage["id"])
 

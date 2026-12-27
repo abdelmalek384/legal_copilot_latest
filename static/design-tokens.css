@@ -3300,3 +3300,26 @@ html #shell #main[data-page=dash] .workspace-hero {background:white!important}
  #main .office-calendar>.tools h3 {grid-column:1/-1;grid-row:1;text-align:center;margin:4px 0}
  html #shell #main .office-calendar>.tools button {font-size:12px!important;padding:6px!important;white-space:normal!important}
 }
+html #shell #main .schedule-modes button[aria-pressed=true]{background:#14284b!important;color:white!important;border-color:#14284b!important}
+html #shell #main .schedule-modes button[aria-pressed=false]{background:white!important;color:#14284b!important}
+html #shell #main :focus-visible{outline:3px solid #4378bc!important;outline-offset:2px}
+#main dialog.event-editor{width:min(94vw,540px);max-height:88dvh;padding:0;border:none;border-radius:14px;margin:auto}
+#main dialog.event-editor::backdrop{background:#14284b55}
+#main dialog.event-editor textarea{min-height:55px;height:65px}
+#main dialog.event-editor [role=alert]{color:#942926}
+#main .file-browser{min-width:0;background:white;border-radius:14px;padding:14px}
+#main .file-browser .tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-block:10px}
+html #shell #main .file-browser .tools>*{flex:0 1 auto!important;max-width:100%!important;min-width:0!important}
+html #shell #main .file-browser :is(select,input){width:min(235px,100%);max-width:100%}
+#main .file-browser :is(td,button,h3){white-space:normal;overflow-wrap:anywhere;max-width:34ch}
+html #shell #main .file-browser .doc-body{white-space:pre-wrap;line-height:1.9;max-width:80ch;max-height:52vh;overflow:auto;margin:auto;padding:18px;overflow-wrap:anywhere;user-select:text}
+#main .file-browser textarea{width:100%;min-height:220px}
+html #shell #main .research-main :is(.research-composer,.research-thread){min-height:0!important;padding:12px!important;margin:0!important}
+#main .research-composer-controls{display:flex;flex-wrap:wrap;gap:8px}
+#main .research-answer-meta{display:flex;flex-wrap:wrap;gap:8px}
+html #shell #main .research-main>.research-thread{order:1!important;max-height:46vh!important;overflow:auto}
+html #shell #main .research-main>.research-composer{order:2!important}
+html #shell #main .research-main>.research-composer textarea{min-height:66px!important;height:76px}
+#main .schedule-notice:not(:empty){padding:6px 10px;background:#e6f1ff;color:#14284b;border-radius:8px}
+html #shell #main[data-page=law]:has(.research-layout){display:block!important}
+html #shell #main[data-page=law]>.research-page-actions{margin:8px 0!important;justify-content:flex-start!important}

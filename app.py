@@ -7988,6 +7988,7 @@ def search_accessible_document_text(
     limit: int = Query(default=40, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
     client_id: int | None = Query(default=None, ge=1),
+    case_id: int | None = Query(default=None, ge=1),
     include_library: bool = False,
     u: dict = Depends(user),
 ):
@@ -8006,7 +8007,7 @@ def search_accessible_document_text(
         "chunks.case_id IN (SELECT cs.id FROM cases cs WHERE cs.firm_id=? "
         "AND (?='admin' OR EXISTS(SELECT 1 FROM effective_members m "
         "WHERE m.case_id=cs.id AND m.user_id=?)) "
-        "AND (? IS NULL OR cs.client_id=?)"
+        "AND (? IS NULL OR cs.client_id=?) AND (? IS NULL OR cs.id=?)"
         ")"
     )
     c = conn()
@@ -8018,7 +8019,7 @@ def search_accessible_document_text(
     where = " WHERE chunks_fts MATCH ? AND " + access
     total = int(c.execute(
         "SELECT COUNT(*)" + joins + where,
-        (int(u["firm_id"]), fts_query, int(u["firm_id"]), u["role"], int(u["id"]), client_id, client_id),
+        (int(u["firm_id"]), fts_query, int(u["firm_id"]), u["role"], int(u["id"]), client_id, client_id, case_id, case_id),
     ).fetchone()[0])
     rows = c.execute(
         "SELECT chunks.id AS chunk_id,chunks.case_id,chunks.document_id,chunks.ref,"
@@ -8026,7 +8027,7 @@ def search_accessible_document_text(
         "d.name AS document_name,cs.title AS case_title,cs.case_number,cs.case_year,"
         "bm25(chunks_fts) AS rank"
         + joins + where + " ORDER BY rank,chunks.id ASC LIMIT ? OFFSET ?",
-        (tokens[0], int(u["firm_id"]), fts_query, int(u["firm_id"]), u["role"], int(u["id"]), client_id, client_id, limit, offset),
+        (tokens[0], int(u["firm_id"]), fts_query, int(u["firm_id"]), u["role"], int(u["id"]), client_id, client_id, case_id, case_id, limit, offset),
     ).fetchall()
     items = [dict(row) for row in rows]
     c.execute(
@@ -8035,7 +8036,7 @@ def search_accessible_document_text(
     )
     c.commit()
     return {
-        **({"library_items": _library_rows(c, u, q, client_id=client_id, limit=limit, offset=offset)}
+        **({"library_items": _library_rows(c, u, q, client_id=client_id, case_id=case_id, limit=limit, offset=offset)}
            if include_library else {}),
         "items": items,
         "total": total,
@@ -8049,6 +8050,10 @@ def search_accessible_document_text(
 def search_accessible_documents(
     q: str = Query(default="", max_length=200),
     case_id: int | None = Query(default=None, ge=1),
+    client_id: int | None = Query(default=None, ge=1),
+    added: date | None = None,
+    text_only: bool = False,
+    review: str = Query("", pattern="^(|needs_review|processing)$"),
     file_type: str = Query(default="", max_length=10),
     extraction_status: str = Query(default="", max_length=60),
     classification: str = Query(default="", max_length=40),
@@ -8068,6 +8073,9 @@ def search_accessible_documents(
     if case_id is not None:
         need(conn(), u, case_id)
     needle = q.strip()
+    phrase = norm(needle) if text_only else ""
+    if text_only:
+        needle = ""
     escaped = needle.replace("!", "!!").replace("%", "!%").replace("_", "!_")
     pattern = f"%{escaped}%" if needle else ""
     scope = (
@@ -8088,11 +8096,19 @@ def search_accessible_documents(
         "AND (?='' OR (?='saved' AND dc.category IS NOT NULL) "
         "OR (?='unsaved' AND dc.category IS NULL) OR dc.category=?)"
     )
+    if review == "needs_review":
+        scope += " AND (d.ocr_used OR dc.category IS NULL OR d.extraction_status NOT IN ('complete','text_extracted'))"
+    elif review == "processing":
+        scope += " AND d.extraction_status NOT IN ('complete','text_extracted')"
+    scope += " AND (? IS NULL OR c.client_id=?) AND (? IS NULL OR date(d.added)=?)"
+    scope += (" AND (?='' OR EXISTS (SELECT 1 FROM chunks x WHERE x.document_id=d.id "
+              "AND x.case_id=c.id AND instr(x.norm,?)>0))")
+    day = added.isoformat() if added else None
     params = (
         int(u["firm_id"]), int(u["firm_id"]), u["role"], int(u["id"]),
         case_id, case_id, needle, pattern, pattern, pattern, pattern, pattern,
         file_type, file_type, extraction_status, extraction_status,
-        classification, classification, classification, classification,
+        classification, classification, classification, classification, client_id, client_id, day, day, phrase, phrase,
     )
     c = conn()
     total = int(c.execute(
@@ -8119,7 +8135,7 @@ def search_accessible_documents(
         params + (limit, offset),
     ).fetchall()
     # Record a coarse access event only; do not persist search terms or client content.
-    status_params = params[:14] + ("", "") + ("", "", "", "")
+    status_params = params[:14] + ("", "") + ("", "", "", "") + params[-6:]
     status_rows = c.execute(
         "SELECT DISTINCT d.extraction_status FROM docs d JOIN cases c ON c.id=d.case_id "
         "LEFT JOIN document_classifications dc ON dc.document_id=d.id "
@@ -8552,6 +8568,30 @@ def claim_task(tid: int, u: dict = Depends(user)):
     return {"ok": True}
 
 
+class TaskEdit(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    due: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    _valid_due = field_validator("due")(validate_calendar_date)
+
+
+@app.patch("/tasks/{tid}")
+@rollback_tenant_transaction_on_error
+def edit_task(tid: int, b: TaskEdit, u: dict = Depends(user)):
+    c = conn()
+    task = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+    if not task:
+        raise HTTPException(404, "task not found")
+    need(c, u, task["case_id"])
+    if not b.title.strip():
+        raise HTTPException(422, "Task title required")
+    if not c.execute("UPDATE tasks SET title=?,due=? WHERE id=? AND status='open'",
+                     (b.title.strip(), b.due, tid)).rowcount:
+        raise HTTPException(409, "Only open tasks can be edited")
+    log(c, task["case_id"], u["name"], f"تعديل مهمة #{tid}: {task['title']} ({task['due']}) → {b.title.strip()} ({b.due})")
+    c.commit()
+    return {"ok": True}
+
+
 @app.post("/tasks/{tid}/done")
 @rollback_tenant_transaction_on_error
 def finish(tid: int, u: dict = Depends(user)):
@@ -8893,6 +8933,8 @@ def adjourn_case_session(cid: int, session_id: int, b: AdjournmentIn, u: dict = 
     previous = c.execute("SELECT * FROM sessions WHERE id=? AND case_id=?", (session_id, cid)).fetchone()
     if previous is None: c.rollback(); raise HTTPException(404, "hearing not found")
     if previous["status"] != "scheduled": c.rollback(); raise HTTPException(409, "only a scheduled hearing can be adjourned")
+    if b.next_date < _cairo_today().isoformat() or b.next_date <= previous["date"]:
+        raise HTTPException(422, "Choose a later hearing date, no earlier than today in Cairo")
     cursor = c.execute(
         "INSERT INTO sessions(case_id,date,note,done,litigation_stage_id,decision,status,created_by) "
         "VALUES(?,?,?,0,?,?,'scheduled',?)",
@@ -8920,7 +8962,7 @@ def case_session_history(cid: int, session_id: int, u: dict = Depends(user)):
     if not c.execute("SELECT 1 FROM sessions WHERE id=? AND case_id=?", (session_id, cid)).fetchone():
         raise HTTPException(404, "hearing not found")
     return {"events": [dict(row) for row in c.execute(
-        "SELECT * FROM case_hearing_history WHERE session_id=? AND case_id=? ORDER BY id DESC", (session_id, cid)
+        "SELECT * FROM case_hearing_history WHERE (session_id=? OR related_session_id=?) AND case_id=? ORDER BY id DESC", (session_id, session_id, cid)
     ).fetchall()]}
 
 
@@ -11752,6 +11794,14 @@ def save_research_to_matter(conversation_id: int, b: ResearchSaveToMatterIn, u: 
     return {"ok": True, "note_id": cur.lastrowid, "case_id": b.case_id, "as_of": result.get("requested_as_of") or _cairo_today().isoformat()}
 
 
+@app.get("/research/corpus-availability")
+def research_corpus_availability(u: dict = Depends(user)):
+    scope = "" if _separate_runtime_enabled() else " AND case_id IS NULL"
+    return {"has_verified_chunks": bool(corpus_conn().execute(
+        "SELECT 1 FROM chunks WHERE verified=1" + scope + " LIMIT 1"
+    ).fetchone())}
+
+
 @app.get("/research/conversations")
 def list_research_conversations(u: dict = Depends(user)):
     c = conn()
@@ -12362,32 +12412,42 @@ def preview_library_original(document_id: int, u: dict = Depends(user)):
 
 
 def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
-                  document_id=None, limit=50, offset=0):
+                  document_id=None, limit=50, offset=0, mode="all", added=None, file_type="", review=""):
+    day = added.isoformat() if added else None
+    if review == "processing":
+        return []
+    match = {"metadata": "instr(lower(d.name),lower(?))", "text": "instr(lower(d.body),lower(?))"}.get(mode, "instr(d.search_text,?)")
     # A client-visible record requires membership in at least one current matter.
-    columns = ("d.id,d.name,d.category,d.client_id,d.case_id,d.version,"
+    columns = ("d.id,d.name,d.category,d.client_id,d.case_id,d.version,e.created_at AS added,"
                "(SELECT sha256 FROM library_originals o WHERE o.document_id=d.id "
                "AND o.firm_id=d.firm_id AND o.state='ready') AS original_sha256")
     if document_id is not None:
         columns += ",d.body AS text"
     return [dict(r) for r in c.execute(f"""
-        SELECT {columns} FROM library_documents d WHERE d.firm_id=?
+        SELECT {columns} FROM library_documents d JOIN library_events e ON e.document_id=d.id AND e.version=1 WHERE d.firm_id=?
         AND (? OR d.case_id IS NOT NULL OR d.client_id IS NOT NULL)
         AND (?='admin' OR EXISTS (
             SELECT 1 FROM cases cs JOIN effective_members m ON m.case_id=cs.id
             WHERE cs.firm_id=d.firm_id AND m.user_id=?
             AND (cs.id=d.case_id OR cs.client_id=d.client_id)))
-        AND (? IS NULL OR d.id=?) AND (? IS NULL OR d.client_id=?)
-        AND (? IS NULL OR d.case_id=?) AND (?='' OR category=?)
-        AND instr(d.search_text,?)>0 ORDER BY d.id DESC LIMIT ? OFFSET ?
-    """, (u["firm_id"], int(u.get("_confidential", True)), u["role"], u["id"], document_id, document_id, client_id, client_id,
-          case_id, case_id, category, category, norm(query.strip()), limit, offset))]
+        AND (? IS NULL OR d.id=?) AND (? IS NULL OR d.client_id=? OR EXISTS (
+            SELECT 1 FROM cases cs WHERE cs.id=d.case_id AND cs.firm_id=d.firm_id AND cs.client_id=?))
+        AND (? IS NULL OR date(e.created_at)=?) AND (?='' OR lower(d.name) LIKE ?)
+        AND (?='' OR d.category='unclassified')
+        AND (? IS NULL OR d.case_id=?) AND (?='' OR d.category=?)
+        AND {match}>0 ORDER BY d.id DESC LIMIT ? OFFSET ?
+    """, (u["firm_id"], int(u.get("_confidential", True)), u["role"], u["id"], document_id, document_id, client_id, client_id, client_id, day, day, file_type, "%."+file_type, review,
+          case_id, case_id, category, category, norm(query.strip()) if mode == "all" else query.strip(), limit, offset))]
 
 
 @app.get("/documents/library")
 def search_library(q: str = Query("", max_length=200), category: str = "", client_id: int | None = None,
                    case_id: int | None = None, limit: int = Query(50, ge=1, le=100),
+                   mode: str = Query("all", pattern="^(all|metadata|text)$"), added: date | None = None,
+                   file_type: str = Query("", pattern="^(|pdf|docx)$"),
+                   review: str = Query("", pattern="^(|needs_review|processing)$"),
                    offset: int = Query(0, ge=0), u: dict = Depends(user)):
-    return {"items": _library_rows(conn(), u, q, category, client_id, case_id, limit=limit, offset=offset)}
+    return {"items": _library_rows(conn(), u, q, category, client_id, case_id, limit=limit, offset=offset, mode=mode, added=added, file_type=file_type, review=review)}
 
 
 @app.get("/documents/library/{document_id}")
@@ -12396,6 +12456,29 @@ def read_library_document(document_id: int, u: dict = Depends(user)):
     if not rows:
         raise HTTPException(404, "document not found")
     return rows[0]
+
+
+class WorkingCopy(DocIn):
+    expected_version: int = Field(gt=0)
+
+
+@app.post("/documents/library/{document_id}/copies", status_code=201)
+@rollback_tenant_transaction_on_error
+def derive_library_document(document_id: int, b: WorkingCopy, u: dict = Depends(user)):
+    c = conn()
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
+    access.recheck(c, u)
+    source = read_library_document(document_id, u)
+    if source["version"] != b.expected_version:
+        raise HTTPException(409, "Document moved or changed. Reopen before copying.")
+    location = "case" if source["case_id"] else "client" if source["client_id"] else "confidential"
+    copy = LibraryDocument(location=location, client_id=source["client_id"], case_id=source["case_id"],
+                           category="unclassified", name=f"Draft-{document_id}-{b.name[:170]}.txt", text=b.text)
+    _library_target(c, copy, u)
+    c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
+              (u["firm_id"], u["id"], f"library_copy_source:{document_id}:v{b.expected_version}"))
+    return _save_library(c, copy, u)
 
 
 @app.put("/documents/library/{document_id}/location")
