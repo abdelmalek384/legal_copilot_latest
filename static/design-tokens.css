@@ -3286,3 +3286,17 @@ html #shell #main .research-layout>:is(.research-list,.research-main,.research-e
 #main .research-layout .research-inspector {width:100%;overflow-wrap:anywhere}
 #main .research-evidence-panel:has(.research-inspector:not([hidden]))>:is(.research-evidence-filters,.research-evidence-coverage) {display:none!important}
 html #shell #main[data-page=dash] .workspace-hero {background:white!important}
+@media(min-width:761px) {
+ html #shell #main .compact-day-add {display:none!important}
+}
+@media(max-width:760px) {
+ #main .office-month {min-width:0}
+ #main .office-month>b {font-size:11px;overflow-wrap:anywhere}
+ #main .office-month>section {min-height:56px;padding:1px;justify-content:center}
+ html #shell #main .office-month section>button.g,html #shell #main .office-month .day-head button.day-add {display:none!important}
+ html #shell #main .office-month .day-head button.day-select {flex-direction:column;align-items:center!important;justify-content:center!important;gap:1px;min-height:52px!important}
+ #main .office-month .calendar-day-count {font-size:11px;color:#2458a5}
+ html #shell #main .office-calendar>.tools {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #main .office-calendar>.tools h3 {grid-column:1/-1;grid-row:1;text-align:center;margin:4px 0}
+ html #shell #main .office-calendar>.tools button {font-size:12px!important;padding:6px!important;white-space:normal!important}
+}

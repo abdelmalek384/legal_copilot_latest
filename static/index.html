@@ -452,7 +452,13 @@ async function schedulePage(mode='hearing',layout='list'){
   const selectDay=day=>{
    for(const button of grid.querySelectorAll('.day-select'))button.setAttribute('aria-pressed',String(button.dataset.date===day));
    detail.hidden=false;
-   detail.replaceChildren(heading(day),...(dates.has(day)?events(day):[note(t('لا توجد أحداث','No events'))]));
+   const actions=[heading(day)];
+   if(canCreate){
+    const add=control(cards?t('+ مهمة','+ Task'):t('+ جلسة','+ Hearing'),()=>{create(day);editor.querySelector('select').focus()});
+    add.classList.add('compact-day-add');
+    actions.push(add);
+   }
+   detail.replaceChildren(toolsRow(...actions),...(dates.has(day)?events(day):[note(t('لا توجد أحداث','No events'))]));
    detail.scrollIntoView({block:'nearest'});
   };
   const grid=h('div',{className:'office-month'});
@@ -761,6 +767,12 @@ async function stagesPage(id,lead){
   allowed('documents.view','research.view')&&await reviewPanel(id,lead)));
 }
 
+const narrowOffice=matchMedia('(max-width:760px)');
+narrowOffice.addEventListener('change',event=>{
+ const closed=event.matches||sessionStorage.sideClosed==='1';
+ $('shell')?.classList.toggle('side-closed',closed);
+ document.querySelector('#side .side-switch')?.setAttribute('aria-expanded',String(!closed));
+});
 function shell(title,...k){const prevSide=$('side');if(prevSide)window.__lcSideScrollTop=prevSide.scrollTop;applyDensityPreference();applyMotionPreference();const navLabel=(ar,en)=>LANG==='ar'?ar:en;const navIcon=id=>{const paths={panel:'M3 4h18v16H3z M9 4v16',access:'M12 3l8 3v6q0 6-8 9-8-3-8-9V6z M8 12l3 3 5-6',dash:'M3 10.5 12 3l9 7.5V21h-6v-6h-6v6H3z',cases:'M3 6.5h7l2 2h9v11H3z',law:'M4 4.5h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z M20 4.5h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z',documents:'M6 3h8l4 4v14H6z M14 3v5h5 M9 12h6 M9 16h6',calendar:'M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16',more:'M5 12h.01 M12 12h.01 M19 12h.01',clients:'M16 20v-1.5a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4V20 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 11a3 3 0 0 0 0-6 M20 20v-1.5a4 4 0 0 0-3-3.87',tasks:'M4 5h16 M4 12h16 M4 19h16 M2 5h.01 M2 12h.01 M2 19h.01',finance:'M3 6h18v13H3z M3 10h18 M7 15h4',setup:'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M18.4 5.6l-2.1 2.1 M7.7 16.3l-2.1 2.1 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',coverage:'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5',review:'M4 4h16v16H4z M8 9l2 2 5-5 M8 16h8',feedback:'M4 4h16v13H9l-5 4z',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M19 13a7 7 0 0 0 0-2l2-1.5-2-3.5-2.4 1a7 7 0 0 0-1.7-1L14.5 3h-5L9 6a7 7 0 0 0-1.7 1L5 6 3 9.5 5 11a7 7 0 0 0 0 2l-2 1.5L5 18l2.3-1a7 7 0 0 0 1.7 1l.5 3h5l.5-3a7 7 0 0 0 1.7-1l2.4 1 2-3.5z'};const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','19');svg.setAttribute('height','19');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',paths[id]||paths.more);svg.append(path);return svg;};const globalSearchInput=h('input',{type:'search',maxLength:200,placeholder:uiText('ابحث عن قضية أو عميل أو مستند','Search matters, clients or documents'),'aria-label':uiText('البحث العام في ملفات القضايا والعملاء والمستندات المصرح بها','Global search across accessible matters, clients and documents'),'aria-keyshortcuts':'Control+K Meta+K'});const globalSearchResults=h('div',{className:'workspace-global-results',role:'region','aria-label':uiText('البحث العام في ملفات القضايا والعملاء والمستندات المصرح بها','Global search across accessible matters, clients and documents'),'aria-live':'polite'});globalSearchResults.addEventListener('keydown',event=>{if(!globalSearchInput.value.trim().startsWith('>'))return;const buttons=Array.from(globalSearchResults.querySelectorAll('button')),index=buttons.indexOf(event.target);if(index<0)return;if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const direction=event.key==='ArrowDown'?1:-1;buttons[(index+direction+buttons.length)%buttons.length]?.focus()}else if(event.key==='Escape'){event.preventDefault();globalSearchResults.replaceChildren();globalSearchInput.focus()}});let globalSearchRequest=0;const globalSearchButton=btn(uiText('بحث','Search'),runGlobalSearch,'g');globalSearchButton.setAttribute('aria-label',uiText('بحث عام','Global search'));async function runGlobalSearch(){
  const requestId=++globalSearchRequest;
  const q=globalSearchInput.value.trim();
