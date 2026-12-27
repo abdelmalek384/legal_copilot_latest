@@ -392,3 +392,11 @@ out=$(mktemp -d /private/tmp/lc-release-209.XXXXXXXX) && echo "$out" && PYINSTAL
 cd "$HOME/Downloads/Legal-for-Today-Releases/Phase-2/2.0.9"
 shasum -a 256 -c LegalCopilot-Standalone-Test-2.0.9-arm64.pkg.sha256
 ```
+
+### 2026-12-27 — Phase 2 owner corrections, acceptance pending
+
+Published [feature/phase2-users-ui](https://github.com/abdelmalek384/legal_copilot_latest/commit/f7dfab95a4a4724394981e37e2dcd6b4489df49b). Restored calendar styling with one view selector and direct day creation. Simplified cases, client-first uploads, local users and access, research views, search and overview colors.
+
+Python 3.12.16 ran `python -B -m pytest -q tests/test_uploaded_filename_sanitization.py --tb=short` (8 passed, two warnings). Chrome ran tests/phase2_owner_checks.py against fictional data in Arabic and English at bab8c5a1f, including PDF/DOCX upload, preview and retrieval. FOCUS_SCHEDULE=1 passed at f7dfab95a on desktop and 390px. Keyboard-only selection remains unconfirmed. No broad rerun or installation.
+
+[Installer review](https://github.com/abdelmalek384/legal_copilot_latest/blob/f7dfab95a4a4724394981e37e2dcd6b4489df49b/docs/PHASE2_MACOS_2.0.11_REVIEW.md) records unsigned 2.0.11, empty corpus and encryption gaps for live databases and originals. [Arabic beta draft v0.1](https://github.com/abdelmalek384/legal_copilot_latest/blob/f7dfab95a4a4724394981e37e2dcd6b4489df49b/docs/BETA_AGREEMENT_AR_v0.1.md) awaits owner and qualified Egyptian counsel review. Next check keyboard navigation and obtain personal owner review before closure. No main merge.
