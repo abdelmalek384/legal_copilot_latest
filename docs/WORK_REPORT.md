@@ -400,3 +400,16 @@ Published [feature/phase2-users-ui](https://github.com/abdelmalek384/legal_copil
 Python 3.12.16 ran `python -B -m pytest -q tests/test_uploaded_filename_sanitization.py --tb=short` (8 passed, two warnings). Chrome ran tests/phase2_owner_checks.py against fictional data in Arabic and English at bab8c5a1f, including PDF/DOCX upload, preview and retrieval. FOCUS_SCHEDULE=1 passed at f7dfab95a on desktop and 390px. Keyboard-only selection remains unconfirmed. No broad rerun or installation.
 
 [Installer review](https://github.com/abdelmalek384/legal_copilot_latest/blob/f7dfab95a4a4724394981e37e2dcd6b4489df49b/docs/PHASE2_MACOS_2.0.11_REVIEW.md) records unsigned 2.0.11, empty corpus and encryption gaps for live databases and originals. [Arabic beta draft v0.1](https://github.com/abdelmalek384/legal_copilot_latest/blob/f7dfab95a4a4724394981e37e2dcd6b4489df49b/docs/BETA_AGREEMENT_AR_v0.1.md) awaits owner and qualified Egyptian counsel review. Next check keyboard navigation and obtain personal owner review before closure. No main merge.
+
+### 2026-12-27 — Functional walkthrough, Phase 2 OPEN
+
+Published [76a94edf90357c84c6a90cc54c4b7f7059d40c22](https://github.com/abdelmalek384/legal_copilot_latest/commit/76a94edf90357c84c6a90cc54c4b7f7059d40c22) on feature/phase2-users-ui. A valid adjournment returned 201 while the new date was outside the displayed period. Scheduling now follows the date, checks Cairo dates, exposes both sides of the history and edits open items in a dialog. Hearing titles use the first note line. Unified library and case document search, added audited text copies and simplified research. Local passage lookup stays out of saved history. No native DOCX/PDF editing, provider changes or installer rebuild.
+
+Python 3.12 focused checks passed (13 distinct tests, deprecation warnings). The successful selectors for python -B -m pytest -q with --tb=short were
+
+- `tests/test_litigation_workflow.py tests/test_client_wide_document_search.py -k "adjournment_keeps or library_original or text_search_accepts"` (3)
+- `tests/test_litigation_workflow.py -k "scoped_files or library_permissions or library_text"` (3)
+- `tests/test_app_separate_database_runtime.py -k "document_metadata_search_is_limited or document_search_and_matter_indexes or research_conversations_are_isolated or research_conversations_are_private or research_context_does_not_cross"` (5)
+- `tests/test_access_management.py -k "route_inventory or client_snapshot_future_and_research_history"` (2)
+
+Chrome ran tests/phase2_walkthrough.py against a disposable office. Arabic and English passed, including keyboard navigation, 390px calendar, reload, client and case filtering, original bytes, annotated copies, local excerpts, evidence and restricted access. Separate two-firm fixtures verified revocation including research history. Initial SQL ambiguity and corpus schema errors were corrected. The upload test now verifies saved records via GET after a Chrome response-body wait stalled. 30 screenshots retained locally. Broad suites skipped per owner. Next gate is the owner's personal walkthrough. Release protections and legal review remain outstanding.
