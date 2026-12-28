@@ -95,6 +95,18 @@ class DatabaseBackupBundleTests(unittest.TestCase):
         self.assertEqual(existing.read_bytes(), existing_bytes)
         self.assertFalse(any(self.backup_dir.glob(".dbbundle-*.tmp")))
 
+    def test_separate_original_budget(self):
+        from unittest.mock import patch
+        from database_backup import _check_entry_budget
+
+        first = "objects/firm-1/" + "a" * 32 + ".blob"
+        second = "objects/firm-1/" + "b" * 32 + ".blob"
+        with patch("database_backup._MAX_ENTRIES", 1), patch("database_backup._MAX_ORIGINAL_ENTRIES", 1):
+            _check_entry_budget(["manifest.json", first])
+            for extra in [second, "objects/firm-1/bad.blob", first + "/", "extra.db"]:
+                with self.assertRaisesRegex(DatabaseBundleError, "too many entries"):
+                    _check_entry_budget(["manifest.json", first, extra])
+
     def test_backup_rejects_entry_count_before_hashing_or_zip_creation(self):
         from unittest.mock import patch
 

@@ -428,6 +428,64 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(self.client_b.get(query).json()["library_items"], [])
         self.assertEqual(self._mutate(self.client_a, "post", path, files={"file":("bad.docx", b"broken")}).status_code,422)
 
+    def test_retained_scanned_library_pdf_keeps_unverified_status(self):
+        from unittest.mock import patch
+
+        path = f"/documents/library/upload?location=case&category=contract&case_id={self.case_id}"
+        data = b"%PDF-1.4\nSynthetic scanner fixture"
+        with patch.object(app, "extract", return_value="[[PDF_PAGE:1]]"), \
+             patch.object(app, "ocr_pdf_text", return_value="[[PDF_PAGE:1]]\nSynthetic receipt R-307"):
+            saved = self._mutate(self.client_a, "post", path, files={"file": ("scan.pdf", data)})
+        self.assertEqual(saved.status_code, 201, saved.text)
+        self.assertFalse(saved.json()["verified"])
+        self.assertEqual(saved.json()["text_status"], "ocr_unverified")
+        detail = "/documents/library/" + str(saved.json()["id"])
+        self.assertTrue(self.client_a.get(detail).json()["ocr_unverified"])
+        self.assertEqual(self.client_a.get(detail + "/original").content, data)
+        self.assertEqual(self.client_b.get(detail).status_code, 404)
+
+    def test_library_questions_retrieve_exact_bilingual_passages_and_conflicts(self):
+        import io
+        from docx import Document
+
+        doc = Document()
+        doc.add_paragraph("Fictional. " * 60)
+        doc.add_paragraph("Mira's father is Sami. والد ميرا هو سامي.")
+        doc.add_paragraph("Mira must deliver 3 crates on Friday.")
+        data = io.BytesIO()
+        doc.save(data)
+        path = f"/documents/library/upload?location=case&category=contract&case_id={self.case_id}"
+        saved = self._mutate(self.client_a, "post", path, files={"file": ("family.docx", data.getvalue())})
+        self.assertEqual(saved.status_code, 201, saved.text)
+        detail = "/documents/library/" + str(saved.json()["id"])
+        source = self.client_a.get(detail).json()
+        self.assertTrue(source["can_copy"])
+
+        def lookup(question):
+            response = self._mutate(self.client_a, "post", "/research/library-passages",
+                                    json=dict(case_id=self.case_id, scope="firm_documents", q=question))
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        for q, phrase in [("Who is Mira's father?", "Sami"), ("من هو والد ميرا؟", "سامي"),
+                          ("متى يجب تسليم الصناديق؟", "Friday")]:
+            hit = lookup(q)[0]
+            self.assertEqual(hit["id"], saved.json()["id"])
+            start = hit["offset"]
+            self.assertEqual(hit["text"], source["text"][start:start + 500])
+            self.assertIn(phrase, hit["text"])
+        self.assertEqual(lookup("What hospital issued the certificate?"), [])
+        for index in range(7):
+            text = "Contract amount 100." if index < 6 else "Disputed amount 200."
+            result = self._mutate(self.client_a, "post", "/documents/library", json=dict(
+                name=f"Exhibit{index}.txt", location="case", case_id=self.case_id,
+                category="contract", text=text))
+            self.assertTrue(result.is_success, result.text)
+        excerpts = [hit["text"] for hit in lookup("Compare contract and disputed amounts.")]
+        self.assertIn("Contract amount 100.", excerpts)
+        self.assertIn("Disputed amount 200.", excerpts)
+        self.assertLessEqual(len(excerpts), 5)
+
     def test_scoped_files_and_history_after_removing_access(self):
         def post(actor, path, **data):
             result = self._mutate(actor, "post", path, json=data)
@@ -453,6 +511,13 @@ class LitigationWorkflowTests(unittest.TestCase):
             self._login(lawyer, "files@example.test", "Files-Fixture-2026!")
             self.assertEqual([x["id"] for x in lawyer.get(files).json()["items"]], [doc["id"]])
             self.assertEqual(lawyer.get(indexed).json()["total"], 1)
+            question = dict(q="When is Orchid delivery?", case_id=cid, scope="firm_documents")
+            endpoint = "/research/library-passages"
+            hits = post(lawyer, endpoint, **question)
+            self.assertEqual([hit["text"] for hit in hits], ["Orchid delivery Friday"])
+            self.assertEqual(hits[0]["id"], doc["id"])
+            cross = self._mutate(self.client_b, "post", endpoint, json=question)
+            self.assertIn(cross.status_code, (403, 404))
             base = "/research/conversations"
             chat = base + "/" + str(post(lawyer, base)["id"])
             post(lawyer, chat+"/messages", message="Orchid delivery Friday", scope="firm_documents", case_id=cid)
@@ -461,6 +526,8 @@ class LitigationWorkflowTests(unittest.TestCase):
             self.assertNotIn("Monday", str(turn))
             removed = self._mutate(self.client_a, "delete", f"/cases/{cid}/members/{uid}")
             self.assertEqual(removed.status_code, 200, removed.text)
+            revoked = self._mutate(lawyer, "post", endpoint, json=question)
+            self.assertIn(revoked.status_code, (403, 404))
             self.assertEqual(lawyer.get(files).json()["items"], [])
             self.assertEqual(lawyer.get(indexed).json()["total"], 0)
             self.assertEqual(lawyer.get(detail).status_code, 404)
@@ -849,6 +916,17 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(next_hearing["date"], future)
         self.assertEqual(next_hearing["note"], "Next hearing note")
         self.assertEqual(next_hearing["litigation_stage_id"], stage["id"])
+
+        blocked = self._mutate(self.client_a, "patch", f"/cases/{self.case_id}/sessions/{session_id}",
+                               json={"note": "Must not overwrite history"})
+        self.assertEqual(blocked.status_code, 409)
+        query = "/api/schedule?start=2026-05-01&end=2026-05-01&activity_types=hearing"
+        active = self.client_a.get(query).json()["items"]
+        self.assertNotIn(session_id, [row["id"] for row in active])
+        past = self.client_a.get(query + "&status=adjourned").json()["items"]
+        self.assertIn(session_id, [row["id"] for row in past])
+        moved = self.client_a.get(f"/api/schedule?start={future}&end={future}&activity_types=hearing")
+        self.assertIn(next_hearing["id"], [row["id"] for row in moved.json()["items"]])
 
         history = self.client_a.get(f"/cases/{self.case_id}/sessions/{session_id}/history")
         self.assertEqual(history.status_code, 200, history.text)

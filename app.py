@@ -8665,6 +8665,8 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
         alias = "s" if kind == "hearing" else "d"
         q = f"SELECT '{kind}' AS activity_type,{alias}.id,{alias}.case_id,cs.title AS case_title,{title_expr} AS title,{alias}.{day_col} AS activity_date,{extra} AS status," + ("NULL" if kind == "deadline" else "s.created_by") + " AS assignee_id," + ("s.decision" if kind == "hearing" else "NULL") + " AS decision," + ("s.note" if kind == "hearing" else "NULL") + " AS official_note,cs.court,cs.stage AS litigation_stage FROM " + table + " " + alias + " JOIN cases cs ON cs.id=" + alias + ".case_id WHERE " + base + f" AND {alias}.{day_col} BETWEEN ? AND ?"
         p = [*params, start, end]
+        if not status and kind == "hearing":
+            q += " AND COALESCE(s.status,'scheduled') <> 'adjourned'"
         if status: q += f" AND {extra}=?"; p.append(status)
         if assignee_id is not None and kind == "hearing": q += " AND s.created_by=?"; p.append(assignee_id)
         if priority and kind == "hearing": q += " AND COALESCE(s.priority,'normal')=?"; p.append(priority)
@@ -8903,8 +8905,14 @@ def list_case_sessions(cid: int, u: dict = Depends(user)):
 @rollback_tenant_transaction_on_error
 def patch_case_session(cid: int, session_id: int, b: HearingPatch, u: dict = Depends(user)):
     c = conn(); need(c, u, cid)
+    if not c.in_transaction:
+        c.execute("BEGIN IMMEDIATE")
+    access.recheck(c, u)
+    need(c, u, cid)
     current = c.execute("SELECT * FROM sessions WHERE id=? AND case_id=?", (session_id, cid)).fetchone()
     if current is None: raise HTTPException(404, "hearing not found")
+    if current["status"] != "scheduled":
+        raise HTTPException(409, "only a scheduled hearing can be edited")
     updates = b.model_dump(exclude_unset=True)
     if not updates: raise HTTPException(422, "at least one hearing detail is required")
     note = current["note"] if "note" not in updates else (updates["note"] or "")
@@ -12325,7 +12333,7 @@ def create_library_document(b: LibraryDocument, u: dict = Depends(user)):
     return _save_library(c, b, u)
 
 
-def _save_library(c, b, u, original=None):
+def _save_library(c, b, u, original=None, *, ocr_used=False):
     document_id = c.execute("""
         INSERT INTO library_documents(firm_id,client_id,case_id,category,name,body,search_text,created_by)
         VALUES(?,?,?,?,?,?,?,?)
@@ -12336,6 +12344,9 @@ def _save_library(c, b, u, original=None):
         c.execute("INSERT INTO library_originals(object_id,document_id,firm_id,storage_backend,sha256,byte_size) "
                   "VALUES(?,?,?,?,?,?)", (staged.object_id, document_id, u["firm_id"], backend,
                                           staged.sha256, staged.byte_size))
+    if ocr_used:
+        c.execute("INSERT INTO security_audit_events(firm_id,user_id,event) VALUES(?,?,?)",
+                  (u["firm_id"], u["id"], f"library_ocr_unverified:{document_id}"))
     result = _library_event(c, document_id, 1, b, u)
     _meter_firm_usage(u, "document_upload")
     return result
@@ -12344,17 +12355,20 @@ def _save_library(c, b, u, original=None):
 @app.post("/documents/library/import-text", status_code=201)
 def import_library_text(file: UploadFile, target: LibraryLocation = Depends(), u: dict = Depends(user)):
     _library_target(conn(), target, u)
-    document, _ = _parse_library_file(file, target)
+    document, _, _ = _parse_library_file(file, target)
     return create_library_document(document, u) | {"original_file_retained": False, "verified": False}
 
 
-def _parse_library_file(file, target):
+def _parse_library_file(file, target, *, retain=False):
     name = _sanitize_uploaded_filename(file.filename)
     data = file.file.read(15_000_001)
     if len(data) > 15_000_000:
         raise HTTPException(413, "max 15 MB")
     try:
         text = extract(name, data)
+        ocr_used = retain and name.lower().endswith(".pdf") and not _extracted_text_content(text)
+        if ocr_used:
+            text = ocr_pdf_text(data)
         if not _extracted_text_content(text):
             raise HTTPException(422, "no readable text")
         if len(text) > 300_000:
@@ -12364,7 +12378,7 @@ def _parse_library_file(file, target):
         raise
     except Exception as exc:
         raise HTTPException(422, "unreadable file") from exc
-    return document, data
+    return document, data, ocr_used
 
 
 @app.post("/documents/library/upload", status_code=201)
@@ -12372,7 +12386,7 @@ def _parse_library_file(file, target):
 def upload_library_original(file: UploadFile, target: LibraryLocation = Depends(), u: dict = Depends(user)):
     c = conn()
     _library_target(c, target, u)
-    document, data = _parse_library_file(file, target)
+    document, data, ocr_used = _parse_library_file(file, target, retain=True)
     store = _original_file_store()
     if store is None:
         raise HTTPException(503, "private storage required")
@@ -12384,7 +12398,9 @@ def upload_library_original(file: UploadFile, target: LibraryLocation = Depends(
         raise HTTPException(503, "original storage unavailable") from exc
     # Preserve ambiguous publications for reconciliation, never delete after an uncertain commit.
     _library_target(c, target, u)
-    result = _save_library(c, document, u, (staged, backend))
+    result = _save_library(c, document, u, (staged, backend), ocr_used=ocr_used)
+    if ocr_used:
+        result.update(ocr_used=True, text_status="ocr_unverified")
     return result | {"original_file_retained": True, "verified": False, "sha256": staged.sha256}
 
 
@@ -12440,6 +12456,61 @@ def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
           case_id, case_id, category, category, norm(query.strip()) if mode == "all" else query.strip(), limit, offset))]
 
 
+class LibraryQuestion(BaseModel):
+    q: str = Field(min_length=1, max_length=2000)
+    case_id: int = Field(gt=0)
+    scope: str = Field(pattern="^firm_documents$")
+
+
+@app.post("/research/library-passages")
+def library_passages(b: LibraryQuestion, u: dict = Depends(user)):
+    """Live excerpts only. Never persist these as answers or send them to a provider."""
+    c = conn()
+    need(c, u, b.case_id)
+    terms = set(expanded_tokens(b.q)) - set(tokens("who what is the of in how when was did a for"))
+    # Search hints only. Never rewrite an excerpt or treat a match as proof.
+    for words in ("father والد أب أبي", "delivery deliver تسليم التوريد", "amount value قيمة مبلغ"):
+        hints = set(tokens(words))
+        if terms & hints:
+            terms.update(hints)
+    if not terms:
+        return []
+    rows = c.execute(
+        "SELECT id,name,version,body FROM library_documents WHERE firm_id=? AND case_id=? ORDER BY id",
+        (u["firm_id"], b.case_id),
+    )
+    best = []
+    representatives = {}
+    for row in rows:
+        body = row["body"]
+        score = 0
+        for start in range(0, len(body), 400):
+            passage = body[start:start + 500]
+            matched = terms.intersection(tokens(passage))
+            if len(matched) > score:
+                score, excerpt, position, coverage = len(matched), passage, start, matched
+        if not score:
+            continue
+        candidate = dict(id=row["id"], name=row["name"], version=row["version"],
+                         offset=position, text=excerpt, matches=score, coverage=coverage)
+        best.append(candidate)
+        best.sort(key=lambda hit: -hit["matches"])
+        del best[5:]
+        # Keep a rare term (e.g. a disputed amount) from being crowded out by copies.
+        for term in coverage:
+            if term not in representatives or representatives[term]["matches"] < score:
+                representatives[term] = candidate
+    pool = {hit["id"]: hit for hit in best + list(representatives.values())}
+    selected = []
+    while pool and len(selected) < 5:
+        hit = max(pool.values(), key=lambda item: (
+            len(item["coverage"] & terms), item["matches"], -item["id"]))
+        pool.pop(hit["id"])
+        terms -= hit.pop("coverage")
+        selected.append(hit)
+    return selected
+
+
 @app.get("/documents/library")
 def search_library(q: str = Query("", max_length=200), category: str = "", client_id: int | None = None,
                    case_id: int | None = None, limit: int = Query(50, ge=1, le=100),
@@ -12455,7 +12526,18 @@ def read_library_document(document_id: int, u: dict = Depends(user)):
     rows = _library_rows(conn(), u, document_id=document_id)
     if not rows:
         raise HTTPException(404, "document not found")
-    return rows[0]
+    row = rows[0]
+    row["ocr_unverified"] = bool(conn().execute(
+        "SELECT 1 FROM security_audit_events WHERE firm_id=? AND event=? LIMIT 1",
+        (u["firm_id"], f"library_ocr_unverified:{document_id}"),
+    ).fetchone())
+    if row["case_id"]:
+        row["can_copy"] = is_lead(conn(), u, row["case_id"])
+    elif row["client_id"]:
+        row["can_copy"] = bool(access.permits(u, "clients.view") and get_client(row["client_id"], u)["can_edit"])
+    else:
+        row["can_copy"] = u["role"] == "admin" and u.get("_confidential", True)
+    return row
 
 
 class WorkingCopy(DocIn):

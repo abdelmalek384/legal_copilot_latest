@@ -551,7 +551,7 @@ class ResearchInspectorTests(unittest.TestCase):
         self.assertNotIn("No relevant verified passage was returned", metadata)
 
         firm = research_memo("Question", {"sources": [], "scope": "firm_documents"})
-        self.assertIn("No relevant passage was returned from the selected matter documents", firm)
+        self.assertIn("No case-record passages were attached to this answer", firm)
 
         verified = research_memo("Question", {"sources": [], "scope": "verified_corpus"})
         self.assertIn("No relevant verified passage was returned by this verified-corpus search", verified)

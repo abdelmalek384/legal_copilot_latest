@@ -38,8 +38,22 @@ _OBJECT_ID = re.compile(r"^[0-9a-f]{32}\.blob$")
 _FIRM_OBJECT_DIR = re.compile(r"^firm-[1-9][0-9]*$")
 _MAX_ARCHIVE_BYTES = 8 * 1024 * 1024 * 1024
 _MAX_ENTRIES = 2048
+_MAX_ORIGINAL_ENTRIES = 40_000
 # Fernet adds a 57-byte envelope and up to 16 bytes of block padding before base64 encoding.
 _MAX_ENCRYPTED_BUNDLE_BYTES = ((_MAX_ARCHIVE_BYTES + 73 + 2) // 3) * 4
+
+
+def _check_entry_budget(names):
+    regular = originals = 0
+    for name in names:
+        parts = name.split("/")
+        if (len(parts) == 3 and parts[0] == "objects"
+                and _FIRM_OBJECT_DIR.fullmatch(parts[1]) and _OBJECT_ID.fullmatch(parts[2])):
+            originals += 1
+        else:
+            regular += 1
+        if regular > _MAX_ENTRIES or originals > _MAX_ORIGINAL_ENTRIES:
+            raise DatabaseBundleError("Backup bundle contains too many entries")
 
 
 def _readonly(path: Path) -> sqlite3.Connection:
@@ -864,8 +878,7 @@ def create_backup_bundle(
             raise DatabaseBundleError("Original-object storage contains missing or unreferenced objects; reconcile before backup")
 
         payload_files = sorted(p for p in payload.rglob("*") if p.is_file())
-        if len(payload_files) + 1 > _MAX_ENTRIES:
-            raise DatabaseBundleError("Backup bundle contains too many entries")
+        _check_entry_budget(["manifest.json", *(p.relative_to(payload).as_posix() for p in payload_files)])
         expanded_size = sum(path.stat().st_size for path in payload_files)
         if expanded_size > _MAX_ARCHIVE_BYTES:
             raise DatabaseBundleError("Backup bundle exceeds the supported expanded size")
@@ -945,8 +958,9 @@ def create_backup_bundle(
 
 def _safe_archive_members(archive: zipfile.ZipFile) -> set[str]:
     infos = archive.infolist()
-    if len(infos) > _MAX_ENTRIES:
+    if len(infos) > _MAX_ENTRIES + _MAX_ORIGINAL_ENTRIES:
         raise DatabaseBundleError("Backup bundle contains too many entries")
+    _check_entry_budget(info.filename for info in infos)
     total = 0
     names = set()
     # Backups may be restored on case-insensitive and Unicode-normalizing
@@ -955,6 +969,7 @@ def _safe_archive_members(archive: zipfile.ZipFile) -> set[str]:
     # two distinct ZIP names alias to one filesystem path.
     portable_names: set[str] = set()
     portable_file_names: set[str] = set()
+    portable_parents: set[str] = set()
     for info in infos:
         raw_name = info.filename
         is_directory = info.is_dir()
@@ -1001,9 +1016,10 @@ def _safe_archive_members(archive: zipfile.ZipFile) -> set[str]:
             for index in range(1, len(portable_parts))
         ):
             raise DatabaseBundleError("Backup bundle contains conflicting file and directory paths")
-        if not is_directory and any(existing.startswith(portable_name + "/") for existing in portable_names):
+        if not is_directory and portable_name in portable_parents:
             raise DatabaseBundleError("Backup bundle contains conflicting file and directory paths")
         names.add(canonical_name)
+        portable_parents.update("/".join(portable_parts[:i]) for i in range(1, len(portable_parts)))
         portable_names.add(portable_name)
         if not is_directory:
             portable_file_names.add(portable_name)

@@ -69,8 +69,10 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("summary.textContent=rows.length", tasks)
 
     def test_tasks_and_calendar_search_use_named_native_search_controls(self):
-        tasks = HTML[HTML.index("async function tasksPage(){"):HTML.index("async function calendarPage(){")]
-        calendar = HTML[HTML.index("async function calendarPage(){"):HTML.index("const caseRow=")]
+        tasks = HTML[HTML.index("async function tasksPage(){"):HTML.index("function calendarPage(){")]
+        calendar = HTML[HTML.index("async function schedulePage("):HTML.index("function agendaPage()")]
+        self.assertIn("function calendarPage(){return schedulePage('hearing','calendar')}", HTML)
+        self.assertIn("row.official_note?.split", calendar)
         self.assertIn("type:'search'", tasks)
         self.assertIn("'aria-label':uiText('بحث في المهام أو القضايا'", tasks)
         self.assertIn("type:'search'", calendar)
@@ -427,7 +429,7 @@ class FrontendUXContractTests(unittest.TestCase):
 
     def test_research_empty_state_copy_matches_selected_scope(self):
         self.assertIn("No matching source-catalog metadata was returned; this search does not retrieve legal text.", HTML)
-        self.assertIn("No relevant passage was returned from the selected matter documents.", HTML)
+        self.assertIn("No case-record passages were attached to this answer.", HTML)
         self.assertIn("No relevant verified legal text was returned by this verified-corpus search.", HTML)
         self.assertIn("No source records were returned; the search scope was not recorded.", HTML)
         self.assertIn("if(messageScope!=='metadata_only')actions.append", HTML)
@@ -473,7 +475,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("typeof source.text==='string'&&source.text.trim()?source.text:'(No passage text recorded; metadata-only result.)'", memo)
         self.assertIn("x&&typeof x==='object'&&!Array.isArray(x)?x:{}", memo)
         self.assertNotIn("x.text||'(No passage text recorded; metadata-only result.)'", memo)
-        self.assertIn("firm_documents:'No relevant passage was returned from the selected matter documents.'", memo)
+        self.assertIn("firm_documents:'No case-record passages were attached to this answer.'", memo)
         self.assertIn("metadata_only:'No matching source-catalog metadata was returned; this search did not retrieve legal text.'", memo)
         self.assertIn("unknown:'No source records were returned; the search scope was not recorded.'", memo)
         self.assertNotIn("No relevant verified passage was found in this search scope.", memo)

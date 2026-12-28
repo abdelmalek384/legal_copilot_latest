@@ -433,7 +433,7 @@ def research_memo(question, result, scope=None):
     if not sources:
         empty_scope_messages = {
             "verified_corpus": "No relevant verified passage was returned by this verified-corpus search.",
-            "firm_documents": "No relevant passage was returned from the selected matter documents.",
+            "firm_documents": "No case-record passages were attached to this answer.",
             "metadata_only": "No matching source-catalog metadata was returned; this search did not retrieve legal text.",
             "all_permitted": "No relevant passage was returned by the selected combined search.",
             "unknown": "No source records were returned; the search scope was not recorded.",
