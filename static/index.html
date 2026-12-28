@@ -367,7 +367,7 @@ function records(headers,rows){
 async function schedulePage(mode='hearing',layout='list'){
  PAGE='calendar';
  const t=uiText, cards=mode==='task';
- const [cases,users]=await Promise.all([allowed('cases.view')?api('/cases'):[],manager()?api('/users'):[ME]]);
+ const [cases,users]=await Promise.all([allowed('cases.view')?api('/cases?schedule_picker=true'):[],manager()?api('/users'):[ME]]);
  if(PAGE!=='calendar')return;
  const byId=new Map(cases.map(c=>[c.id,c]));
  const options=(rows,key)=>choice([['',t('الكل','All')],...rows.map(c=>[c.id,c[key]])]);

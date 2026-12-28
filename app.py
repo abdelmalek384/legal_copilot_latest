@@ -7407,14 +7407,17 @@ def add_existing_user_membership(b: ExistingMembershipIn, u: dict = Depends(user
 @app.get("/dashboard")
 def dashboard(u: dict = Depends(user)):
     c = conn()
-    t = c.execute(
+    # Fetch the ordered task list in one SQLite result to avoid thousands of
+    # Python row transitions when several leads open large queues together.
+    tasks = json.loads(c.execute(
+        "SELECT json_group_array(json_object('id',id,'title',title,'due',due,'case_title',case_title)) FROM ("
         "SELECT t.id,t.title,t.due,cs.title AS case_title FROM tasks t "
         "JOIN cases cs ON cs.id=t.case_id "
         "WHERE t.assignee=? AND t.status='open' AND cs.status='open' AND cs.firm_id=? "
         "AND (?='admin' OR t.case_id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
-        "ORDER BY t.due IS NULL, t.due, t.id",
+        "ORDER BY t.due IS NULL, t.due, t.id)",
         (u["id"], u["firm_id"], u["role"], u["id"]),
-    )
+    ).fetchone()[0])
     deadline_horizon = (_cairo_today() + timedelta(days=30)).isoformat()
     d = c.execute("SELECT d.id,d.title,d.due,d.status,cs.title AS case_title FROM deadlines d JOIN cases cs ON cs.id=d.case_id "
                   "WHERE cs.firm_id=? AND cs.status='open' AND d.status='open' AND d.due<=? "
@@ -7428,7 +7431,7 @@ def dashboard(u: dict = Depends(user)):
         "ORDER BY t.due IS NULL, t.due, t.id",
         (u["firm_id"], u["role"], u["id"]),
     )
-    return {"tasks": [dict(r) for r in t], "unassigned_tasks": [dict(r) for r in unassigned],
+    return {"tasks": tasks, "unassigned_tasks": [dict(r) for r in unassigned],
             "sessions": upcoming(c, u), "deadlines": [dict(r) for r in d]}
 
 
@@ -8186,11 +8189,19 @@ def _case_summary(row, u):
 
 
 @app.get("/cases")
-def cases(u: dict = Depends(user)):
+def cases(u: dict = Depends(user), schedule_picker: bool = False):
+    visible = (" FROM cases cs WHERE cs.firm_id=? AND (?='admin' OR cs.id IN "
+               "(SELECT case_id FROM effective_members WHERE user_id=?)) ORDER BY cs.client, cs.id")
+    params = (u["firm_id"], u["role"], u["id"])
+    if schedule_picker:
+        return json.loads(conn().execute(
+            "SELECT json_group_array(json_object('id',id,'title',title,'client_id',client_id,"
+            "'client',client,'court',court,'circuit',circuit)) FROM ("
+            "SELECT id,title,client_id,client,court,circuit" + visible + ")", params,
+        ).fetchone()[0])
     q = ("SELECT cs.*, (SELECT COUNT(*) FROM tasks t WHERE t.case_id=cs.id AND t.status='open') AS open_tasks, "
-         "(SELECT COUNT(*) FROM tasks t WHERE t.case_id=cs.id AND t.status='done') AS done_tasks FROM cases cs "
-         "WHERE cs.firm_id=? AND (?='admin' OR cs.id IN (SELECT case_id FROM effective_members WHERE user_id=?)) ORDER BY cs.client, cs.id")
-    return [_case_summary(r, u) for r in conn().execute(q, (u["firm_id"], u["role"], u["id"]))]
+         "(SELECT COUNT(*) FROM tasks t WHERE t.case_id=cs.id AND t.status='done') AS done_tasks" + visible)
+    return [_case_summary(r, u) for r in conn().execute(q, params)]
 
 
 @app.get("/cases/search")
