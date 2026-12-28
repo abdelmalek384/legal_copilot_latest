@@ -131,6 +131,7 @@ def load_source_match_evidence(connection, version_id, source_id):
         or record.get("registry_effective_date") != effective_date
         or not _valid_iso_date(publication_date)
         or not _valid_iso_date(effective_date)
+        or effective_date < publication_date
         or not isinstance(registry_hash, str)
         or not SHA256_PATTERN.fullmatch(registry_hash)
         or not isinstance(capture_hash, str)
