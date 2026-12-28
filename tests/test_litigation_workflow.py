@@ -997,6 +997,23 @@ class LitigationWorkflowTests(unittest.TestCase):
         prep = path + "/schedule-preparation/task/" + str(task["id"])
         self.assertEqual(self._mutate(self.client_a,"put",prep,json={"contact_ids":[999]}).status_code,404)
 
+    def test_calendar_preview_counts_authorized_rows_and_expands_beyond_one_page(self):
+        db = self.runtime.firm_connection(self.runtime.resolve_context(self.user_a, self.firm_a))
+        db.executemany("INSERT INTO tasks(case_id,title,due) VALUES(?,?,'2030-01-06')",
+                       [(self.case_id, f"Review {n}") for n in range(503)])
+        db.commit()
+        query = "/api/schedule?start=2030-01-06&end=2030-01-06&activity_types=task&limit=500"
+        preview = self.client_a.get(query + "&month_preview=true").json()
+        self.assertEqual(preview["total"], 503)
+        self.assertEqual([r["day_count"] for r in preview["items"]], [503, 503])
+        self.assertEqual(self.client_b.get(query + "&month_preview=true").json()["total"], 0)
+        self.assertEqual(self.client_a.get(query + "&month_preview=true&offset=1").status_code, 422)
+        rows = self.client_a.get(query).json()["items"] + self.client_a.get(query + "&offset=500").json()["items"]
+        self.assertEqual([r["title"] for r in rows], [f"Review {n}" for n in reversed(range(503))])
+        self.assertEqual(self.client_a.get(query + "&offset=600").json()["total"], 503)
+        self.assertEqual([r["id"] for r in rows[:2]], [r["id"] for r in preview["items"]])
+        self.assertNotIn("page_total", rows[0])
+
     def test_complete_private_schedule_export(self):
         import csv
         from io import StringIO

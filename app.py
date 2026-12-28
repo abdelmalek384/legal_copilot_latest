@@ -7595,15 +7595,18 @@ def search_clients(q: str = "", limit: int = 8, u: dict = Depends(user)):
         return {"items": []}
     safe_limit = max(1, min(int(limit), 20))
     items = []
-    for profile in _client_payloads(conn(), u):
-        haystack = normalize(" ".join(
-            str(profile.get(field) or "") for field in ("name", "phone", "email")
-        ))
+    # The picker needs no matter histories, addresses or notes. Preserve the
+    # same visibility rule and Unicode matching as the full profile list.
+    profiles = conn().execute(
+        "SELECT id,name,phone,email FROM clients WHERE ?='admin' OR id IN ("
+        "SELECT cs.client_id FROM cases cs JOIN effective_members m ON m.case_id=cs.id "
+        "WHERE cs.firm_id=? AND m.user_id=?) ORDER BY name,id",
+        (u["role"], u["firm_id"], u["id"]),
+    )
+    for profile in profiles:
+        haystack = normalize(" ".join(str(profile[f] or "") for f in ("name", "phone", "email")))
         if query in haystack:
-            items.append({
-                "id": int(profile["id"]),
-                "name": str(profile.get("name") or ""),
-            })
+            items.append({"id": int(profile["id"]), "name": str(profile["name"] or "")})
             if len(items) >= safe_limit:
                 break
     return {"items": items}
@@ -8616,7 +8619,7 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
                      assignee_id: int | None = None, status: str | None = None, priority: str | None = None,
                      court: str | None = None, circuit: str | None = None, litigation_stage: str | None = None,
                      offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500),
-                     u: dict = Depends(user)):
+                     u: dict = Depends(user), month_preview: bool = False):
     """Return authorized task, hearing, and deadline rows in a stable bounded page."""
     try:
         start_date, end_date = date.fromisoformat(start), date.fromisoformat(end)
@@ -8649,6 +8652,31 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
         clauses.append("cs.stage=?"); params.append(litigation_stage)
     base = " AND ".join(clauses)
     types = set(activity_types or ["task", "hearing", "deadline"])
+
+    if month_preview and (len(types) != 1 or not types <= {"task", "hearing"}
+                          or (end_date - start_date).days > 30 or offset or limit < 62):
+        raise HTTPException(422, "Month preview requires one task or hearing type and up to 31 days")
+
+    def single_page(query, values):
+        if month_preview:
+            # Rank only authorized filtered events. A month needs at most 62 chips.
+            rows = [dict(r) for r in c.execute(
+                "SELECT * FROM (SELECT a.*, COUNT(*) OVER (PARTITION BY activity_date) AS day_count,"
+                "ROW_NUMBER() OVER (PARTITION BY activity_date ORDER BY id DESC) AS day_rank "
+                f"FROM ({query}) a) WHERE day_rank<=2 ORDER BY activity_date DESC,id DESC", values)]
+            total = sum(row["day_count"] for row in rows if row.pop("day_rank") == 1)
+            return {"items": rows, "offset": 0, "limit": limit, "total": total}
+        # Do not hydrate and sort every event on each subsequent month page.
+        rows = [dict(r) for r in c.execute(
+            f"SELECT a.*,COUNT(*) OVER () AS page_total FROM ({query}) a "
+            "ORDER BY a.activity_date DESC,a.id DESC LIMIT ? OFFSET ?", [*values, limit, offset])]
+        total = rows[0]["page_total"] if rows else 0
+        if not rows and offset:
+            total = c.execute(f"SELECT COUNT(*) FROM ({query})", values).fetchone()[0]
+        for row in rows:
+            del row["page_total"]
+        return {"items": rows, "offset": offset, "limit": limit, "total": total}
+
     items = []
     if "task" in types:
         q = "SELECT 'task' AS activity_type,t.id,t.case_id,cs.title AS case_title,t.title,t.due AS activity_date,t.status,t.assignee AS assignee_id,NULL AS decision,NULL AS official_note,cs.court,cs.stage AS litigation_stage FROM tasks t JOIN cases cs ON cs.id=t.case_id WHERE " + base + " AND t.due BETWEEN ? AND ?"
@@ -8656,6 +8684,8 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
         if assignee_id is not None: q += " AND t.assignee=?"; p.append(assignee_id)
         if status: q += " AND t.status=?"; p.append(status)
         if priority: q += " AND COALESCE(t.priority,'normal')=?"; p.append(priority)
+        if len(types) == 1:
+            return single_page(q, p)
         items.extend(dict(r) for r in c.execute(q, p).fetchall())
     for kind, table, day_col, title_expr, extra in (
         ("hearing", "sessions", "date", "'Court hearing'", "s.status"),
@@ -8670,6 +8700,8 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
         if status: q += f" AND {extra}=?"; p.append(status)
         if assignee_id is not None and kind == "hearing": q += " AND s.created_by=?"; p.append(assignee_id)
         if priority and kind == "hearing": q += " AND COALESCE(s.priority,'normal')=?"; p.append(priority)
+        if len(types) == 1:
+            return single_page(q, p)
         items.extend(dict(r) for r in c.execute(q, p).fetchall())
     if "meeting" in types:
         q = "SELECT 'meeting' AS activity_type,m.id,m.case_id,cs.title AS case_title,m.title,m.starts_at AS activity_date,m.status,m.assignee AS assignee_id,NULL AS decision,m.notes AS official_note,cs.court,cs.stage AS litigation_stage FROM schedule_meetings m JOIN cases cs ON cs.id=m.case_id WHERE " + base + " AND substr(m.starts_at,1,10) BETWEEN ? AND ?"
@@ -12439,20 +12471,28 @@ def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
                "AND o.firm_id=d.firm_id AND o.state='ready') AS original_sha256")
     if document_id is not None:
         columns += ",d.body AS text"
+    # Walk the primary key newest first. The location index otherwise forces
+    # a full sort before LIMIT, including broad searches across all clients.
     return [dict(r) for r in c.execute(f"""
-        SELECT {columns} FROM library_documents d JOIN library_events e ON e.document_id=d.id AND e.version=1 WHERE d.firm_id=?
+        WITH visible AS (
+            SELECT cs.id,cs.client_id FROM cases cs JOIN effective_members m ON m.case_id=cs.id
+            WHERE cs.firm_id=? AND m.user_id=?
+        )
+        SELECT {columns} FROM library_documents d NOT INDEXED
+        JOIN library_events e ON e.document_id=d.id AND e.version=1 WHERE d.firm_id=?
         AND (? OR d.case_id IS NOT NULL OR d.client_id IS NOT NULL)
-        AND (?='admin' OR EXISTS (
-            SELECT 1 FROM cases cs JOIN effective_members m ON m.case_id=cs.id
-            WHERE cs.firm_id=d.firm_id AND m.user_id=?
-            AND (cs.id=d.case_id OR cs.client_id=d.client_id)))
-        AND (? IS NULL OR d.id=?) AND (? IS NULL OR d.client_id=? OR EXISTS (
+        AND (?='admin' OR d.case_id IN (SELECT id FROM visible)
+             OR d.client_id IN (SELECT client_id FROM visible))
+        AND d.id BETWEEN ? AND ? AND (? IS NULL OR d.client_id=? OR EXISTS (
             SELECT 1 FROM cases cs WHERE cs.id=d.case_id AND cs.firm_id=d.firm_id AND cs.client_id=?))
         AND (? IS NULL OR date(e.created_at)=?) AND (?='' OR lower(d.name) LIKE ?)
         AND (?='' OR d.category='unclassified')
         AND (? IS NULL OR d.case_id=?) AND (?='' OR d.category=?)
         AND {match}>0 ORDER BY d.id DESC LIMIT ? OFFSET ?
-    """, (u["firm_id"], int(u.get("_confidential", True)), u["role"], u["id"], document_id, document_id, client_id, client_id, client_id, day, day, file_type, "%."+file_type, review,
+    """, (u["firm_id"], u["id"], u["firm_id"], int(u.get("_confidential", True)), u["role"],
+          document_id if document_id is not None else -(2**63),
+          document_id if document_id is not None else 2**63 - 1,
+          client_id, client_id, client_id, day, day, file_type, "%."+file_type, review,
           case_id, case_id, category, category, norm(query.strip()) if mode == "all" else query.strip(), limit, offset))]
 
 

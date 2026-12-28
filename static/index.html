@@ -482,7 +482,7 @@ async function schedulePage(mode='hearing',layout='list'){
  }
  let revision=0;
  const openItem=row=>cards?()=>task(row):()=>hearing(row);
- function dated(rows,calendar){
+ function dated(rows,calendar,fetchDay){
   const dates=new Map();
   for(const row of rows){
    const day=row.activity_date.slice(0,10);
@@ -494,7 +494,9 @@ async function schedulePage(mode='hearing',layout='list'){
    h('section',{},heading(day),...events(day)))):empty(t('لا توجد نتائج','No matches'));
   const move=n=>{month.setTime(n?shift(n).getTime():Date.parse(today.slice(0,7)+'-01T00:00:00Z'));return load()};
   const detail=h('section',{className:'day-summary',hidden:true});
-  const selectDay=day=>{
+  let selectionId=0;
+  const selectDay=async day=>{
+   const id=++selectionId;
    for(const button of grid.querySelectorAll('.day-select'))button.setAttribute('aria-pressed',String(button.dataset.date===day));
    detail.hidden=false;
    const actions=[heading(day)];
@@ -503,7 +505,16 @@ async function schedulePage(mode='hearing',layout='list'){
     add.classList.add('compact-day-add');
     actions.push(add);
    }
-   detail.replaceChildren(toolsRow(...actions),...(dates.has(day)?events(day):[note(t('لا توجد أحداث','No events'))]));
+   const chips=dates.get(day)||[];
+   if(chips.length<(chips[0]?.day_count||0)){
+    detail.replaceChildren(note(t('جارٍ التحميل…','Loading…')));
+    try{
+     const full=await fetchDay(day);
+     if(selectionId!==id||!detail.isConnected)return;
+     dates.set(day,full);
+    }catch(error){if(selectionId===id)detail.replaceChildren(note(error.message));return}
+   }
+   detail.replaceChildren(toolsRow(...actions),...(dates.get(day)?.length?events(day):[note(t('لا توجد أحداث','No events'))]));
    detail.scrollIntoView({block:'nearest'});
   };
   const grid=h('div',{className:'office-month'});
@@ -522,16 +533,17 @@ async function schedulePage(mode='hearing',layout='list'){
   for(let d=new Date(month);d<shift(1);d.setUTCDate(d.getUTCDate()+1)){
    const day=key(d);
    const items=dates.get(day)||[];
+   const count=items[0]?.day_count??items.length;
    const dateButton=h('button',{type:'button',className:'day-select g','data-date':day,'aria-pressed':'false',
-    'aria-label':day+' · '+items.length,onclick:()=>selectDay(day)},
+    'aria-label':day+' · '+count,onclick:()=>selectDay(day)},
     h('span',{className:'calendar-day-number',textContent:d.getUTCDate()}),
-    h('span',{className:'calendar-day-count',textContent:items.length||''}));
+    h('span',{className:'calendar-day-count',textContent:count||''}));
    const add=canCreate&&h('button',{type:'button',className:'day-add g',textContent:'+',
     'aria-label':(cards?t('إضافة مهمة','Add task'):t('إضافة جلسة','Add hearing'))+' '+day,
     onclick:()=>{create(day);editor.querySelector('select').focus()}});
    const chips=items.slice(0,2).map(row=>h('button',{type:'button',className:'g event-chip '+(cards?'task':'session'),
     title:row.case_title,textContent:cards?row.title:hearingName(row),onclick:openItem(row)}));
-   if(items.length>2)chips.push(control('+'+(items.length-2),()=>selectDay(day)));
+   if(count>2)chips.push(control('+'+(count-2),()=>selectDay(day)));
    grid.append(h('section',{'data-day':day,'aria-current':day===today?'date':null},h('div',{className:'day-head'},dateButton,add),...chips));
   }
   for(let d=shift(1);d.getUTCDay()!==6;d.setUTCDate(d.getUTCDate()+1))outside(d);
@@ -549,20 +561,31 @@ async function schedulePage(mode='hearing',layout='list'){
   const params=new URLSearchParams({start:calendar?key(month):from.value,end:calendar?key(new Date(+shift(1)-86400000)):to.value,activity_types:mode,limit:calendar?500:60,offset});
   for(const [key,input] of Object.entries({case_ids:matter,client_ids:client,assignee_id:person,status,court,circuit,litigation_stage:stage}))
    if(input.value)params.set(key,input.value);
-  const data=await api('/api/schedule?'+params);
-  if(rev!==revision)return;
-  while(calendar&&data.items.length<data.total){
-   params.set('offset',data.items.length);
-   const page=await api('/api/schedule?'+params);
-   if(rev!==revision)return;
-   if(!page.items.length)break;
-   data.items.push(...page.items);
+  const preview=calendar&&!search.value.trim();
+  if(preview)params.set('month_preview','true');
+  async function fetchRows(options){
+   const data=await api('/api/schedule?'+options);
+   while(calendar&&!options.has('month_preview')&&data.items.length<data.total&&rev===revision){
+    options.set('offset',data.items.length);
+    const page=await api('/api/schedule?'+options);
+    if(!page.items.length)break;
+    data.items.push(...page.items);
+   }
+   return data;
   }
+  async function fetchDay(day){
+   const options=new URLSearchParams(params);
+   options.delete('month_preview');
+   options.set('start',day);options.set('end',day);
+   return (await fetchRows(options)).items;
+  }
+  const data=await fetchRows(new URLSearchParams(params));
+  if(rev!==revision)return;
   const label=x=>({scheduled:t('مجدولة','Scheduled'),open:t('مفتوحة','Open'),done:t('منجزة','Done'),adjourned:t('مؤجلة','Adjourned')})[x]||x;
   const render=()=>{
   const needle=search.value.trim().toLocaleLowerCase();
   const rows=data.items.filter(row=>[row.title,row.official_note?.split('\n')[0],row.case_title,row.activity_date,byId.get(row.case_id)?.client].join(' ').toLocaleLowerCase().includes(needle));
-  const list=display.value!=='list'?dated(rows,calendar):cards&&rows.length?h('div',{className:'task-grid'},rows.map(row=>panel(
+  const list=display.value!=='list'?dated(rows,calendar,fetchDay):cards&&rows.length?h('div',{className:'task-grid'},rows.map(row=>panel(
    pill(label(row.status),'soon'),heading(row.title),note(row.case_title),note(row.activity_date),
    toolsRow(row.status==='open'&&allowed('tasks.edit')&&control(t('تعديل','Edit'),()=>task(row)),control(t('فتح القضية','Open case'),()=>{TAB='tasks';return view(row.case_id)}),
    row.status!=='done'&&allowed('tasks.edit')&&control(t('إنجاز','Complete'),async()=>{await api('/tasks/'+row.id+'/done','POST');await load(offset)}))))):
@@ -570,7 +593,7 @@ async function schedulePage(mode='hearing',layout='list'){
     rows.map(row=>{const c=byId.get(row.case_id)||{};return [row.activity_date,[...new Set([row.case_title,hearingName(row)])].join(' · '),[c.court,c.circuit].filter(Boolean).join(' · ')||'—',label(row.status),
      row.activity_type==='hearing'?control(t('تفاصيل الجلسة','Hearing details'),()=>hearing(row)):control(row.title,()=>view(row.case_id))]}));
   const exportParams=new URLSearchParams(params);
-  for(const k of ['offset','limit'])exportParams.delete(k);
+  for(const k of ['offset','limit','month_preview'])exportParams.delete(k);
   const reports=allowed('export')&&h('details',{className:'schedule-reports'},
    h('summary',{textContent:t('الطباعة والتصدير','Print and export')}),
    toolsRow(control(t('طباعة الصفحة','Print page'),()=>window.print()),
@@ -580,7 +603,14 @@ async function schedulePage(mode='hearing',layout='list'){
    data.total>60&&note((offset+1)+'–'+(offset+data.items.length)+' / '+data.total),
    offset+60<data.total&&control(t('التالي','Next results'),()=>load(offset+60))),...(reports?[reports]:[]));
   };
-  search.oninput=render;render();
+  search.oninput=()=>{
+   if(calendar&&preview!==!search.value.trim()){
+    search.oninput=null;
+    refresh();
+   }else render();
+  };
+  if(calendar&&preview!==!search.value.trim()){refresh();return}
+  render();
  }
  const advanced=h('details',{},h('summary',{textContent:t('تصفية','Filters')}),filters,toolsRow(
   control(t('تطبيق','Apply'),()=>load(),'primary'),control(t('إعادة ضبط','Reset filters'),()=>{
