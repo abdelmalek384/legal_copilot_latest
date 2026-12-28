@@ -10,6 +10,23 @@ HTML = (ROOT / "static" / "index.html").read_text(encoding="utf-8") + "\n" + CSS
 
 class FrontendUXContractTests(unittest.TestCase):
 
+    def test_library_source_expansion_rechecks_matter_version_and_text(self):
+        start = HTML.index("const cards=hits.map((hit,index)=>")
+        view = HTML[start:HTML.index("const send=makeBtn", start)]
+        for guard in ("request!==excerptRequest", "case_id!==Number(matterSelect.value)",
+                      "doc.case_id!==case_id", "doc.version!==hit.version",
+                      "doc.text.slice(hit.offset,hit.offset+hit.text.length)!==hit.text"):
+            self.assertLess(view.index(guard), view.index("quote.replaceChildren"))
+        self.assertIn("catch(error){if(request===excerptRequest)clearExcerpts()", view)
+        self.assertNotIn("innerHTML", view)
+
+    def test_working_copy_editor_is_named_and_scrolls_to_annotation(self):
+        start = HTML.index("const draft=()=>", HTML.index("async function fileWorkspace("))
+        editor = HTML[start:HTML.index("list.hidden=true", start)]
+        for value in ("Working copy name", "Working copy text", "نص نسخة العمل",
+                      "work.scrollIntoView", "content.scrollTop=content.scrollHeight"):
+            self.assertIn(value, editor)
+
     def test_legal_research_workspace_names_egyptian_jurisdiction(self):
         self.assertIn("Research Egyptian law with source-backed AI assistance.", HTML)
         self.assertIn("ابحث في القانون المصري بمساعدة ذكية مدعومة بالمصادر", HTML)

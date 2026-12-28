@@ -840,15 +840,25 @@ async function fileWorkspace(caseId=null,research=false){
   const original=doc.legacy?doc.original_available:row.original_sha256;
   const close=control(t('إغلاق المعاينة','Close preview'),()=>{++seq;detail.replaceChildren();list.hidden=false;query.focus()});
   const draft=()=> {
-   const content=h('textarea',{dir:'auto',rows:14,maxLength:300000,value:text+(selection?'\n\n«'+selection+'»\n'+t('تعليق: ','Annotation: '):'')});
+   const content=h('textarea',{'aria-label':t('نص نسخة العمل','Working copy text'),dir:'auto',rows:14,maxLength:300000,value:text+(selection?'\n\n«'+selection+'»\n'+t('تعليق: ','Annotation: '):'')});
    const name=h('input',{value:row.name,maxLength:170});
-   work.replaceChildren(panel(note(t('نسخة نصية مستقلة. لا تحفظ تنسيق الأصل أو الصور.','Separate text copy. Original formatting and images are not retained.')),name,content,
+   const back=()=>{
+    work.replaceChildren();
+    work.classList.remove('working-draft');
+    find.focus({preventScroll:true});
+    detail.scrollIntoView({block:'start'});
+   };
+   work.classList.add('working-draft');
+   work.replaceChildren(panel(note(t('نسخة نصية مستقلة. لا تحفظ تنسيق الأصل أو الصور.','Separate text copy. Original formatting and images are not retained.')),field(t('اسم نسخة العمل','Working copy name'),name),content,
     control(t('إضافة قسم','Append section'),()=>{content.value+='\n\n———\n';content.focus();content.setSelectionRange(content.value.length,content.value.length)}),
     control(t('حفظ نسخة جديدة','Save new copy'),async()=>{
      const saved=await api(path+'/copies','POST',{expected_version:row.version,name:name.value,text:content.value});
      if(request===seq)await open({id:saved.id});
-    },'primary'),control(t('إلغاء','Cancel'),()=>work.replaceChildren())));
-   content.focus();content.setSelectionRange(content.value.length,content.value.length);
+    },'primary'),control(t('إلغاء','Cancel'),back)));
+   work.scrollIntoView({block:'start'});
+   content.focus({preventScroll:true});
+   content.setSelectionRange(content.value.length,content.value.length);
+   content.scrollTop=content.scrollHeight;
   };
   list.hidden=true;
   const find=h('input',{type:'search',placeholder:t('بحث داخل النص','Find in text'),'aria-label':t('بحث داخل النص','Find in text')});
@@ -884,7 +894,7 @@ async function fileWorkspace(caseId=null,research=false){
     !doc.legacy&&manager()&&rights.confidential&&allowed('documents.edit')&&control(t('سجل الإصدارات','Version history'),async()=>{
      const data=await api(path+'/history');if(request===seq)work.replaceChildren(...data.events.map(e=>note(['v'+e.version,'#'+e.actor,e.category,e.case_id?'Case #'+e.case_id:e.client_id?'Client #'+e.client_id:t('سري','Confidential')].join(' · '))));
     })),work);
-  detail.scrollIntoView({block:'nearest'});
+  detail.scrollIntoView({block:'start'});
  }
  async function search(offset=0){
   const key=++seq;
@@ -2927,8 +2937,35 @@ async function law(){
    const hits=await api('/research/library-passages','POST',{q,scope:'firm_documents',case_id});
    if(request!==excerptRequest||scopeSelect.value!=='firm_documents'||case_id!==Number(matterSelect.value))return;
    if(!hits.length){excerpts.textContent=uiText('لا توجد مقتطفات مطابقة','No matching library passages');return}
-   excerpts.replaceChildren(h('small',{textContent:uiText('راجع الأصل قبل الاعتماد على النص المستخرج.','Check extracted text against the original.')}),h('strong',{textContent:uiText('مقتطفات المكتبة المطابقة للكلمات فقط','Library keyword matches only')}),
-    ...hits.map(hit=>h('details',{open:true},h('summary',{textContent:hit.name+' · #'+hit.id+' · v'+hit.version+' · '+hit.offset}),h('blockquote',{dir:'auto',textContent:hit.text}))));
+   const cards=hits.map((hit,index)=>{
+    const quote=h('blockquote',{dir:'auto',textContent:hit.text});
+    const source=control(uiText('عرض النص الكامل','Read full text'),async()=>{
+     let doc;
+     try{doc=await api('/documents/library/'+hit.id)}
+     catch(error){if(request===excerptRequest)clearExcerpts();throw error}
+     if(request!==excerptRequest||scopeSelect.value!=='firm_documents'||case_id!==Number(matterSelect.value))return;
+     if(doc.case_id!==case_id||doc.version!==hit.version||doc.text.slice(hit.offset,hit.offset+hit.text.length)!==hit.text){
+      clearExcerpts();
+      toast(uiText('تغير المستند. أعد البحث.','Document changed. Search again.'));
+      return;
+     }
+     const match=h('mark',{textContent:hit.text});
+     quote.replaceChildren(doc.text.slice(0,hit.offset),match,doc.text.slice(hit.offset+hit.text.length));
+     quote.classList.add('full-source');
+     source.hidden=true;
+     collapse.hidden=false;
+     match.scrollIntoView({block:'nearest'});
+    });
+    const collapse=control(uiText('العودة للمقتطف','Back to excerpt'),()=>{
+     quote.classList.remove('full-source');
+     quote.textContent=hit.text;collapse.hidden=true;source.hidden=false;source.focus();
+    });
+    collapse.hidden=true;
+    return h('details',{open:index===0},h('summary',{textContent:hit.name+' · #'+hit.id+' · v'+hit.version+' · '+hit.offset}),
+     toolsRow(source,collapse),quote);
+   });
+   excerpts.replaceChildren(h('strong',{textContent:uiText('مقتطفات المكتبة المطابقة للكلمات فقط','Library keyword matches only')}),
+    h('small',{textContent:uiText('راجع الأصل قبل الاعتماد على النص المستخرج.','Check extracted text against the original.')}),...cards);
   }catch{if(request===excerptRequest)excerpts.textContent=uiText('تعذر البحث في المكتبة','Library search unavailable')}
  }
  const send=makeBtn('إرسال',async()=>{
