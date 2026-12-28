@@ -362,6 +362,41 @@ class SourceMatchedCandidateRetrievalTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self._public_search(separate_runtime, case_id=7)
 
+    def test_adapter_rejects_effective_date_before_publication_date(self):
+        # Match the exact registry dates so this exercises the adapter's own
+        # chronology gate rather than only the SQL candidate query.
+        self.db.execute(
+            "UPDATE legal_document_versions SET publication_date='2025-09-01',effective_date='2025-05-03' "
+            "WHERE version_id=101"
+        )
+        self.db.execute(
+            "INSERT INTO legal_source_match_evidence("
+            "version_id,source_id,evidence_revision,validator_passed,original_capture_sha256,"
+            "independent_copy_source_id,independent_copy_sha256,publication_date,effective_date,"
+            "reuse_rights_evidence,reuse_rights_evidence_url,article_inventory_complete,"
+            "differences_resolved_against_primary,publication_and_effective_dates_verified,"
+            "reuse_rights_allowed,recorded_by"
+            ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (101, "SYNTHETIC-SOURCE-1", 2, 1, ORIGINAL_HASH,
+             "SYNTHETIC-INDEPENDENT-COPY", COPY_HASH, "2025-09-01", "2025-05-03",
+             "Synthetic rights evidence", "https://example.test/rights-reversed",
+             1, 1, 1, 1, "synthetic-test"),
+        )
+        evidence_id = self.db.execute(
+            "SELECT evidence_id FROM legal_source_match_evidence "
+            "WHERE version_id=101 AND evidence_revision=2"
+        ).fetchone()[0]
+        for use in APPROVED_USES:
+            self.db.execute(
+                "INSERT INTO legal_source_match_evidence_uses(evidence_id,approved_use) "
+                "VALUES(?,?)", (evidence_id, use),
+            )
+        self.db.commit()
+        self.assertIsNone(app.load_source_match_evidence(
+            self.db, 101, "SYNTHETIC-SOURCE-1"
+        ))
+        self.assertEqual(self._search(), [])
+
     def test_registry_date_mismatch_fails_closed_after_query_match(self):
         self.db.execute(
             "UPDATE legal_document_versions SET effective_date='2025-09-02' WHERE version_id=101"
