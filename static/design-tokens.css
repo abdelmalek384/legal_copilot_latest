@@ -3340,3 +3340,41 @@ html #shell #main .research-composer:has(.library-excerpts:not(:empty)) {positio
 #main .library-excerpts:has(.full-source) {max-height:58vh}
 #main .library-excerpts .full-source {max-height:32vh;overflow:auto;padding:.5rem}
 #main .file-browser:has(.working-draft) > :not(:has(.working-draft)) {display:none!important}
+
+/* Phase 2 office workspaces */
+#main .client-entry,#main .work-case {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px;border-bottom:1px solid #dce6f5}
+#main .client-entry :is(button,span),#main .work-case>* {min-width:0;overflow-wrap:anywhere;white-space:normal}
+#main .client-folders {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+#main .client-folders .client-entry {grid-template-columns:1fr;background:white;border-radius:12px;border-block-start:4px solid #b8ccfa}
+#main .client-index .mut,#main .work-case .mut {margin:0}
+#main .result-count {display:inline-block;font-weight:600;color:#254978;padding:6px}
+#main .workspace-layout summary,#main .client-index summary {cursor:pointer}
+html #shell #main .office-month section button.historical {background:#f2f3f6!important;color:#525e72!important;border-inline-start:3px dashed #65728a!important}
+html #shell #main .office-month section:has([aria-pressed=true]) {box-shadow:inset 0 0 0 2px #2864ae!important;background:#eef5ff!important}
+#main .schedule-options {display:flex;align-items:center;flex-wrap:wrap}
+#main .schedule-options details[open] {flex-basis:100%}
+#main .schedule-options .filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+#main .file-browser:has(.reader)>:not(.reader) {display:none!important}
+#main .reader {max-width:100%;min-width:0;background:#fff;color:#14284b;padding:12px;border-radius:12px}
+#main .reader:fullscreen {overflow:auto;padding:2vw}
+#main .reader h3 {font-size:1.1rem;overflow-wrap:anywhere}
+#main .reader .mut {margin-block:4px}
+html #shell #main .file-browser .reader .doc-body {display:block;margin:12px auto;max-height:58vh!important;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;line-height:1.85;padding:1.2rem;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #dce6f5}
+#main .reader .doc-body:focus {outline:2px solid #2864ae}
+html #shell #main .research-main>.research-composer {position:static!important;order:0!important;display:flex!important;flex-direction:column;align-items:stretch;gap:8px}
+#main .research-info summary {cursor:pointer;color:#254978}
+#main .local-account label:has(input[type=checkbox]) {display:inline-flex;align-items:center;gap:6px;margin:6px}
+#main .local-account select {max-width:100%}
+@media(max-width:760px){
+ #main .client-entry,#main .work-case {grid-template-columns:1fr;gap:4px}
+ #main .reader {padding:6px}
+ #main .reader .tools,#main .filter-bar {flex-wrap:wrap;min-width:0}
+ #main .reader .tools>* {max-width:100%}
+}
+html #shell #main .work-filters {display:flex!important;flex-wrap:wrap!important;gap:10px;align-items:end}
+html #shell #main .work-filters>input {flex:1 1 185px!important;min-width:min(185px,100%)!important}
+html #shell #main .work-filters>input[type=search] {flex-basis:265px!important}
+#main .work-filters>label {min-width:min(140px,100%)}
+#main .workspace-global-search:has(button+button) {grid-template-columns:minmax(0,1fr) auto auto}
+#main .research-composer label:has(input[type=checkbox]) {display:flex;align-items:center;gap:8px}
+html #shell #main .research-composer label input[type=checkbox] {height:18px!important;width:18px!important;min-height:18px!important}

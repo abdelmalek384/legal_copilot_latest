@@ -486,6 +486,38 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertIn("Disputed amount 200.", excerpts)
         self.assertLessEqual(len(excerpts), 5)
 
+    def test_subject_specific_family_excerpts(self):
+        story = "Louis was an orphan. Henry was the son of artist Alice Hill."
+        r = self._mutate(self.client_a, "post", "/documents/library", json=dict(
+            name="story.txt", location="case", case_id=self.case_id, category="contract", text=story))
+        self.assertTrue(r.is_success, r.text)
+
+        def passages(question):
+            response = self._mutate(self.client_a, "post", "/research/library-passages",
+                                    json=dict(case_id=self.case_id, scope="firm_documents", q=question, focused=True))
+            self.assertEqual(response.status_code, 200, response.text)
+            return [hit["text"].strip() for hit in response.json()]
+
+        self.assertEqual(passages("Who is Louis's father?"), ["Louis was an orphan."])
+        self.assertEqual(passages("Who was Henry's dad?"), ["Henry was the son of artist Alice Hill."])
+        self.assertEqual(len(passages("Are Louis and Henry orphans? Who is their father?")), 2)
+        self.assertEqual(passages("Who is Helen's father?"), [])
+
+    def test_filtered_calendar_and_workbench(self):
+        for note in ("جلسة الإثبات", "Other"):
+            result = self._mutate(self.client_a, "post", f"/cases/{self.case_id}/sessions",
+                                  json={"date": "2031-03-04", "note": note})
+            self.assertEqual(result.status_code, 200, result.text)
+        for preview in ("true", "false"):
+            data = self.client_a.get("/api/schedule", params=dict(start="2031-03-01", end="2031-03-31",
+                activity_types="hearing", search="الإثبات", month_preview=preview)).json()
+            self.assertEqual(data["total"], 1)
+            self.assertEqual(data["items"][0]["official_note"], "جلسة الإثبات")
+        for order in ("work", "due", "title", "client"):
+            response = self.client_a.get("/cases/search", params={"order": order})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertIn(self.case_id, [case["id"] for case in response.json()["items"]])
+
     def test_scoped_files_and_history_after_removing_access(self):
         def post(actor, path, **data):
             result = self._mutate(actor, "post", path, json=data)
@@ -549,9 +581,14 @@ class LitigationWorkflowTests(unittest.TestCase):
         detail = path + "/" + str(result.json()["id"])
         self.assertEqual(self.client_b.get(detail).status_code, 404)
         self.assertEqual(len(self.client_a.get(path, params={"q":"اثبات","category":"contract"}).json()["items"]), 1)
+        params = {"client_id": client["id"], "general": True}
+        self.assertEqual([row["id"] for row in self.client_a.get(path, params=params).json()["items"]],
+                         [result.json()["id"]])
+        self.assertEqual(self.client_b.get(path, params=params).json()["items"], [])
         move = detail + "/location"
         self.assertEqual(save(move, location="case", case_id=self.case_id, category="pleading",
                               expected_version=1).status_code, 200)
+        self.assertEqual(self.client_a.get(path, params={"general": True}).json()["items"], [])
         self.assertEqual(self._mutate(self.client_a,"delete",f"/cases/{self.case_id}").status_code,409)
         self.assertEqual(save(move, location="confidential", category="contract",
                               expected_version=1).status_code, 409)

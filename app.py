@@ -8211,14 +8211,21 @@ def search_cases(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
     u: dict = Depends(user),
+    court: str = "", member: int | None = None, order: str = "client",
 ):
     if status not in ("", "open", "closed"):
         raise HTTPException(422, "status must be open or closed")
     needle = q.strip()
     escaped = needle.replace("!", "!!").replace("%", "!%").replace("_", "!_")
     pattern = f"%{escaped}%" if needle else ""
+    if member is not None and member != u["id"] and u["role"] != "admin":
+        raise HTTPException(403, "Team filter requires administration")
+    ordering = {"client": "cs.client,cs.id", "title": "cs.title,cs.id",
+                "work": "open_tasks DESC,cs.id", "due": "next_due IS NULL,next_due,cs.id"}
+    if order not in ordering or (order == "due" and not access.permits(u, "schedule.view")):
+        raise HTTPException(422, "Unsupported ordering")
     params = (
-        int(u["firm_id"]), u["role"], int(u["id"]), status, status,
+        int(u["firm_id"]), u["role"], int(u["id"]), status, status, court, court, member, member,
         needle, pattern, pattern, pattern, pattern, pattern, pattern, pattern,
     )
     c = conn()
@@ -8227,6 +8234,8 @@ def search_cases(
         "WHERE cs.firm_id=? "
         "AND (?='admin' OR cs.id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "AND (?='' OR cs.status=?) "
+        "AND (?='' OR instr(lower(cs.court),lower(?))>0) "
+        "AND (? IS NULL OR EXISTS (SELECT 1 FROM effective_members m WHERE m.case_id=cs.id AND m.user_id=?)) "
         "AND (?='' OR ("
         "COALESCE(cs.title,'') COLLATE NOCASE LIKE ? ESCAPE '!' OR "
         "COALESCE(cs.client,'') COLLATE NOCASE LIKE ? ESCAPE '!' OR "
@@ -8238,14 +8247,24 @@ def search_cases(
         "))",
         params,
     ).fetchone()[0])
+    if order == "work" and not access.permits(u, "tasks.view"):
+        raise HTTPException(403, "Task access required")
+    schedule_fields = (
+        "(SELECT min(due) FROM deadlines WHERE case_id=cs.id AND status='open') AS next_due, "
+        "(SELECT min(date) FROM sessions WHERE case_id=cs.id AND status='scheduled' AND date>=?) AS next_hearing, "
+        if access.permits(u, "schedule.view") else "")
     rows = c.execute(
-        "SELECT cs.*, "
+        f"SELECT cs.*, {schedule_fields}"
+        "(SELECT group_concat(u.name, ', ') FROM effective_members m JOIN users u ON u.id=m.user_id "
+        "WHERE m.case_id=cs.id AND u.firm_id=cs.firm_id AND m.role='lead' AND u.active=1) AS leads, "
         "(SELECT COUNT(*) FROM tasks t WHERE t.case_id=cs.id AND t.status='open') AS open_tasks, "
         "(SELECT COUNT(*) FROM tasks t WHERE t.case_id=cs.id AND t.status='done') AS done_tasks "
         "FROM cases cs "
         "WHERE cs.firm_id=? "
         "AND (?='admin' OR cs.id IN (SELECT case_id FROM effective_members WHERE user_id=?)) "
         "AND (?='' OR cs.status=?) "
+        "AND (?='' OR instr(lower(cs.court),lower(?))>0) "
+        "AND (? IS NULL OR EXISTS (SELECT 1 FROM effective_members m WHERE m.case_id=cs.id AND m.user_id=?)) "
         "AND (?='' OR ("
         "COALESCE(cs.title,'') COLLATE NOCASE LIKE ? ESCAPE '!' OR "
         "COALESCE(cs.client,'') COLLATE NOCASE LIKE ? ESCAPE '!' OR "
@@ -8255,8 +8274,8 @@ def search_cases(
         "COALESCE(cs.circuit,'') COLLATE NOCASE LIKE ? ESCAPE '!' OR "
         "COALESCE(cs.opposing_party,'') COLLATE NOCASE LIKE ? ESCAPE '!'"
         ")) "
-        "ORDER BY cs.client,cs.id LIMIT ? OFFSET ?",
-        params + (limit, offset),
+        f"ORDER BY {ordering[order]} LIMIT ? OFFSET ?",
+        ((_cairo_today().isoformat(),) if schedule_fields else ()) + params + (limit, offset),
     ).fetchall()
     return {"items": [_case_summary(row, u) for row in rows], "total": total, "limit": limit, "offset": offset}
 
@@ -8630,7 +8649,7 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
                      assignee_id: int | None = None, status: str | None = None, priority: str | None = None,
                      court: str | None = None, circuit: str | None = None, litigation_stage: str | None = None,
                      offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=500),
-                     u: dict = Depends(user), month_preview: bool = False):
+                     u: dict = Depends(user), month_preview: bool = False, search: str = ""):
     """Return authorized task, hearing, and deadline rows in a stable bounded page."""
     try:
         start_date, end_date = date.fromisoformat(start), date.fromisoformat(end)
@@ -8668,7 +8687,17 @@ def unified_schedule(start: str, end: str, client_ids: list[int] = Query(default
                           or (end_date - start_date).days > 30 or offset or limit < 62):
         raise HTTPException(422, "Month preview requires one task or hearing type and up to 31 days")
 
+    search = search.strip()
+    if search and (len(search) > 200 or types not in ({"task"}, {"hearing"})):
+        raise HTTPException(422, "Search one event type with up to 200 characters")
+
     def single_page(query, values):
+        if search:
+            title = "t.title" if types == {"task"} else "substr(s.note,1,instr(s.note||char(10),char(10))-1)"
+            day = "t.due" if types == {"task"} else "s.date"
+            query += (f" AND instr(lower(coalesce({title},'')||' '||cs.title||' '||{day}||' '||"
+                      "coalesce(cs.client,'')),lower(?))>0")
+            values = [*values, search]
         if month_preview:
             # Rank only authorized filtered events. A month needs at most 62 chips.
             rows = [dict(r) for r in c.execute(
@@ -12471,7 +12500,7 @@ def preview_library_original(document_id: int, u: dict = Depends(user)):
 
 
 def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
-                  document_id=None, limit=50, offset=0, mode="all", added=None, file_type="", review=""):
+                  document_id=None, limit=50, offset=0, mode="all", added=None, file_type="", review="", general=False):
     day = added.isoformat() if added else None
     if review == "processing":
         return []
@@ -12499,15 +12528,16 @@ def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
         AND (? IS NULL OR date(e.created_at)=?) AND (?='' OR lower(d.name) LIKE ?)
         AND (?='' OR d.category='unclassified')
         AND (? IS NULL OR d.case_id=?) AND (?='' OR d.category=?)
-        AND {match}>0 ORDER BY d.id DESC LIMIT ? OFFSET ?
+        AND (?=0 OR (d.case_id IS NULL AND d.client_id IS NOT NULL)) AND {match}>0 ORDER BY d.id DESC LIMIT ? OFFSET ?
     """, (u["firm_id"], u["id"], u["firm_id"], int(u.get("_confidential", True)), u["role"],
           document_id if document_id is not None else -(2**63),
           document_id if document_id is not None else 2**63 - 1,
           client_id, client_id, client_id, day, day, file_type, "%."+file_type, review,
-          case_id, case_id, category, category, norm(query.strip()) if mode == "all" else query.strip(), limit, offset))]
+          case_id, case_id, category, category, int(general), norm(query.strip()) if mode == "all" else query.strip(), limit, offset))]
 
 
 class LibraryQuestion(BaseModel):
+    focused: bool = False
     q: str = Field(min_length=1, max_length=2000)
     case_id: int = Field(gt=0)
     scope: str = Field(pattern="^firm_documents$")
@@ -12518,7 +12548,15 @@ def library_passages(b: LibraryQuestion, u: dict = Depends(user)):
     """Live excerpts only. Never persist these as answers or send them to a provider."""
     c = conn()
     need(c, u, b.case_id)
-    terms = set(expanded_tokens(b.q)) - set(tokens("who what is the of in how when was did a for"))
+    ignored = set(tokens("who what is the of in how when was did a for whose does are s about "
+                         "tell me and or do know his her من هو هي هل ما كان عن"))
+    terms = set(expanded_tokens(b.q)) - ignored
+    family = set(tokens("father dad parent parents mother orphan orphaned son daughter child "
+                        "والد والدته والدها والدان أب أبي ابن ابنة يتيم أم"))
+    subjects = set(tokens(b.q)) - ignored - family
+    relationship = b.focused and bool(terms & family and subjects)
+    if relationship:
+        terms.update(family)
     # Search hints only. Never rewrite an excerpt or treat a match as proof.
     for words in ("father والد أب أبي", "delivery deliver تسليم التوريد", "amount value قيمة مبلغ"):
         hints = set(tokens(words))
@@ -12534,29 +12572,34 @@ def library_passages(b: LibraryQuestion, u: dict = Depends(user)):
     representatives = {}
     for row in rows:
         body = row["body"]
-        score = 0
-        for start in range(0, len(body), 400):
-            passage = body[start:start + 500]
-            matched = terms.intersection(tokens(passage))
-            if len(matched) > score:
-                score, excerpt, position, coverage = len(matched), passage, start, matched
-        if not score:
-            continue
-        candidate = dict(id=row["id"], name=row["name"], version=row["version"],
-                         offset=position, text=excerpt, matches=score, coverage=coverage)
-        best.append(candidate)
-        best.sort(key=lambda hit: -hit["matches"])
-        del best[5:]
-        # Keep a rare term (e.g. a disputed amount) from being crowded out by copies.
-        for term in coverage:
-            if term not in representatives or representatives[term]["matches"] < score:
-                representatives[term] = candidate
-    pool = {hit["id"]: hit for hit in best + list(representatives.values())}
+        # Relationship queries need the subject in the quoted sentence. A
+        # nearby sentence about somebody else is not evidence of parentage.
+        spans = (re.finditer(r"[^.!?؟\n]+[.!?؟]?", body) if relationship else [None])
+        winners = {}
+        for span in spans:
+            left, right = span.span() if span else (0, len(body))
+            for start in range(left, right, 400):
+                passage = body[start:min(right, start + 500)]
+                matched = terms.intersection(tokens(passage))
+                if not matched or (relationship and not matched & subjects):
+                    continue
+                for key in (matched & subjects if relationship else {None}):
+                    if key not in winners or len(matched) > winners[key]["matches"]:
+                        winners[key] = dict(id=row["id"], name=row["name"], version=row["version"],
+                                            offset=start, text=passage, matches=len(matched), coverage=matched)
+        for candidate in winners.values():
+            best.append(candidate)
+            best.sort(key=lambda hit: -hit["matches"])
+            del best[5:]
+            for term in candidate["coverage"]:
+                if term not in representatives or representatives[term]["matches"] < candidate["matches"]:
+                    representatives[term] = candidate
+    pool = {(hit["id"], hit["offset"]): hit for hit in best + list(representatives.values())}
     selected = []
     while pool and len(selected) < 5:
         hit = max(pool.values(), key=lambda item: (
             len(item["coverage"] & terms), item["matches"], -item["id"]))
-        pool.pop(hit["id"])
+        pool.pop((hit["id"], hit["offset"]))
         terms -= hit.pop("coverage")
         selected.append(hit)
     return selected
@@ -12568,8 +12611,8 @@ def search_library(q: str = Query("", max_length=200), category: str = "", clien
                    mode: str = Query("all", pattern="^(all|metadata|text)$"), added: date | None = None,
                    file_type: str = Query("", pattern="^(|pdf|docx)$"),
                    review: str = Query("", pattern="^(|needs_review|processing)$"),
-                   offset: int = Query(0, ge=0), u: dict = Depends(user)):
-    return {"items": _library_rows(conn(), u, q, category, client_id, case_id, limit=limit, offset=offset, mode=mode, added=added, file_type=file_type, review=review)}
+                   offset: int = Query(0, ge=0), u: dict = Depends(user), general: bool = False):
+    return {"items": _library_rows(conn(), u, q, category, client_id, case_id, limit=limit, offset=offset, mode=mode, added=added, file_type=file_type, review=review, general=general)}
 
 
 @app.get("/documents/library/{document_id}")

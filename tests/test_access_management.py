@@ -69,6 +69,44 @@ class AccessTests(unittest.TestCase):
             self.assertEqual(json.loads(event[0]), {"method": "local_desktop", "firm_role": "junior"})
             self.assertNotIn(self.password_b, result.text)
 
+    def test_guided_support_access_and_reassignment(self):
+        with patch.object(app, "_desktop_office", True), patch.object(
+            app.app.state, "desktop_server", object(), create=True
+        ):
+            created = self._mutate(self.client_a, "post", "/users", json=dict(
+                name="Office support", email="support@example.test", role="junior", password=self.password_b))
+        self.assertEqual(created.status_code, 200, created.text)
+        uid = created.json()["id"]
+        self.assign(uid, self.case_id, "junior")
+        path = f"/admin/access/{uid}"
+        state = self.client_a.get(path).json()
+        self.assertFalse(state["effective_case_ids"])
+        actions = ["cases.view", "clients.view", "tasks.view", "schedule.view",
+                   "tasks.create", "tasks.edit", "schedule.create", "schedule.edit"]
+        data = dict(expected_version=state["version"], scope="selected", case_ids=[self.case_id], actions=actions)
+        preview = self._mutate(self.client_a, "post", path + "/preview", json=data)
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()["effective_case_ids"], [self.case_id])
+        self.assertEqual(self.client_a.get(path).json()["actions"], [])
+        result = self._mutate(self.client_a, "put", path, json=data)
+        self.assertEqual(result.status_code, 200, result.text)
+        task = self._mutate(self.client_a, "post", f"/cases/{self.case_id}/tasks",
+                            json=dict(title="Prepare calendar", assignee=uid))
+        self.assertEqual(task.status_code, 200, task.text)
+        with TestClient(app.app) as client:
+            self._login(client, "support@example.test", self.password_b)
+            self.assertEqual(client.get("/documents/library").status_code, 403)
+            self.assertEqual(client.get("/cases/search", params={"member": self.user_a}).status_code, 403)
+            self.assertEqual(client.get("/cases/search", params={"member": uid}).json()["total"], 1)
+            other = self._mutate(self.client_a, "post", "/cases", json={"title": "Next"}).json()["id"]
+            self.assign(uid, other, "junior")
+            change = self.save(uid, actions, version=self.client_a.get(path).json()["version"], case_ids=[other])
+            self.assertEqual(change.status_code, 200, change.text)
+            self.assertEqual(client.get(f"/cases/{self.case_id}").status_code, 404)
+            self.assertEqual(client.get(f"/cases/{other}").status_code, 200)
+            self.assertEqual(self.save(uid, [], version=change.json()["version"]).status_code, 200)
+            self.assertEqual(client.get("/cases/search").status_code, 403)
+
     def test_route_inventory(self):
         routes = audit_sources(default_sources())["routes"]
         self.assertEqual({r["handler"] for r in routes if r["authentication"] == "Depends(user)"},

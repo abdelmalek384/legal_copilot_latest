@@ -1582,7 +1582,7 @@ class FrontendUXContractTests(unittest.TestCase):
         research = HTML[HTML.index("async function law(){"):HTML.index("\nfunction documentIntelligencePanel(")]
         self.assertIn("className:'research-scope-tabs',role:'group'", research)
         self.assertIn("['verified_corpus',LANG==='ar'?'القانون المتحقق':'Verified law']", research)
-        self.assertIn("['firm_documents',LANG==='ar'?'مستندات المكتب':'Firm documents']", research)
+        self.assertIn("['firm_documents',LANG==='ar'?'بحث القضية':'Case research']", research)
         self.assertIn("['metadata_only',LANG==='ar'?'فهرس المصادر':'Source catalog']", research)
         self.assertIn("'aria-pressed':String(value===scopeSelect.value)", research)
         self.assertIn("matterLabel.hidden=value!=='firm_documents'", research)
@@ -1840,7 +1840,9 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("api('/documents/search?'+documentParams.toString())", shell)
         self.assertIn("documentsFound=documentResult.status==='fulfilled'&&Array.isArray(documentResult.value.items)?documentResult.value.items:[]", shell)
         self.assertIn("window.DOCUMENT_MATTER_ID=Number(item.case_id)", shell)
-        self.assertIn("openPage('documents',documentsPage)", shell)
+        self.assertIn("libraryPage(item.case_id,null,{...item,legacy:true})", shell)
+        self.assertIn("api('/documents/library?mode=metadata&'+documentParams.toString())", shell)
+        self.assertIn("libraryPage(file.case_id,null,file)", shell)
         self.assertIn("Global search across accessible matters, clients and documents", shell)
         self.assertIn("workspace-search-group", shell)
 
