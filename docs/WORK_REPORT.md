@@ -449,3 +449,30 @@ Phase 2 remains open. The owner rejected the earlier walkthrough. Use the existi
 - Offline case and document searches show quotations. Two individual family questions located different passages in the original local document. A combined question located both and an ambiguous pronoun returned zero. This is keyword retrieval with no inferred parentage. No source content was published.
 - Guided role setup uses existing server membership, preview and policy checks. Desktop browser testing stopped at review because all seats are occupied. Temporary-office tests covered creation, assignment, server preview, task creation, reassignment, revocation and direct denial. The secretary preset uses a restricted junior policy. Multiple writes can require manual completion after interruption.
 - Targeted Python and frontend checks passed after corrections. Chrome inspection covered manager, senior, junior and secretary, Arabic and English, desktop and 390 px. Secondary catalog and advanced extraction controls received code review only. No full suite, broad benchmark or installer build. Keep acceptance pending owner review.
+
+## Phase 2 document and research review · 30 December 2026
+
+Phase 2 remains open for owner acceptance. Local application checkpoint d8af31bee precedes cb6458b30 on fix/phase2-simulation. GitHub tips observed with git ls-remote were 018ce276f for the app and 5105c45c9 for coordination/project-control. Local work only.
+
+Chrome 159 used the existing restored office for read checks and a separate temporary small-office snapshot for writes. The first queue test removed the PDF by mistake, leaving two DOCX files. The corrected run checked both filenames before sending and indexed 2/2. Duplicate DOCX results in that office reflect the earlier uploads.
+
+| Fictional input | Expected | Observed | Outcome |
+|---|---|---|---|
+| When will goods be delivered? | Both dates | Friday in DOCX, Tuesday in PDF | Pass |
+| البضاعة هتتسلم امتى | Matching delivery clause | DOCX with Thursday clause | Pass |
+| من هو والد ليلى؟ | فريد | Exact Arabic sentence retrieved | Pass |
+| Who is her father? | No unrelated names | No hits | Pass |
+| What is Lily’s telephone number? | No invented number | No hits | Pass |
+| 345 and ١٢٣ | Match alternate digits | DOCX ٣٤٥ and PDF 123 | Pass |
+| Was payment made? | Preserve negation | DOCX passage includes Payment was not made | Pass |
+| Who is Lliy? | No invented correction | No hits, no typo recovery | Pass for abstention |
+| Who is Omar's father? | Adel in permitted family file | Client search returned five passages, selected file one, exact sentence expanded | Pass |
+| What is law number ١٢ of ٢٠٠٣? | Metadata request | HTTP 200, no substantive legal conclusion checked | Transport only |
+| What is the law about Case_A_١٠٠%_Contract? | Only synthetic target | Matched target without decoy in isolated test | Pass |
+| Which verified law covers notices? | Empty corpus indicated | UI reported no verified text, HTTP 200, memo contained question | UI and transport pass, answer quality unassessed |
+
+The private long-document check stayed local. All 117 matches appeared together. Reverse navigation reached 117/117. Browser checks covered zoom, fullscreen, selected-text research, combined filters, pagination, reset and optional PDF split. A saved working copy returned 201 and original bytes remained identical. A version change cleared stale evidence. Live excerpts have no durable snapshot and cannot be saved or exported as memos. A stored turn exported and saved to an authorized matter (201). The test conversation was renamed and deleted.
+
+The directory showed eleven accounts. A secretary label describes a restricted permission preset on an underlying junior account. Both senior and junior case queries returned five hits. The restricted account had no research link. A direct confidential selection returned 404 for senior and junior and 403 for secretary. Revocation, cross-firm and history checks used isolated tests. English and Arabic narrow layouts measured 390 CSS pixels at scale 1.
+
+Focused Python run passed 21 tests with 367 deselected and three warnings. Inline scripts passed node --check. No broad benchmarks, new AI provider, billing work, migration, release build, Stage C or Phase 3. Offline matching returns up to five excerpts, cannot reconcile conflicts or guarantee recall, and does not establish legal correctness. No native Word or PDF editing. The original and case-upload paths have different copy capabilities. Pending owner review.
