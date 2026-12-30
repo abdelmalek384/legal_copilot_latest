@@ -487,6 +487,7 @@ class LitigationWorkflowTests(unittest.TestCase):
             start = hit["offset"]
             self.assertEqual(hit["text"], source["text"][start:start + 500])
             self.assertIn(phrase, hit["text"])
+        self.assertIn("Friday", lookup("When will goods be delivered?")[0]["text"])
         self.assertEqual(lookup("What hospital issued the certificate?"), [])
         for index in range(7):
             text = "Contract amount 100." if index < 6 else "Disputed amount 200."
@@ -515,6 +516,8 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertEqual(passages("Who was Henry's dad?"), ["Henry was the son of artist Alice Hill."])
         self.assertEqual(len(passages("Are Louis and Henry orphans? Who is their father?")), 2)
         self.assertEqual(passages("Who is Helen's father?"), [])
+        self.assertEqual(passages("Who is her father?"), [])
+        self.assertEqual(passages("What is Henry's telephone number?"), [])
 
     def test_filtered_calendar_and_workbench(self):
         for note in ("جلسة الإثبات", "Other"):
@@ -559,7 +562,13 @@ class LitigationWorkflowTests(unittest.TestCase):
             question = dict(q="When is Orchid delivery?", case_id=cid, scope="firm_documents")
             endpoint = "/research/library-passages"
             hits = post(lawyer, endpoint, **question)
-            self.assertEqual([hit["text"] for hit in hits], ["Orchid delivery Friday"])
+            self.assertEqual([hit["text"] for hit in hits], ["Orchid delivery Friday"] * 2)
+            self.assertEqual({hit["kind"] for hit in hits}, {"case", "library"})
+            office = dict(scope="office", q="Orchid")
+            self.assertEqual(len(post(lawyer, endpoint, **office)), 2)
+            selected = dict(scope="documents", q="Orchid", documents=[f"library:{doc['id']}"])
+            self.assertEqual(len(post(lawyer, endpoint, **selected)), 1)
+            self.assertEqual(self._mutate(self.client_b, "post", endpoint, json=selected).status_code, 404)
             self.assertEqual(hits[0]["id"], doc["id"])
             cross = self._mutate(self.client_b, "post", endpoint, json=question)
             self.assertIn(cross.status_code, (403, 404))
@@ -571,6 +580,8 @@ class LitigationWorkflowTests(unittest.TestCase):
             self.assertNotIn("Monday", str(turn))
             removed = self._mutate(self.client_a, "delete", f"/cases/{cid}/members/{uid}")
             self.assertEqual(removed.status_code, 200, removed.text)
+            self.assertEqual(post(lawyer, endpoint, **office), [])
+            self.assertEqual(self._mutate(lawyer, "post", endpoint, json=selected).status_code, 404)
             revoked = self._mutate(lawyer, "post", endpoint, json=question)
             self.assertIn(revoked.status_code, (403, 404))
             self.assertEqual(lawyer.get(files).json()["items"], [])

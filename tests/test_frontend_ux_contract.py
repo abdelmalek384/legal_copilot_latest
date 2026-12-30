@@ -28,8 +28,8 @@ class FrontendUXContractTests(unittest.TestCase):
             self.assertIn(value, editor)
 
     def test_legal_research_workspace_names_egyptian_jurisdiction(self):
-        self.assertIn("Research Egyptian law with source-backed AI assistance.", HTML)
-        self.assertIn("ابحث في القانون المصري بمساعدة ذكية مدعومة بالمصادر", HTML)
+        self.assertIn("Verified Egyptian law", HTML)
+        self.assertIn("القانون المصري المتحقق", HTML)
         self.assertNotIn("Research UK law with source-backed AI assistance.", HTML)
 
     def test_legacy_verified_tier_does_not_create_lawyer_verified_badge(self):
@@ -1086,9 +1086,11 @@ class FrontendUXContractTests(unittest.TestCase):
     def test_research_document_upload_is_matter_scoped_and_explicit(self):
         self.assertIn("accept:'.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'", HTML)
         self.assertIn("multiple:true", HTML)
-        self.assertIn("encodeURIComponent(matterSelect.value)+'/upload'", HTML)
+        self.assertIn("const destination=matterSelect.value", HTML)
+        self.assertIn("destination!==uploadInput.dataset.destination", HTML)
+        self.assertIn("encodeURIComponent(destination)+'/upload'", HTML)
         self.assertIn("uploadSubmit=makeBtn", HTML)
-        self.assertIn("uploadInput.onchange=()=>{const count=uploadInput.files?.length||0;uploadSubmit.disabled=!matterSelect.value||!count", HTML)
+        self.assertIn("uploadSubmit.disabled=!matterSelect.value||!uploadInput.files.length", HTML)
         self.assertIn("item.file.size<=15000000", HTML)
         self.assertIn("credentials:'same-origin'", HTML)
         self.assertIn("X-CSRF-Token", HTML)
@@ -1581,11 +1583,11 @@ class FrontendUXContractTests(unittest.TestCase):
     def test_legal_research_scope_uses_accessible_segmented_controls_and_conditional_matter_picker(self):
         research = HTML[HTML.index("async function law(){"):HTML.index("\nfunction documentIntelligencePanel(")]
         self.assertIn("className:'research-scope-tabs',role:'group'", research)
-        self.assertIn("['verified_corpus',LANG==='ar'?'القانون المتحقق':'Verified law']", research)
+        self.assertIn("['verified_corpus',LANG==='ar'?'القانون المصري المتحقق':'Verified Egyptian law']", research)
         self.assertIn("['firm_documents',LANG==='ar'?'بحث القضية':'Case research']", research)
-        self.assertIn("['metadata_only',LANG==='ar'?'فهرس المصادر':'Source catalog']", research)
+        self.assertIn("['office',uiText('مستندات المكتب','Office documents')]", research)
         self.assertIn("'aria-pressed':String(value===scopeSelect.value)", research)
-        self.assertIn("matterLabel.hidden=value!=='firm_documents'", research)
+        self.assertIn("matterLabel.hidden=scopeSelect.value!=='firm_documents'", research)
         self.assertIn("scopeSelect.hidden=true", research)
         self.assertIn('"arabic": "القانون المتحقق"', (ROOT / "static" / "ar-ui-review.json").read_text(encoding="utf-8"))
 
@@ -1726,9 +1728,9 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("lc_research_scope_default_", research)
         self.assertIn("String(ME.firm_id||'0')+'_'+String(ME.id||'0')", research)
         self.assertIn("localStorage.getItem(researchScopePreferenceKey)", research)
-        self.assertIn("['verified_corpus','firm_documents','metadata_only'].includes(savedScope)", research)
+        self.assertIn("['verified_corpus','firm_documents','office','metadata_only'].includes(savedScope)", research)
         self.assertIn("localStorage.setItem(researchScopePreferenceKey,scopeSelect.value)", research)
-        self.assertIn("scopeSelect.value=value;persistResearchScope();syncScopeTabs()", research)
+        self.assertIn("scopeSelect.value=value;scopeSelect.dispatchEvent(new Event('change'))", research)
         self.assertIn("scopeSelect.onchange=()=>{persistResearchScope();", research)
         self.assertNotIn("localStorage.setItem(researchScopePreferenceKey,matterSelect.value)", research)
 
@@ -1900,7 +1902,9 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("const showResearchMatterError=()=>{matterSelect.setAttribute('aria-invalid','true')", research)
         self.assertIn("if(!matterSelect.value){showResearchMatterError();return}", research)
         self.assertIn("Save to matter", research)
-        self.assertIn("matterSelect.onchange=()=>{matterSelect.removeAttribute('aria-invalid')", research)
+        self.assertIn("destination.reportValidity()", research)
+        self.assertIn("if(!await currentTurn(message))return", research)
+        self.assertIn("matterSelect.removeAttribute('aria-invalid')", research)
         self.assertIn("matterSelectError.hidden=true", research)
 
     def test_research_answer_rating_validation_is_inline_accessible_and_recovers(self):

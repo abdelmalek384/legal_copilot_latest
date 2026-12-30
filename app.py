@@ -11783,7 +11783,8 @@ def discover_research_metadata(b: ResearchDiscoveryIn, u: dict = Depends(user)):
     except ValueError:
         raise HTTPException(422, "invalid as_of date")
     c = corpus_conn()
-    terms = [x.strip() for x in b.q.split() if x.strip()][:8]
+    noise = set("what is the of for show me find law number no year in about egyptian please قانون القانون رقم لسنة لسنه سنة سنه ابحث عن ما هو هي اعرض لي".split())
+    terms = [x for x in re.findall(r"[\w%]+", b.q.lower().translate(_DIGITS)) if x not in noise][:8]
     if not terms:
         raise HTTPException(422, "query must contain searchable terms")
     where, params = [], []
@@ -12524,12 +12525,18 @@ def preview_library_original(document_id: int, u: dict = Depends(user), page: in
     return _preview_bytes(row, response.body, page)
 
 
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+
 def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
                   document_id=None, limit=50, offset=0, mode="all", added=None, file_type="", review="", general=False):
     day = added.isoformat() if added else None
     if review == "processing":
         return []
-    match = {"metadata": "instr(lower(d.name),lower(?))", "text": "instr(lower(d.body),lower(?))"}.get(mode, "instr(d.search_text,?)")
+    if mode == "text":
+        c.create_function("digits", 1, lambda value: (value or "").translate(_DIGITS))
+        query = query.translate(_DIGITS)
+    match = {"metadata": "instr(lower(d.name),lower(?))", "text": "instr(lower(digits(d.body)),lower(?))"}.get(mode, "instr(d.search_text,?)")
     # A client-visible record requires membership in at least one current matter.
     columns = ("d.id,d.name,d.category,d.client_id,d.case_id,d.version,e.created_at AS added,"
                "(SELECT sha256 FROM library_originals o WHERE o.document_id=d.id "
@@ -12564,8 +12571,64 @@ def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
 class LibraryQuestion(BaseModel):
     focused: bool = False
     q: str = Field(min_length=1, max_length=2000)
-    case_id: int = Field(gt=0)
-    scope: str = Field(pattern="^firm_documents$")
+    case_id: int | None = Field(default=None, gt=0)
+    client_id: int | None = Field(default=None, gt=0)
+    documents: list[str] = Field(default_factory=list, max_length=25)
+    scope: str = Field(pattern="^(firm_documents|office|client|documents)$")
+
+
+def _passage_sources(c, u, b):
+    """Use tenant-local, live membership for both stores, including explicit selections."""
+    if (b.scope == "firm_documents" and not b.case_id or
+            b.scope == "client" and not b.client_id or
+            bool(b.documents) != (b.scope == "documents")):
+        raise HTTPException(422, "missing or inconsistent document scope")
+    if b.client_id:
+        if not access.permits(u, "clients.view"):
+            raise HTTPException(403, "client access required")
+        get_client(b.client_id, u)
+    params = dict(firm=u["firm_id"], uid=u["id"], admin=int(u["role"] == "admin"),
+                  confidential=int(u.get("_confidential", True)), matter=b.case_id, client=b.client_id)
+    prefix = """
+        WITH visible AS (
+          SELECT id,client_id FROM cases WHERE firm_id=:firm AND
+          (:admin OR id IN (SELECT case_id FROM effective_members WHERE user_id=:uid))
+        )
+    """
+    library = """
+        SELECT 'library' kind,d.id,d.name,d.case_id,d.version,NULL chunk_id,NULL page,d.body
+        FROM library_documents d WHERE d.firm_id=:firm
+        AND (d.case_id IN (SELECT id FROM visible) OR (d.case_id IS NULL AND
+             (d.client_id IN (SELECT client_id FROM visible) OR
+              (:admin AND (d.client_id IS NOT NULL OR :confidential)))))
+        AND (:matter IS NULL OR d.case_id=:matter)
+        AND (:client IS NULL OR (d.case_id IS NULL AND d.client_id=:client)
+             OR d.case_id IN (SELECT id FROM visible WHERE client_id=:client))
+    """
+    chunks = """
+        SELECT 'case' kind,d.id,d.name,d.case_id,NULL version,x.id chunk_id,x.page,x.text body
+        FROM docs d JOIN visible v ON v.id=d.case_id
+        JOIN chunks x ON x.document_id=d.id AND x.case_id=d.case_id
+        WHERE d.firm_id=:firm AND (:matter IS NULL OR d.case_id=:matter)
+        AND (:client IS NULL OR v.client_id=:client)
+    """
+    ids = {"library": [], "case": []}
+    for key in set(b.documents):
+        if not re.fullmatch(r"(library|case):[1-9][0-9]{0,17}", key):
+            raise HTTPException(422, "invalid document reference")
+        kind, number = key.split(":")
+        ids[kind].append(number)
+    for kind, sql in (("library", library), ("case", chunks)):
+        if b.documents:
+            if not ids[kind]:
+                continue
+            keys = {f"doc{i}": int(number) for i, number in enumerate(ids[kind])}
+            params.update(keys)
+            sql += " AND d.id IN (" + ",".join(":" + key for key in keys) + ")"
+            count = c.execute(prefix + "SELECT COUNT(DISTINCT id) FROM (" + sql + ")", params).fetchone()[0]
+            if count != len(ids[kind]):
+                raise HTTPException(404, "document unavailable")
+        yield from c.execute(prefix + sql, params)
 
 
 @app.post("/research/library-passages")
@@ -12574,25 +12637,26 @@ def library_passages(b: LibraryQuestion, u: dict = Depends(user)):
     c = conn()
     need(c, u, b.case_id)
     ignored = set(tokens("who what is the of in how when was did a for whose does are s about "
-                         "tell me and or do know his her من هو هي هل ما كان عن"))
+                         "tell me and or do know his her their name will be من هو هي هل ما كان عن اسم"))
     terms = set(expanded_tokens(b.q)) - ignored
     family = set(tokens("father dad parent parents mother orphan orphaned son daughter child "
                         "والد والدته والدها والدان أب أبي ابن ابنة يتيم أم"))
     subjects = set(tokens(b.q)) - ignored - family
+    if terms & family and not subjects:
+        return []
+    phone = set(tokens("telephone phone mobile هاتف تليفون تلفون موبايل"))
+    wants_phone = bool(terms & phone)
     relationship = b.focused and bool(terms & family and subjects)
     if relationship:
         terms.update(family)
     # Search hints only. Never rewrite an excerpt or treat a match as proof.
-    for words in ("father والد أب أبي", "delivery deliver تسليم التوريد", "amount value قيمة مبلغ"):
+    for words in ("father والد أب أبي", "delivery deliver delivered تسليم التوريد هيتسلم هتتسلم يستلم", "amount value قيمة مبلغ"):
         hints = set(tokens(words))
         if terms & hints:
             terms.update(hints)
     if not terms:
         return []
-    rows = c.execute(
-        "SELECT id,name,version,body FROM library_documents WHERE firm_id=? AND case_id=? ORDER BY id",
-        (u["firm_id"], b.case_id),
-    )
+    rows = _passage_sources(c, u, b)
     best = []
     representatives = {}
     for row in rows:
@@ -12606,11 +12670,16 @@ def library_passages(b: LibraryQuestion, u: dict = Depends(user)):
             for start in range(left, right, 400):
                 passage = body[start:min(right, start + 500)]
                 matched = terms.intersection(tokens(passage))
+                if wants_phone and (not phone.intersection(tokens(passage)) or
+                                    not re.search(r"(?:\d[ ()+-]*){7,}", passage)):
+                    continue
                 if not matched or (relationship and not matched & subjects):
                     continue
                 for key in (matched & subjects if relationship else {None}):
                     if key not in winners or len(matched) > winners[key]["matches"]:
-                        winners[key] = dict(id=row["id"], name=row["name"], version=row["version"],
+                        winners[key] = dict(kind=row["kind"], case_id=row["case_id"],
+                                            chunk_id=row["chunk_id"], page=row["page"],
+                                            id=row["id"], name=row["name"], version=row["version"],
                                             offset=start, text=passage, matches=len(matched), coverage=matched)
         for candidate in winners.values():
             best.append(candidate)
@@ -12619,12 +12688,12 @@ def library_passages(b: LibraryQuestion, u: dict = Depends(user)):
             for term in candidate["coverage"]:
                 if term not in representatives or representatives[term]["matches"] < candidate["matches"]:
                     representatives[term] = candidate
-    pool = {(hit["id"], hit["offset"]): hit for hit in best + list(representatives.values())}
+    pool = {(hit["kind"], hit["id"], hit["chunk_id"], hit["offset"]): hit for hit in best + list(representatives.values())}
     selected = []
     while pool and len(selected) < 5:
         hit = max(pool.values(), key=lambda item: (
             len(item["coverage"] & terms), item["matches"], -item["id"]))
-        pool.pop((hit["id"], hit["offset"]))
+        pool.pop((hit["kind"], hit["id"], hit["chunk_id"], hit["offset"]))
         terms -= hit.pop("coverage")
         selected.append(hit)
     return selected

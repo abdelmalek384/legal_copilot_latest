@@ -223,7 +223,7 @@ button{min-height:44px}
 .research-upload-item.done .research-upload-state{background:var(--workspace-success-bg);color:var(--workspace-success)}.research-upload-item.error .research-upload-state{background:var(--workspace-danger-bg);color:var(--workspace-danger)}
 .notice.warning{padding:12px 14px;border:1px solid #f0d5ad;border-inline-start:4px solid #c47a19;border-radius:10px;background:var(--workspace-warning-bg);color:#6f3e0b}.notice.warning p,.notice.danger p{margin:0;line-height:1.65}
 .notice.danger{padding:12px 14px;border:1px solid #f1c5c2;border-inline-start:4px solid var(--workspace-danger);border-radius:10px;background:var(--workspace-danger-bg);color:#7f211c}
-.research-layout{gap:18px}.research-list,.research-thread,.research-inspector[hidden]{display:none!important}
+.research-layout{gap:18px}.research-list[hidden],.research-thread[hidden],.research-inspector[hidden]{display:none!important}
 @media(min-width:1121px){#main .research-layout:has(.research-inspector:not([hidden])){grid-template-columns:minmax(190px,220px) minmax(0,1fr) minmax(260px,340px)}}
 .research-inspector{border:1px solid var(--workspace-border);box-shadow:0 5px 20px rgba(23,36,58,.04)}.research-thread{background:var(--workspace-surface)}.research-inspector-passage{background:#f5f8fd;border-color:#dce5f2}.research-source-link{color:var(--workspace-blue)}
 @media(max-width:800px){#main .research-controls{grid-template-columns:minmax(0,1fr)}.research-upload-panel{grid-template-columns:minmax(0,1fr)}.research-upload-actions{width:100%}.research-upload-actions button{flex:1}.research-upload-dropzone{align-items:flex-start;flex-direction:column}.research-upload-dropzone small{text-align:start}}
@@ -3552,3 +3552,36 @@ html #shell #main .reader>.tools {gap:4px}
  }
  html body #shell #main .research-main>.conversation {max-height:100%!important;min-height:0!important;overflow:auto!important}
 }
+
+/* Reader, source selection and employee directory */
+#main .reader .file-head h3 {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html #shell #main .reader>.tools {display:flex!important;flex-wrap:nowrap!important;align-items:center;overflow-x:auto}
+html #shell #main .reader>.tools button {width:34px!important;flex:0 0 34px!important;padding:3px!important}
+html #shell #main .reader>.tools input[type=search] {flex:1 1 14rem!important;min-width:6rem!important}
+#main .reader output {white-space:nowrap}
+#main .doc-body mark.search-hit {background:#fff4ab!important;color:#14284b}
+#main .doc-body mark.current-hit {background:#ffbf40!important;outline:1px solid #ad6800}
+html #shell #main .people-list {display:block!important;width:100%}
+#main .people-list table {width:100%;text-align:start}
+#main .people-list td button {width:auto}
+#main .research-welcome {text-align:center;margin:clamp(16px,10vh,112px) auto}
+#main .research-welcome .tools {justify-content:center}
+#main .research-welcome h3 {font-size:1.55rem;color:#14284b}
+#main .source-picker {position:relative;cursor:pointer}
+#main .source-picker>div {position:absolute;inset-inline-end:0;width:min(330px,78vw);max-height:40vh;overflow:auto;background:white;box-shadow:0 5px 18px #14284b26;padding:12px;z-index:15}
+#main .source-picker>div>div:last-child {display:grid}
+#main .selected-files:empty {display:none}
+html #shell #main .research-menu[open]>.tools {display:flex!important;align-items:stretch;flex-direction:column;gap:4px}
+#main .research-menu button {text-align:start;border:0}
+#main .research-menu button::before {content:'›';margin-inline-end:10px;color:#245b96}
+#main .research-composer-controls>select:not([hidden]) {max-width:min(260px,100%)}
+@media(max-width:640px){
+ #main .source-picker>div {position:fixed;top:30%;inset-inline:6%;width:88%}
+ #main .research-welcome {margin:12px auto}
+}
+html #shell #main .conversation .research-thread {border:0!important;box-shadow:none!important}
+html #shell #main .conversation .research-thread:empty {display:none!important}
+html #shell #main .research-main .research-composer-controls label {max-width:100%;min-width:0}
+html #shell #main .research-main .research-composer-controls select {min-width:0;max-width:100%}
+html #shell #main .research-main .research-composer-controls>select {width:auto!important;max-width:min(250px,100%)}
+#main .research-menu[open] {background:white;border-radius:10px;padding:10px;box-shadow:0 8px 30px #14284b26}

@@ -5318,6 +5318,10 @@ class SeparateDatabaseApplicationTests(unittest.TestCase):
             ["literal-query-target"],
             "underscore and percent characters must be treated as literal search input, not LIKE wildcards",
         )
+        natural = self._mutate("post", "/research/discover",
+                               json={"q": "What is the law about Case_A_١٠٠%_Contract?"})
+        self.assertEqual(natural.status_code, 200, natural.text)
+        self.assertEqual([x["document_id"] for x in natural.json()["results"]], ["literal-query-target"])
         result = body["results"][0]
         self.assertFalse(result["text_available"])
         self.assertEqual(result["status"], "metadata_only")
