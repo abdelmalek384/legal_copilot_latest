@@ -476,3 +476,19 @@ The private long-document check stayed local. All 117 matches appeared together.
 The directory showed eleven accounts. A secretary label describes a restricted permission preset on an underlying junior account. Both senior and junior case queries returned five hits. The restricted account had no research link. A direct confidential selection returned 404 for senior and junior and 403 for secretary. Revocation, cross-firm and history checks used isolated tests. English and Arabic narrow layouts measured 390 CSS pixels at scale 1.
 
 Focused Python run passed 21 tests with 367 deselected and three warnings. Inline scripts passed node --check. No broad benchmarks, new AI provider, billing work, migration, release build, Stage C or Phase 3. Offline matching returns up to five excerpts, cannot reconcile conflicts or guarantee recall, and does not establish legal correctness. No native Word or PDF editing. The original and case-upload paths have different copy capabilities. Pending owner review.
+
+## Phase 2 closure report · final research actions
+
+Application candidate `7689bcbee33b16578ecac95616bc060bfff156f4` on `fix/phase2-simulation`. Technical corrections are ready for owner sign-off. Phase 2 remains open until explicit personal acceptance. No main merge or Phase 3.
+
+The reviewed empty-result change at 2f6bbff5b kept scope changes explicit, removed empty evidence panels and moved technical actions to More. Nine targeted tests passed in that earlier run. The last acceptance defect was a shortcut that focused the composer without initiating a search. The dates shortcut inserted sample text and comparison stopped at file selection.
+
+| Action | English and Arabic Chrome 159 observations on the restored office |
+|---|---|
+| Find evidence | Missing case and empty question prompted for input. “Who is Omar's father?” and “من هو والد عمر؟” retrieved the expected Adel / عادل passage in case 1 and in client 1. Five English and three Arabic matches returned per scope. |
+| Find dates | Case 1 returned five date excerpts in each language, including 2030-01-07. The action recognizes valid year-first or day-first numeric dates with a four-digit year. Results are limited to five occurrences and do not constitute a deadline calculation. |
+| Compare documents | The picker requested two distinct documents. Lease1.pdf and Dispute1.pdf returned two excerpts and highlighted 10037 and 10537. The supporting passage opened. Comparison covers the initial extracted excerpt of each document, up to 500 characters, and highlights words and numbers absent from the other excerpt. It cannot establish clause equivalence or detect every edit. |
+
+Unavailable shortcuts were hidden in the empty verified-law scope. No fallback to office data was used. Existing authorization applies before reading either document store. The focused tests exercised Arabic digits, invalid dates, missing and duplicate selections, cross-firm denial, revocation, empty states and source revalidation. Four passed initially. One frontend ordering assertion failed when initial highlighting used the same DOM method as full-source expansion. The corrected rendering path passed that test on rerun. Inline script syntax and git diff checks passed.
+
+Changed application files were app.py, static/index.html and tests/test_litigation_workflow.py. No schema, billing, provider, installer or dataset changes. Prior OCR errors, empty verified corpus, original-file editing limitations and the 40,000-original backup ceiling remain as documented above. No new broad simulation or claim of full-suite coverage.
