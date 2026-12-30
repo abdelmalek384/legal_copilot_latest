@@ -10113,16 +10113,41 @@ def _release_original(c, row, u, event, *, case_id=None, library=None):
 
 
 @app.get("/cases/{cid}/docs/{document_id}/original/preview")
-def preview_original_document(cid:int,document_id:int,u:dict=Depends(user)):
+def preview_original_document(cid:int,document_id:int,u:dict=Depends(user), page: int | None = None):
     """Preview verified PDF or extracted DOCX text; never render active office content."""
     response=download_original_document(cid,document_id,u)
     data=response.body
     c=conn(); row=c.execute("SELECT name FROM docs WHERE id=? AND case_id=? AND firm_id=?",(document_id,cid,u["firm_id"])).fetchone()
     if not row: raise HTTPException(404,"document not found")
-    return _preview_bytes(row, data)
+    return _preview_bytes(row, data, page)
 
 
-def _preview_bytes(row, data):
+def _preview_bytes(row, data, page=None):
+    # Rasterize only after the existing tenant, preview and integrity checks.
+    if page is not None:
+        if not str(row["name"]).lower().endswith(".pdf") or not data.startswith(b"%PDF-"):
+            raise HTTPException(415, "Page rendering requires a PDF")
+        try:
+            import pymupdf
+        except ImportError:
+            raise HTTPException(503, "PDF page renderer unavailable")
+        try:
+            with pymupdf.open(stream=data, filetype="pdf") as pdf:
+                if page < 1 or page > len(pdf):
+                    raise HTTPException(422, "Invalid PDF page")
+                source = pdf[page - 1]
+                extent = max(source.rect.width, source.rect.height)
+                if not 0 < extent <= 14400:
+                    raise HTTPException(422, "Unsupported page size")
+                scale = min(2, 1800 / extent)
+                image = source.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
+                return Response(image.tobytes("png"), media_type="image/png", headers={
+                    "X-Page-Count": str(len(pdf)), "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff"})
+        except HTTPException:
+            raise
+        except (ValueError, RuntimeError, IndexError) as exc:
+            raise HTTPException(422, "Cannot display PDF page") from exc
     if str(row["name"]).lower().endswith(".pdf") and data.startswith(b"%PDF-"):
         return Response(data,media_type="application/pdf",headers={"Content-Disposition":"inline","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
     if str(row["name"]).lower().endswith(".docx"):
@@ -12494,9 +12519,9 @@ def download_library_original(document_id: int, u: dict = Depends(user)):
 
 
 @app.get("/documents/library/{document_id}/original/preview")
-def preview_library_original(document_id: int, u: dict = Depends(user)):
+def preview_library_original(document_id: int, u: dict = Depends(user), page: int | None = None):
     row, response = _library_download(document_id, u)
-    return _preview_bytes(row, response.body)
+    return _preview_bytes(row, response.body, page)
 
 
 def _library_rows(c, u, query="", category="", client_id=None, case_id=None,

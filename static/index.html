@@ -117,10 +117,9 @@ function permissionName(code){
 function accessSummary(state){
  return panel(heading(uiText('الصلاحيات الفعلية','Effective access')),
  note(state.inherited?uiText('موروثة من الدور','Inherited from role'):uiText('صلاحيات مخصصة','Custom policy')),
- note(uiText('القضايا المتاحة','Accessible matters')+' · '+(state.effective_case_ids.map(i=>'#'+i).join(', ')||'—')),
- note(state.memberships.map(m=>'#'+m.case_id+' '+permissionName(m.role||'associate')).join(' / ')),
+ note(state.effective_case_ids.length+' '+uiText('قضايا متاحة','accessible cases')+' · '+state.memberships.length+' '+uiText('إسنادات','assignments')),
  note([state.administrator&&uiText('إدارة المكتب','Administration'),state.confidential&&uiText('المكتبة السرية','Confidential library')].filter(Boolean).join(' · ')),
- h('div',{className:'access-tags'},state.actions.length?state.actions.map(code=>pill(permissionName(code),'neutral')):note(uiText('لا توجد صلاحيات','No module access'))));
+ h('div',{className:'access-tags'},state.actions.length?[...new Set(state.actions.map(code=>code.split('.')[0]))].map(code=>pill(permissionName(code),'neutral')):note(uiText('لا توجد صلاحيات','No module access'))));
 }
 async function accessPage(selected){
  PAGE='access';
@@ -215,12 +214,18 @@ async function accessPage(selected){
     ...(c?.matters||[]).map(m=>new Option(m.title+' #'+m.id,m.id)));
   };
   client.onchange=populate;populate();
-  const showPicks=()=>picks.replaceChildren(...Array.from(picked,([key,item])=>
-   control(item.title+' '+item.task+' ×',()=>{picked.delete(key);showPicks()})));
+  let start=0;
+  const showPicks=()=>{
+   start=Math.min(start,Math.max(0,Math.floor((picked.size-1)/8)*8));
+   renderControls(picks,note(picked.size+' '+t('إسنادات','assignments')),
+    [...picked].slice(start,start+8).map(([key,item])=>control(item.title+' '+item.task+' ×',()=>{picked.delete(key);showPicks()})),
+    start>0&&control(t('السابق','Previous'),()=>{start-=8;showPicks()}),
+    start+8<picked.size&&control(t('التالي','Next'),()=>{start+=8;showPicks()}));
+  };
   const pick=control(t('إضافة للإسناد','Add assignment'),()=>{
    if(!matter.value||picked.size>=500)throw Error(t('اختر قضية متاحة','Choose an available matter'));
    picked.set(Number(matter.value),{title:client.selectedOptions[0].text+' / '+matter.selectedOptions[0].text,task:task.value.trim()});
-   task.value=matter.value='';showPicks();
+   task.value=matter.value='';start=Math.floor((picked.size-1)/8)*8;showPicks();
   });
   const selectedActions=()=>Array.from(checks).filter(([,box])=>box.checked).map(([k])=>k);
   const cancel=()=>{local.replaceChildren();local.hidden=true;directory.hidden=false;add.hidden=invitations.hidden=false;add.focus()};
@@ -313,10 +318,31 @@ async function accessPage(selected){
   });
   if(seq!==revision||!editor.isConnected)return;
   const target=people.find(p=>p.id===uid);
-  const identity=panel(heading(target.name+' · #'+uid),note(permissionName(s.role)+' · v'+s.version));
-  editor.replaceChildren(identity,accessSummary(s),panel(h('details',{},h('summary',{textContent:uiText('سجل التغييرات','Change history')}),
-   history.map(row=>h('details',{},h('summary',{textContent:row.occurred_at+' UTC · #'+row.actor}),
-   heading(uiText('قبل','Before')),accessSummary(JSON.parse(row.before_json)),heading(uiText('بعد','After')),accessSummary(JSON.parse(row.after_json)))))));
+  const t=uiText;
+  const identity=panel(heading(t('بيانات الحساب','Account settings')));
+  const assignments=h('section',{className:'assignment-browser'});
+  const permissions=h('section',{},accessSummary(s));
+  const activity=h('section',{},history.length?history.map(row=>h('details',{},
+   h('summary',{textContent:row.occurred_at+' UTC · '+(people.find(p=>p.id===row.actor)?.name||t('النظام','System'))}),
+   heading(t('قبل','Before')),accessSummary(JSON.parse(row.before_json)),heading(t('بعد','After')),accessSummary(JSON.parse(row.after_json)))):note(t('لا توجد تغييرات','No changes')));
+  const tabs=h('nav',{className:'staff-tabs','aria-label':t('ملف الموظف','Employee profile')});
+  const profile=h('header',{className:'staff-head'},h('strong',{textContent:target.name}),
+   pill(permissionName(s.role),'neutral'),pill(s.active?t('نشط','Active'):t('موقوف','Suspended'),s.active?'open':'closed'),
+   note(s.memberships.length+' '+t('إسنادات','assignments')+' · '+s.effective_case_ids.length+' '+t('قضايا متاحة','accessible cases')));
+  const editable=uid!==rights.user_id&&s.active&&s.role!=='admin';
+  const panes=[[t('الملف','Profile'),identity],[t('الإسنادات','Assignments'),assignments],
+   [t('الصلاحيات','Permissions'),permissions],[t('النشاط','Activity'),activity]];
+  const initial=editable?1:0;
+  panes.forEach(([label,pane],i)=>{
+   pane.hidden=i!==initial;
+   const tab=control(label,()=>{
+    panes.forEach(([,section],j)=>{section.hidden=i!==j;tabs.children[j].setAttribute('aria-pressed',String(i===j))});
+   });
+   tab.setAttribute('aria-pressed',String(i===initial));tabs.append(tab);
+  });
+  editor.replaceChildren(profile,tabs,...panes.map(([,pane])=>pane));
+  identity.append(note(target.name+' · '+permissionName(s.role)));
+  assignments.append(note(s.memberships.length+' '+t('إسنادات','assignments')));
   if(uid===rights.user_id)return;
   const change=async(title,url,method,payload)=>{
    if(!editor.isConnected||seq!==revision||!confirm(target.name+' #'+uid+' — '+title))return;
@@ -337,21 +363,43 @@ async function accessPage(selected){
    if(!rights.confidential)return;
    const admin=tick(s.administrator),secret=tick(s.confidential);
    const a=uiText('إدارة المكتب','Administration'),b=uiText('المكتبة السرية','Confidential library');
-   editor.append(panel(field(a,admin),field(b,secret),control(uiText('حفظ القيود','Save limits'),()=>
+   permissions.append(panel(field(a,admin),field(b,secret),control(uiText('حفظ القيود','Save limits'),()=>
     change(a+' '+(admin.checked?'✓':'—')+' / '+b+' '+(secret.checked?'✓':'—'),path+'/limits','PUT',
      {expected_version:s.version,administration:admin.checked,confidential:secret.checked,confirm_broad:true}))));
    return;
   }
   const scope=choice([['selected',uiText('محددة','Selected')],['assigned',uiText('مسندة','Assigned')],['all',uiText('كل القضايا المصرح بها','All authorized')]],s.inherited?'selected':s.scope);
   const future=tick(!!s.future_client_ids.length);
-  const cases=new Map(s.case_ids.map(id=>[id,'#'+id])),clients=new Map(s.future_client_ids.map(id=>[id,'#'+id]));
-  const picks=h('div'),results=h('div');
-  const showPicks=()=>picks.replaceChildren(...[cases,clients].flatMap((map,i)=>Array.from(map,([id,name])=>
-   control((i?uiText('عميل','Client'):uiText('قضية','Matter'))+' '+name+' ×',()=>{map.delete(id);showPicks()}))));
+  const directoryRows=await api('/cases?schedule_picker=true');
+  if(seq!==revision||!editor.isConnected)return;
+  const recordsById=new Map(directoryRows.map(c=>[c.id,c]));
+  const clientNames=new Map(directoryRows.map(c=>[c.client_id,c.client]));
+  const clientCount=new Set(s.memberships.map(m=>recordsById.get(m.case_id)?.client_id).filter(Boolean)).size;
+  profile.lastChild.remove();
+  const stats=h('div',{className:'staff-metrics'},...[
+   [t('العملاء المسندون','Assigned clients'),clientCount],
+   [t('القضايا المسندة','Assigned cases'),s.memberships.length],
+   [t('القضايا المتاحة','Accessible cases'),s.effective_case_ids.length]
+  ].map(([label,count])=>h('div',{},note(label),h('strong',{textContent:count.toLocaleString(LANG)}))));
+  profile.after(stats);
+  const cases=new Map(s.case_ids.map(id=>[id,recordsById.get(id)?.title||t('قضية غير متاحة','Unavailable case')]));
+  const clients=new Map(s.future_client_ids.map(id=>[id,clientNames.get(id)||t('عميل غير متاح','Unavailable client')]));
+  const picks=h('details'),results=h('div');
+  let pickPage=0;
+  const showPicks=()=>{
+   const rows=[...cases,...clients];
+   pickPage=Math.min(pickPage,Math.max(0,Math.ceil(rows.length/8)-1));
+   renderControls(picks,h('summary',{textContent:t('تحديد النطاق','Scope selections')+' · '+rows.length}),
+    rows.slice(pickPage*8,pickPage*8+8).map(([id,name],i)=>{
+     const map=pickPage*8+i<cases.size?cases:clients;
+     return control((map===cases?t('قضية','Case'):t('عميل','Client'))+' · '+name+' ×',()=>{map.delete(id);showPicks()});
+    }),pickPage>0&&control(t('السابق','Previous'),()=>{pickPage--;showPicks()}),
+    rows.length>(pickPage+1)*8&&control(t('التالي','Next'),()=>{pickPage++;showPicks()}));
+  };
   showPicks();
   const query=h('input',{type:'search',placeholder:uiText('اسم العميل أو القضية','Client or matter name')});
   const caseRole=roleSelect(['associate','junior','lead']);
-  const assign=(id,remove=false)=>change('#'+id+' · '+(remove?uiText('إزالة العضوية','Remove membership'):permissionName(caseRole.value)),
+  const assign=(id,remove=false)=>change((recordsById.get(id)?.title||'#'+id)+' · '+(remove?uiText('إزالة العضوية','Remove membership'):permissionName(caseRole.value)),
    '/cases/'+id+'/members'+(remove?'/'+uid:''),remove?'DELETE':'POST',remove?undefined:{user_id:uid,role:caseRole.value});
   let request=0;
   query.oninput=()=>{request++;results.replaceChildren()};
@@ -368,12 +416,61 @@ async function accessPage(selected){
      !client&&control(uiText('إسناد الآن','Assign now'),()=>assign(item.id)));
    }));
   }
-  editor.append(panel(heading(uiText('العضوية والنطاق','Membership and scope')),
-   note(uiText('الإسناد فوري ومنفصل عن حفظ الصلاحيات. كل النطاقات تتطلب عضوية القضية.','Assignments save separately and immediately. Every scope requires case membership.')),
-   s.memberships.map(m=>control('#'+m.case_id+' · '+permissionName(m.role)+' ×',()=>assign(m.case_id,true))),
-   field(uiText('دور القضية','Case role'),caseRole),query,clearSearch(query,query.oninput),control(uiText('بحث القضايا','Find matters'),()=>search(false)),
-   control(uiText('بحث العملاء','Find clients'),()=>search(true)),results,field(uiText('النطاق','Scope'),scope),picks,
-   field(uiText('شمول قضايا العملاء المحددين المستقبلية','Include future matters for selected clients'),future)));
+  const searchBox=h('input',{type:'search',placeholder:t('ابحث بالعميل أو القضية','Search client or case')});
+  const groupsBox=h('div',{className:'assignment-list'});
+  const pager=h('div',{className:'tools'});
+  let page=0;
+  const renderGroups=()=>{
+   const byClient=new Map(),needle=searchBox.value.trim().toLowerCase();
+   for(const member of s.memberships){
+    const record=recordsById.get(member.case_id);
+    const name=record?.client||t('دون عميل','No client');
+    const title=record?.title||t('قضية غير متاحة','Unavailable case');
+    if(!(name+' '+title).toLowerCase().includes(needle))continue;
+    const key=record?.client_id??name;
+    if(!byClient.has(key))byClient.set(key,{name,rows:[]});
+    byClient.get(key).rows.push({member,title});
+   }
+   const groups=[...byClient.values()].sort((a,b)=>a.name.localeCompare(b.name,LANG,{numeric:true}));
+   const visible=groups.slice(page*8,page*8+8);
+   renderControls(pager,note(groups.length?t('العملاء','Clients')+' · '+(page*8+1)+'–'+(page*8+visible.length)+' / '+groups.length:t('لا توجد نتائج','No matches')),
+    page>0&&control(t('السابق','Previous'),()=>{page--;renderGroups()}),
+    (page+1)*8<groups.length&&control(t('التالي','Next'),()=>{page++;renderGroups()}));
+   groupsBox.replaceChildren(...visible.map(({name,rows})=>{
+    const group=h('details',{},h('summary',{},h('strong',{textContent:name}),pill(rows.length+' '+t('قضايا',rows.length===1?'case':'cases'),'neutral')));
+    const list=h('div');let offset=0;
+    function drawCases(){
+     const batch=rows.slice(offset,offset+8);
+     const select=control(t('إضافة الصفحة للنطاق','Add page to scope'),()=>{
+      if(scope.value!=='selected')throw Error(t('اختر النطاق المحدد أولاً','Choose Selected scope first'));
+      if(new Set([...cases.keys(),...batch.map(r=>r.member.case_id)]).size>500)throw Error(t('الحد ٥٠٠ قضية','500 case limit'));
+      for(const {member,title} of batch)cases.set(member.case_id,title);
+      showPicks();select.textContent=t('أضيف للمراجعة','Added for review');
+     });
+     renderControls(list,batch.map(({member,title})=>{
+      const tasks=h('div');
+      return h('article',{},toolsRow(h('strong',{textContent:title}),note(permissionName(member.role)),
+       allowed('tasks.view')&&control(t('المهام','Tasks'),async()=>{
+        const data=await api('/cases/'+member.case_id);
+        if(!tasks.isConnected||seq!==revision)return;
+        const own=data.tasks.filter(task=>task.assignee===uid);
+        tasks.replaceChildren(...(own.length?own.map(task=>note([task.title,task.due,task.status].filter(Boolean).join(' · '))):[note(t('لا توجد مهام مسندة','No assigned tasks'))]));
+       }),control(t('إزالة','Remove'),()=>assign(member.case_id,true))),tasks);
+     }),toolsRow(select,offset>0&&control(t('السابق','Previous'),()=>{offset-=8;drawCases()}),
+      offset+8<rows.length&&control(t('التالي','Next'),()=>{offset+=8;drawCases()})));
+    }
+    group.append(list);group.ontoggle=()=>{if(group.open)drawCases()};return group;
+   }));
+  };
+  searchBox.oninput=()=>{page=0;renderGroups()};
+  assignments.replaceChildren(heading(t('العملاء والقضايا','Assigned clients and cases')),toolsRow(searchBox,pager),groupsBox);
+  renderGroups();
+  assignments.append(h('details',{},h('summary',{textContent:t('تعديل الإسناد','Manage assignments')}),
+   note(t('الإسناد فوري. تعديل النطاق يتطلب مراجعة الصلاحيات.','Membership changes immediately. Review scope changes in Permissions.')),
+   toolsRow(field(t('دور القضية','Case role'),caseRole),query,clearSearch(query,query.oninput),control(t('بحث القضايا','Find matters'),()=>search(false)),
+   control(t('بحث العملاء','Find clients'),()=>search(true))),results));
+  permissions.append(toolsRow(field(t('النطاق','Scope'),scope),picks,
+   field(t('شمول قضايا العملاء المحددين المستقبلية','Include future matters for selected clients'),future)));
   const checks=new Map();
   const modules=h('div',{className:'permission-grid'}),groups=new Map();
   for(const action of catalog.actions){
@@ -388,16 +485,16 @@ async function accessPage(selected){
    }
    groups.get(key).append(field(permissionName(action),check));
   }
-  editor.append(panel(heading(uiText('صلاحيات الوحدات','Module permissions')),
+  permissions.append(panel(h('details',{},h('summary',{textContent:t('إجراءات متقدمة','Advanced actions')}),
    note(uiText('الحفظ يستبدل الصلاحيات الموروثة. فعّل عرض القضايا وعرض كل وحدة مطلوبة.','Saving replaces inherited permissions. Enable Cases view and each required module view.')),
-   modules,control(uiText('معاينة وحفظ','Preview and save'),async()=>{
+   modules),control(uiText('معاينة وحفظ','Preview and save'),async()=>{
     const selectedOnly=scope.value==='selected';
     const body={expected_version:s.version,scope:scope.value,actions:[...checks].filter(([,box])=>box.checked).map(([key])=>key),
      case_ids:selectedOnly?[...cases.keys()]:[],client_ids:selectedOnly?[...clients.keys()]:[],include_future:selectedOnly&&future.checked};
     const preview=await api(path+'/preview','POST',body);
     if(seq!==revision||!editor.isConnected)return;
     await change([scope.selectedOptions[0].textContent,body.include_future?uiText('يشمل المستقبل','Includes future cases'):'',
-     uiText('القضايا المتاحة','Effective matters')+' '+(preview.effective_case_ids.join(', ')||'—'),
+     uiText('القضايا المتاحة','Effective matters')+' '+preview.effective_case_ids.length,
      preview.actions.map(permissionName).join(' / ')||uiText('سحب كل الصلاحيات','Revoke all permissions')].join('\n'),
      path,'PUT',{...body,confirm_broad:true});
    },'primary')));
@@ -657,7 +754,7 @@ async function schedulePage(mode='hearing',layout='list'){
    const chips=items.slice(0,2).map(row=>h('button',{type:'button',className:'g event-chip '+(cards?'task':row.status==='scheduled'?'session':'historical'),
     title:row.case_title,textContent:cards?row.title:(row.status==='scheduled'?'':t('سجل · ','History · '))+hearingName(row),onclick:openItem(row)}));
    if(count>2)chips.push(control('+'+(count-2),()=>selectDay(day)));
-   grid.append(h('section',{'data-day':day,'aria-current':day===today?'date':null},h('div',{className:'day-head'},dateButton,add),...chips));
+   grid.append(h('section',{'data-day':day,'aria-current':day===today?'date':null,onclick:e=>{if(!e.target.closest('button'))selectDay(day)}},h('div',{className:'day-head'},dateButton,add),...chips));
   }
   for(let d=shift(1);d.getUTCDay()!==6;d.setUTCDate(d.getUTCDate()+1))outside(d);
   return h('div',{className:'office-calendar'},toolsRow(control(t('السابق','Previous month'),()=>move(-1)),
@@ -949,7 +1046,8 @@ async function fileWorkspace(caseId=null,research=false,profileId=null,target=nu
   const path=doc.legacy?'/cases/'+doc.case_id+'/docs/'+doc.document_id:'/documents/library/'+doc.id;
   const row=await api(path+(doc.legacy?'/chunks':''));
   if(request!==seq)return;
-  const text=doc.legacy?row.chunks.map(x=>[x.ref,x.page,x.text].filter(Boolean).join(' · ')).join('\n\n'):row.text;
+  const sourceText=doc.legacy?row.chunks.map(x=>[x.ref,x.page,x.text].filter(Boolean).join(' · ')).join('\n\n'):row.text;
+  const text=sourceText.replace(/^\[\[PDF_PAGE:(\d+)\]\]$/gm,(_,n)=>t('صفحة ','Page ')+n);
   const body=h('p',{className:'doc-body',dir:'auto',textContent:text,tabIndex:0}),work=h('div');
   let selection='';
   function mark(){
@@ -966,7 +1064,7 @@ async function fileWorkspace(caseId=null,research=false,profileId=null,target=nu
   detail.className='reader';
   const close=control(t('إغلاق المعاينة','Close preview'),()=>{detail.className='';++seq;detail.replaceChildren();list.hidden=false;query.focus()});
   const draft=()=> {
-   const content=h('textarea',{'aria-label':t('نص نسخة العمل','Working copy text'),dir:'auto',rows:14,maxLength:300000,value:text+(selection?'\n\n«'+selection+'»\n'+t('تعليق: ','Annotation: '):'')});
+   const content=h('textarea',{'aria-label':t('نص نسخة العمل','Working copy text'),dir:'auto',rows:14,maxLength:300000,value:sourceText+(selection?'\n\n«'+selection+'»\n'+t('تعليق: ','Annotation: '):'')});
    const name=h('input',{value:row.name,maxLength:170});
    const back=()=>{
     work.replaceChildren();
@@ -1013,16 +1111,107 @@ async function fileWorkspace(caseId=null,research=false,profileId=null,target=nu
   const resize=delta=>{
    zoom=Math.min(200,Math.max(80,zoom+delta));
    body.style.setProperty('font-size',zoom/100*1.12+'rem','important');
+   pane.style.setProperty('--magnify',zoom+'%');
    scale.textContent=zoom+'%';
   };
   const parent=cases.find(c=>c.id===(row.case_id||doc.case_id));
   const breadcrumb=[parent?.client||names.get(row.client_id),parent?.title].filter(Boolean).join(' / ');
-  renderControls(detail,note(breadcrumb),toolsRow(heading(row.name),close),ocrNotice,toolsRow(find,clearSearch(find,find.oninput),count,
-   control(t('تصغير','Zoom out'),()=>resize(-10)),scale,control(t('تكبير','Zoom in'),()=>resize(10)),
-   control(t('ملء الشاشة','Fullscreen'),()=>document.fullscreenElement?document.exitFullscreen():detail.requestFullscreen()),control(t('السابق','Previous'),()=>jump(-1)),control(t('التالي','Next'),()=>jump(1))),note(t('نص مستخرج أو مدخل. راجع الأصل وحدد مقطعاً للتعليق أو البحث.','Extracted or entered text. Check the original. Select a passage to annotate or research.')),body,
+  const preview=!!original&&allowed('documents.preview');
+  const pdf=/\.pdf$/i.test(row.name);
+  const pane=h('section',{className:'original-sheet',tabIndex:0});
+  const label=t('صفحة','Page'),number=h('output',{dir:'ltr'});
+  let page=1,total=1,version=0;
+  const previous=control(t('صفحة سابقة','Previous page'),()=>loadPage(page-1));
+  const next=control(t('صفحة تالية','Next page'),()=>loadPage(page+1));
+  const pageTools=toolsRow(previous,number,next);
+  pageTools.hidden=true;
+  async function loadPage(n){
+   if(n<1||n>total)return;
+   const key=++version;
+   pane.replaceChildren(note(t('جارٍ التحميل…','Loading…')));
+   try{
+    const response=await fetch(path+'/original/preview'+(pdf?'?page='+n:''),{cache:'no-store'});
+    if(!response.ok)throw Error();
+    const type=response.headers.get('Content-Type')||'';
+    let content;
+    if(pdf&&type.startsWith('image/png')){
+     const image=h('img',{alt:label+' '+n});
+     const blob=await response.blob();
+     image.src=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);
+     });
+     await image.decode();
+     content=image;
+    }else if(!pdf&&type.startsWith('text/html')){
+     const parsed=new DOMParser().parseFromString(await response.text(),'text/html');
+     content=h('pre',{dir:'auto',textContent:parsed.querySelector('pre').textContent});
+    }else throw Error();
+    if(request!==seq||key!==version)return;
+    page=n;total=Number(response.headers.get('X-Page-Count'))||1;
+    number.textContent=page+' / '+total;
+    pageTools.hidden=total<2;
+    previous.hidden=page===1;next.hidden=page===total;
+    pane.replaceChildren(content);pane.scrollTop=0;
+   }catch{
+    if(key===version)pane.replaceChildren(note(t('تعذرت المعاينة هنا. افتح المعاينة المنفصلة.','Inline preview unavailable. Try the separate preview.')));
+   }
+  }
+  const layout=choice([['split',t('عرض مزدوج','Split view')],['original',t('المعاينة فقط','Preview only')],['text',t('النص فقط','Text only')]],preview?'split':'text');
+  layout.setAttribute('aria-label',t('طريقة العرض','Reading layout'));
+  const source=h('section',{className:'source-pane'},toolsRow(heading(pdf?t('الأصل · PDF','Original · PDF'):t('معاينة نصية · DOCX','Text preview · DOCX')),pageTools),pane);
+  const metadata=panel(heading(row.name),note(breadcrumb),note([row.category,row.version?'v'+row.version:'',doc.added?.slice(0,10)].filter(Boolean).join(' · ')));
+  const reading=h('div',{},ocrNotice,body);
+  const panelTabs=h('nav',{className:'staff-tabs','aria-label':t('عرض المستند','Document panel')});
+  function selectText(show){
+   reading.hidden=!show;metadata.hidden=show;
+   panelTabs.children[0].setAttribute('aria-pressed',String(show));
+   panelTabs.children[1].setAttribute('aria-pressed',String(!show));
+  }
+  panelTabs.append(control(original?t('النص المستخرج','Extracted text'):t('النص','Text'),()=>selectText(true)),
+   control(t('التفاصيل','Details'),()=>selectText(false)));
+  selectText(true);
+  if(!doc.legacy&&row.can_copy&&allowed('documents.create')&&allowed('documents.edit'))
+   panelTabs.append(control(t('تعليق','Annotate'),draft));
+  const textPane=h('section',{className:'text-pane'},panelTabs,reading,metadata);
+  const divider=h('div',{className:'reader-divider',tabIndex:0,role:'separator','aria-orientation':'vertical',
+   'aria-label':t('ضبط عرض المعاينة','Resize preview'),'aria-valuemin':32,'aria-valuemax':68});
+  const spread=h('div',{className:'reader-spread'},source,divider,textPane);
+  function width(value){
+   const percent=Math.max(32,Math.min(68,Math.round(value)));
+   spread.style.setProperty('--split',percent+'%');divider.setAttribute('aria-valuenow',percent);
+  }
+  width(56);
+  divider.onpointerdown=e=>divider.setPointerCapture(e.pointerId);
+  divider.onpointermove=e=>{
+   if(!divider.hasPointerCapture(e.pointerId))return;
+   const box=spread.getBoundingClientRect();
+   width(100*(LANG==='ar'?box.right-e.clientX:e.clientX-box.left)/box.width);
+  };
+  divider.onkeydown=e=>{
+   if(!['ArrowRight','ArrowLeft'].includes(e.key))return;
+   e.preventDefault();width(Number(divider.getAttribute('aria-valuenow'))+((e.key==='ArrowRight')===(LANG!=='ar')?2:-2));
+  };
+  layout.onchange=()=>{
+   divider.hidden=layout.value!=='split';
+   source.hidden=layout.value==='text';
+   textPane.hidden=layout.value==='original';
+   spread.dataset.layout=layout.value;
+  };
+  layout.onchange();
+  find.addEventListener('input',()=>{selectText(true);if(textPane.hidden){layout.value='split';layout.onchange()}});
+  function icon(label,symbol,run){
+   const button=control(label,run);button.title=label;button.setAttribute('aria-label',label);button.textContent=symbol;return button;
+  }
+  const more=h('details',{className:'file-menu'},h('summary',{'aria-label':t('المزيد','More'),textContent:'•••'}));
+  const toolbar=toolsRow(find,count,
+   icon(t('السابق','Previous'),'↑',()=>jump(-1)),icon(t('التالي','Next'),'↓',()=>jump(1)),
+   icon(t('تصغير','Zoom out'),'−',()=>resize(-10)),scale,icon(t('تكبير','Zoom in'),'+',()=>resize(10)),
+   icon(t('ملء الشاشة','Fullscreen'),'⛶',()=>document.fullscreenElement?document.exitFullscreen():detail.requestFullscreen()));
+  more.append(
    toolsRow(original&&allowed('documents.preview')&&h('a',{target:'_blank',rel:'noopener',href:path+'/original/preview',textContent:t('معاينة الأصل','Preview original')}),
     original&&allowed('documents.download')&&h('a',{href:path+'/original',textContent:t('تنزيل الأصل','Download original')}),
-    !doc.legacy&&row.can_copy&&allowed('documents.create')&&allowed('documents.edit')&&control(t('تعليق أو نسخة عمل','Annotate or edit copy'),draft),
+
     allowed('research.view')&&control(t('بحث في المستند','Research document'),()=>researchPassage({path,legacy:doc.legacy,selection})),
     doc.legacy&&allowed('cases.view')&&control(t('مراجعة الاستخراج والتصنيف','Review extraction and classification'),()=>{TAB='docs';return view(doc.case_id)}),
     !doc.legacy&&manager()&&allowed('documents.edit')&&control(t('نقل أو تصنيف','Move or classify'),async()=>{
@@ -1030,9 +1219,12 @@ async function fileWorkspace(caseId=null,research=false,profileId=null,target=nu
     }),
     !doc.legacy&&manager()&&rights.confidential&&allowed('documents.edit')&&control(t('سجل الإصدارات','Version history'),async()=>{
      const data=await api(path+'/history');if(request===seq)work.replaceChildren(...data.events.map(e=>note(['v'+e.version,'#'+e.actor,e.category,e.case_id?'Case #'+e.case_id:e.client_id?'Client #'+e.client_id:t('سري','Confidential')].join(' · '))));
-    })),work);
-  body.before(body.nextElementSibling);
-  detail.scrollIntoView({block:'start'});
+    })));
+  more.addEventListener('click',e=>{if(e.target.closest('button,a'))more.open=false});
+  close.textContent=LANG==='ar'?'→':'←';close.setAttribute('aria-label',t('إغلاق المعاينة','Close preview'));
+  renderControls(detail,h('header',{className:'file-head'},close,h('div',{},heading(row.name),note(breadcrumb)),preview&&layout,more.lastChild.childElementCount&&more),toolbar,work,spread);
+  if(preview)loadPage(1);
+  if(detail.isConnected)detail.closest('#main')?.scrollTo({top:0});
  }
  async function search(cursor={library:0,legacy:0,back:null}){
   const key=++seq;
@@ -2056,13 +2248,21 @@ async function clients(initialQuery=''){
   matches.sort((a,b)=> (sort.value==='count'?b.matters.length-a.matters.length:0)||a.name.localeCompare(b.name,LANG,{numeric:true}));
   if(!current&&matches.length){
    const start=page*25;
-   const rows=matches.slice(start,start+25).map(client=>h('article',{className:'client-entry'},
-    control(client.name,()=>choose(client)),h('span',{textContent:client.phone||client.email||'—'}),
-    note(client.matters.length+' '+uiText('قضايا','matters'))));
+   const rows=matches.slice(start,start+25).map(client=>{
+    const entry=control(client.name,()=>choose(client));
+    entry.className='g client-entry';
+    const open=client.matters.filter(m=>m.status==='open').length;
+    entry.replaceChildren(h('strong',{},h('bdi',{textContent:client.name})),
+     h('span',{className:open?'has-open':'no-open',textContent:open?open+' '+uiText('مفتوحة','open'):'—'}),
+     h('span',{className:'matter-count',textContent:client.matters.length+' '+uiText('قضايا','matters')}),
+     h('span',{'aria-hidden':'true',textContent:LANG==='ar'?'‹':'›'}));
+    return entry;
+   });
    cardContainer.replaceChildren(toolsRow(resultCount(matches.length,[search]),note((start+1)+'–'+(start+rows.length)),
     page>0&&control(uiText('السابق','Previous'),()=>{page--;drawProfiles()}),
     start+25<matches.length&&control(uiText('التالي','Next'),()=>{page++;drawProfiles()})),
-    h('div',{className:'client-'+layout.value},rows));
+    h('div',{className:'client-'+layout.value},
+     layout.value==='list'&&h('div',{className:'client-head'},uiText('العميل','Client'),h('span',{textContent:uiText('القضايا المفتوحة','Open cases')}),uiText('القضايا المتاحة','Accessible cases')),rows));
    return;
   }
   const cards=(current?[current]:[]).map(client=>h('section',{className:'card'},
@@ -2091,10 +2291,12 @@ async function clients(initialQuery=''){
   importInput.value='';
  };
  const toolbar=h('div',{className:'row'},
-  ...(ME.role==='admin'?[btn(uiText('+ ملف عميل جديد','+ New client profile'),()=>clientProfileForm(),'g'),btn(uiText('استيراد CSV','Import CSV'),()=>importInput.click(),'g'),importInput]:[]),
-  allowed('cases.create')&&btn(uiText('+ قضية جديدة','+ New case'),newCase));
- const showIndex=()=>shell(uiText('العملاء','Clients'),toolbar,...(ME.role==='admin'?[h('p',{className:'mut',textContent:uiText('يدعم الاستيراد أعمدة الاسم والهاتف والبريد الإلكتروني والعنوان والملاحظات، بالعربية أو الإنجليزية.','CSV import supports name, phone, email, address and notes columns in Arabic or English.')} )]:[]),...(profilesError?[h('div',{className:'notice danger',role:'alert'},h('b',{textContent:uiText('تعذر تحميل ملفات العملاء','Could not load client profiles')}),h('p',{textContent:String(profilesError.message||profilesError)}),btn(uiText('إعادة المحاولة','Retry'),clients,'g'))]:[]),toolsRow(search,clearSearch(search,search.oninput),field(uiText('العرض','View'),layout),field(uiText('ترتيب','Sort'),sort)),
- h('details',{className:'card'},h('summary',{textContent:uiText('فحص أولي لتعارض المصالح','Preliminary conflict check')}),h('div',{className:'row'},cq,clearSearch(cq,cq.oninput),btn(uiText('فحص','Check'),run)),cqError,cb),cardContainer);
+  ME.role==='admin'&&control(uiText('+ عميل جديد','+ New client'),()=>clientProfileForm(),'primary'),
+  h('details',{className:'client-extra'},h('summary',{textContent:uiText('المزيد','More')}),
+   toolsRow(allowed('cases.create')&&control(uiText('+ قضية جديدة','+ New case'),()=>newCase()),
+    ME.role==='admin'&&control(uiText('استيراد CSV','Import CSV'),()=>importInput.click()),importInput)));
+ const showIndex=()=>shell(uiText('العملاء','Clients'),...(profilesError?[h('div',{className:'notice danger',role:'alert'},h('b',{textContent:uiText('تعذر تحميل ملفات العملاء','Could not load client profiles')}),h('p',{textContent:String(profilesError.message||profilesError)}),btn(uiText('إعادة المحاولة','Retry'),clients,'g'))]:[]),h('div',{className:'client-bar'},search,clearSearch(search,search.oninput),field(uiText('العرض','View'),layout),field(uiText('ترتيب','Sort'),sort),toolbar),
+ h('details',{className:'client-conflict'},h('summary',{textContent:uiText('فحص أولي لتعارض المصالح','Preliminary conflict check')}),h('div',{className:'row'},cq,clearSearch(cq,cq.oninput),btn(uiText('فحص','Check'),run)),cqError,cb),cardContainer);
  showIndex();
  drawProfiles();
 }
@@ -2679,7 +2881,7 @@ async function researchPassage(source){
   turns.replaceChildren(heading(row.name));
   if(!term)return;
   const hits=documentMatches(text,term);
-  turns.append(resultCount(hits.length),note(t('مطابقات كلمات فقط. لا تثبت المقاطع صلة القرابة.','Keyword matches only. Proximity does not establish a relationship.')));
+  turns.append(h('p',{className:'local-question',dir:'auto',textContent:term}),resultCount(hits.length),note(t('مطابقات كلمات فقط. لا تثبت المقاطع صلة القرابة.','Keyword matches only. Proximity does not establish a relationship.')));
   for(const {start,length} of hits){
    const end=start+length;
    turns.append(note('#'+start),h('blockquote',{dir:'auto',className:'doc-body'},
@@ -2690,8 +2892,8 @@ async function researchPassage(source){
  q.value=source.selection||'';
  q.oninput=clear;
  q.onkeydown=e=>{if(e.key==='Enter')find().catch(e=>toast(e.message))};
- shell(t('بحث في المستند','Document research'),panel(note(t('بحث محلي في النص فقط. لا يُحفظ في السجل.','Local text lookup only. Excluded from saved history.')),
-  toolsRow(q,control(t('بحث','Search'),find),clearSearch(q,clear),control(t('بحث جديد','New research'),()=>law())),turns));
+ shell(t('بحث في المستند','Document research'),h('section',{className:'doc-research'},note(t('بحث محلي في النص فقط. لا يُحفظ في السجل.','Local text lookup only. Excluded from saved history.')),
+  turns,toolsRow(q,control(t('بحث','Search'),find),clearSearch(q,clear),control(t('بحث جديد','New research'),()=>law()))));
  await find();
 }
 async function law(){
@@ -3196,7 +3398,8 @@ async function law(){
 
  const excerpts=h('section',{className:'library-excerpts','aria-live':'polite'});
  let excerptRequest=0;
- function clearExcerpts(){excerptRequest++;excerpts.replaceChildren()}
+ const offlineQuestion=h('p',{className:'local-question',dir:'auto'});
+ function clearExcerpts(){excerptRequest++;excerpts.replaceChildren();offlineQuestion.textContent=''}
  matterSelect.addEventListener('change',clearExcerpts);
  scopeSelect.addEventListener('change',clearExcerpts);
  async function findPassages(q){
@@ -3204,6 +3407,7 @@ async function law(){
   const request=excerptRequest,case_id=Number(matterSelect.value);
   if(scopeSelect.value!=='firm_documents'||!case_id)return;
   try{
+   offlineQuestion.textContent=q;
    excerpts.textContent=uiText('جارٍ البحث…','Searching…');
    const hits=await api('/research/library-passages','POST',{q,scope:'firm_documents',case_id,focused:true});
    if(request!==excerptRequest||scopeSelect.value!=='firm_documents'||case_id!==Number(matterSelect.value))return;
@@ -3232,8 +3436,8 @@ async function law(){
      quote.textContent=hit.text;collapse.hidden=true;source.hidden=false;source.focus();
     });
     collapse.hidden=true;
-    return h('details',{open:index===0},h('summary',{textContent:hit.name+' · #'+hit.id+' · v'+hit.version+' · '+hit.offset}),
-     toolsRow(source,collapse),quote);
+    return h('details',{open:index===0},h('summary',{textContent:hit.name+' · v'+hit.version}),
+     quote,toolsRow(source,collapse));
    });
    excerpts.replaceChildren(h('strong',{textContent:uiText('مقتطفات المكتبة المطابقة للكلمات فقط','Library keyword matches only')}),
     h('small',{textContent:uiText('راجع الأصل قبل الاعتماد على النص المستخرج.','Check extracted text against the original.')}),resultCount(hits.length),...cards);
@@ -3242,16 +3446,20 @@ async function law(){
  const offline=tick(true);
  const offlineLabel=field(uiText('بحث محلي بالكلمات فقط','Offline keywords only'),offline);
  offline.disabled=!allowed('research.ai');
- const modeLabel=()=>{offlineLabel.hidden=scopeSelect.value!=='firm_documents'};
+ const modeLabel=()=>{
+  offlineLabel.hidden=scopeSelect.value!=='firm_documents';
+  if(offlineLabel.hidden)researchStatus.textContent='';
+ };
  scopeSelect.addEventListener('change',modeLabel);
  scopeTabs.addEventListener('click',modeLabel);
- composer.addEventListener('input',clearExcerpts);
+ offline.onchange=clearExcerpts;
  const send=makeBtn('إرسال',async()=>{
    const message=composer.value.trim();if(!message||sending)return;
    const current=message;
    if(scopeSelect.value==='firm_documents'&&!matterSelect.value){showResearchMatterError();return}
    findPassages(current);
    if((offline.checked||!allowed('research.ai'))&&scopeSelect.value==='firm_documents'){
+    composer.value='';offlineQuestion.scrollIntoView({block:'nearest'});
     researchStatus.textContent=uiText('مقتطفات فقط. تحقق من الأسماء وصلة القرابة في المصدر.','Excerpts only. Verify names and relationships in the source.');
     return;
    }
@@ -3281,8 +3489,7 @@ async function law(){
  modeLabel();
  const composerArea=h('section',{className:'research-composer card'},
   h('details',{className:'research-info'},h('summary',{textContent:uiText('النطاق وحدود المصادر','Scope and source limitations')}),researchCorpusStatus,researchTrustStatus,researchEmptyState),
-  h('div',{className:'research-composer-controls'},scopeTabs,scopeSelect,matterLabel,openDocumentWorkspace),
-  offlineLabel,composer,toolsRow(paperclipButton,send,clearSearch(composer,clearExcerpts)),uploadPanel,excerpts,h('div',{className:'mut',textContent:LANG==='ar'?'Enter للإرسال · Shift+Enter لسطر جديد':'Enter to send · Shift+Enter for a new line'}),h('details',{},h('summary',{textContent:uiText('أمثلة للأسئلة','Example questions')}),researchExamples));
+  composer,toolsRow(paperclipButton,send),uploadPanel,h('div',{className:'mut',textContent:LANG==='ar'?'Enter للإرسال · Shift+Enter لسطر جديد':'Enter to send · Shift+Enter for a new line'}),h('details',{},h('summary',{textContent:uiText('أمثلة للأسئلة','Example questions')}),researchExamples));
  const loadResearchCorpusStatus=async()=>{
   if(!ME.can_review_legal){
    try{
@@ -3307,7 +3514,9 @@ async function law(){
   if(paperclipButton.hidden){uploadPanel.hidden=true;paperclipButton.setAttribute('aria-expanded','false')}
  };
  scopeTabs.addEventListener('click',showAttach);scopeSelect.addEventListener('change',showAttach);showAttach();
- const answerView=h('section',{className:'research-main'},composerArea,researchStatus,thread);
+ const transcript=h('div',{className:'conversation'},thread,offlineQuestion,excerpts,researchStatus);
+ const scopes=h('div',{className:'research-composer-controls'},scopeTabs,scopeSelect,matterLabel,offlineLabel);
+ const answerView=h('section',{className:'research-main'},scopes,transcript,composerArea);
  function researchView(mode){
   sidebar.hidden=mode!=='history';evidencePanel.hidden=mode!=='evidence';answerView.hidden=mode!=='answer';
   historyToggle.setAttribute('aria-expanded',String(!sidebar.hidden));
@@ -3324,10 +3533,12 @@ async function law(){
   researchView('answer');evidenceToggle.focus();
  }));
  evidenceToggle.setAttribute('aria-expanded','false');
- const researchPageActions=h('div',{className:'workspace-actions research-page-actions'},historyToggle,evidenceToggle,control(uiText('بحث ملفات المكتب','Search office files'),async()=>{
+ const extra=h('details',{className:'research-menu'},h('summary',{textContent:uiText('المزيد','More')}),toolsRow(openDocumentWorkspace,control(uiText('بحث ملفات المكتب','Search office files'),async()=>{
   const files=await fileWorkspace(null,true);
   shell(uiText('بحث ملفات المكتب','Search office files'),toolsRow(control(uiText('العودة للمحادثة','Back to conversation'),()=>law())),files);
- }),allowed('cases.edit')&&btn(uiText('حفظ','Save'),saveCurrentMemo,'g'),allowed('export')&&btn(uiText('تصدير مذكرة','Export memo'),exportCurrentMemo,'g'),btn(uiText('بحث جديد','New research'),newChat,'primary'));
+ }),allowed('cases.edit')&&btn(uiText('حفظ','Save'),saveCurrentMemo,'g'),allowed('export')&&btn(uiText('تصدير مذكرة','Export memo'),exportCurrentMemo,'g')));
+ extra.append(...composerArea.querySelectorAll(':scope>details'));
+ const researchPageActions=h('div',{className:'workspace-actions research-page-actions'},historyToggle,evidenceToggle,extra,btn(uiText('بحث جديد','New research'),newChat,'primary'));
  shell(LANG==='ar'?'البحث القانوني':'Legal Research',researchPageActions,documentWorkspace,h('div',{className:'research-layout'},sidebar,answerView,evidencePanel));
  try{
   await drawList();

@@ -148,6 +148,19 @@ class LitigationWorkflowTests(unittest.TestCase):
                 self.assertIn("&lt;script&gt;", preview.text)
             else:
                 self.assertEqual(preview.content, buf.getvalue())
+                self.assertEqual(self.client_b.get(url, params={"page": 1}).status_code, 404)
+                with patch.dict("sys.modules", {"pymupdf": None}):
+                    self.assertEqual(self.client_a.get(url, params={"page": 1}).status_code, 503)
+                import importlib.util
+                if importlib.util.find_spec("pymupdf"):
+                    image = self.client_a.get(url, params={"page": 1})
+                    self.assertEqual(image.status_code, 200)
+                    self.assertEqual(image.headers["x-page-count"], "1")
+                    self.assertEqual(image.headers["content-type"], "image/png")
+                    self.assertIn("no-store", image.headers["cache-control"])
+                    self.assertEqual(self.client_a.get(url, params={"page": 2}).status_code, 422)
+                    self.assertEqual(self.client_a.get(url).content, buf.getvalue())
+
 
     def test_junior_permissions_and_explicit_consent(self):
         from unittest.mock import patch
