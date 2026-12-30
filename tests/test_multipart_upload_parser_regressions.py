@@ -29,7 +29,6 @@ class MultipartUploadParserRegressionTests(unittest.IsolatedAsyncioTestCase):
             DELIMITER + b"\r\n"
             + b'Content-Disposition: form-data; name="files"; filename="empty.pdf"\r\n'
             + b"Content-Type: application/pdf\r\n\r\n"
-            + b"\r\n"
             + DELIMITER + b"\r\n"
             + b'Content-Disposition: form-data; name="files"; filename="matter.pdf"\r\n'
             + b"Content-Type: application/pdf\r\n\r\n"
