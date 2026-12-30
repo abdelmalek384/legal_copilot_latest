@@ -479,7 +479,7 @@ Focused Python run passed 21 tests with 367 deselected and three warnings. Inlin
 
 ## Phase 2 closure report · final research actions
 
-Application candidate `7689bcbee33b16578ecac95616bc060bfff156f4` on `fix/phase2-simulation`. Technical corrections are ready for owner sign-off. Phase 2 remains open until explicit personal acceptance. No main merge or Phase 3.
+**Phase 2 CLOSED — 30 December 2026.** The owner officially accepted application commit `7689bcbee33b16578ecac95616bc060bfff156f4` on `fix/phase2-simulation` and approved GitHub publication of the application and coordination report. This decision supersedes earlier pending-acceptance entries. The documented limitations remain on record. Phase 3 remains unauthorized.
 
 The reviewed empty-result change at 2f6bbff5b kept scope changes explicit, removed empty evidence panels and moved technical actions to More. Nine targeted tests passed in that earlier run. The last acceptance defect was a shortcut that focused the composer without initiating a search. The dates shortcut inserted sample text and comparison stopped at file selection.
 
