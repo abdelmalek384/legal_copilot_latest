@@ -1,0 +1,27 @@
+# AI-2 progress — multipart upload parser regressions (2026-12-30)
+
+## Scope
+Added focused synthetic wire-format regressions for the existing Starlette multipart upload parser on the python-multipart 0.0.37 dependency-update branch. No upload endpoint, document extraction, tenant routing, or AI-1 retrieval behavior was changed.
+
+## Changes
+- Empty file part followed by a valid file remains represented as two distinct upload fields with exact contents.
+- Bare LF embedded in a multipart part-header value is rejected as malformed input.
+
+## Branch and dependency
+- Base: `dependabot/pip/python-multipart-0.0.37`
+- Working branch: `ai2/multipart-upload-regressions-20261230`
+- Dependency target: `python-multipart==0.0.37`
+- The mainline hash lock still pins `python-multipart==0.0.33`. Do not merge the dependency upgrade until the Python 3.12 hash lock is regenerated with the project's pinned pip-tools process and reviewed; do not hand-edit hashes.
+
+## Validation
+- Source and test read-back: required before PR creation.
+- Runtime execution: not performed in this environment; no Python runtime/checkout was available.
+- GitHub Actions: not used (billing restriction).
+- Browser/upload acceptance: not performed.
+- No real files, client records, credentials, or external storage were used.
+
+## Remaining acceptance
+1. Regenerate `requirements-py312.lock` from the updated requirements using the repository's pinned Python 3.12/pip-tools environment.
+2. Execute this module and the existing upload/document extraction regressions on the exact PR head.
+3. Exercise the actual authenticated upload route with synthetic multipart requests, including request-size and tenant-scope negative controls.
+4. Complete bilingual browser and mobile acceptance separately.
