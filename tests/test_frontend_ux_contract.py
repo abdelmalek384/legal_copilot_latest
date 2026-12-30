@@ -436,20 +436,23 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("highlightTerms(s.text||'',sourceQuestion,s.matched_terms)", HTML)
 
     def test_research_empty_state_reads_scope_from_message_result(self):
-        self.assertIn("const messageScope=(m.result&&m.result.scope)||m.scope||'unknown'", HTML)
-        self.assertIn("messageScope==='metadata_only'", HTML)
-        self.assertIn("messageScope==='firm_documents'", HTML)
-        self.assertIn("messageScope==='verified_corpus'", HTML)
-        self.assertIn("if(messageScope!=='metadata_only')actions.append", HTML)
-        self.assertIn("const messageQuestion=messages.slice(0,messageIndex).reverse().find(x=>x.role==='user')?.content||priorQuestion||''", HTML)
-        self.assertIn("api('/research/discover','POST',{q:messageQuestion}),messageQuestion", HTML)
+        research = HTML.split("async function law(){", 1)[1].split("function documentIntelligencePanel", 1)[0]
+        self.assertIn("const messageScope=(m.result&&m.result.scope)||m.scope||'unknown'", research)
+        self.assertIn("bubble.prepend(emptyReply(messageScope,question))", research)
+        self.assertIn("if(m.role==='assistant'&&!empty)bubble.append(answerTabBar", research)
+        self.assertIn("evidenceToggle.hidden=!hasEvidence", research)
+        self.assertIn("if(latest)turnTools.prepend(actions)", research)
+        self.assertIn("extra.append(turnTools", research)
+        self.assertNotIn("scopeSelect.value='office'", research)
 
     def test_research_empty_state_copy_matches_selected_scope(self):
-        self.assertIn("No matching source-catalog metadata was returned; this search does not retrieve legal text.", HTML)
-        self.assertIn("No case-record passages were attached to this answer.", HTML)
-        self.assertIn("No relevant verified legal text was returned by this verified-corpus search.", HTML)
-        self.assertIn("No source records were returned; the search scope was not recorded.", HTML)
-        self.assertIn("if(messageScope!=='metadata_only')actions.append", HTML)
+        for text in ("No catalog entry matched.", "No passage matched in this case.",
+                     "I couldn’t find verified legal text", "No source was recorded for this answer.",
+                     "No passage matched these files.", "Edit question"):
+            self.assertIn(text, HTML)
+        self.assertIn("emptyReply(office?'office':'firm_documents',q)", HTML)
+        self.assertIn("emptyReply('metadata_only',question)", HTML)
+        self.assertIn("verified&&(checkingCorpus||!allowed('research.ai'))", HTML)
 
     def test_research_async_status_and_toasts_are_announced(self):
         self.assertIn('id="toast" role="status" aria-live="polite" aria-atomic="true"', HTML)
@@ -1638,7 +1641,7 @@ class FrontendUXContractTests(unittest.TestCase):
         self.assertIn("api('/legal-review/coverage')", research)
         self.assertIn("row.documents_with_verified_operational_text", research)
         self.assertIn("researchCorpusStatus", research)
-        self.assertIn("No verified legal documents are in the corpus yet. Add legal sources to begin research.", research)
+        self.assertIn("No verified legal texts are available yet. Try Case research or Office documents.", research)
         self.assertIn("message.trust_tier||(message.result&&message.result.trust_tier))==='source_matched'", research)
         self.assertIn("Test mode: Source-matched — not lawyer-reviewed", research)
 

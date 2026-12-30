@@ -3585,3 +3585,14 @@ html #shell #main .research-main .research-composer-controls label {max-width:10
 html #shell #main .research-main .research-composer-controls select {min-width:0;max-width:100%}
 html #shell #main .research-main .research-composer-controls>select {width:auto!important;max-width:min(250px,100%)}
 #main .research-menu[open] {background:white;border-radius:10px;padding:10px;box-shadow:0 8px 30px #14284b26}
+
+/* Keep empty research replies readable in both writing directions. */
+#main .research-reply {max-width:62ch;line-height:1.6;text-align:start}
+#main .research-reply p {margin:0 0 10px}
+#main .research-reply .tools {justify-content:flex-start;flex-wrap:wrap}
+#main .research-reply button {border:0;background:#eaf1ff;color:#14284b}
+#main .research-menu[open] {max-height:70dvh;overflow:auto}
+html #shell #main .turn-tools>.tools {display:flex!important;flex-direction:column;align-items:stretch;gap:4px}
+#main .research-menu .turn-tools button {width:100%;overflow-wrap:anywhere}
+#main .research-reply+details {margin-block-start:10px}
+#main .research-status-banner:empty {display:none!important}
