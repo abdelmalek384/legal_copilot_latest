@@ -500,6 +500,31 @@ class LitigationWorkflowTests(unittest.TestCase):
         self.assertIn("Disputed amount 200.", excerpts)
         self.assertLessEqual(len(excerpts), 5)
 
+    def test_quick_research_dates_and_comparison(self):
+        endpoint = "/research/library-passages"
+        case = self.case_id
+        data = dict(location="case", case_id=case, category="contract")
+        bodies = ["Invalid 31/02/2027. Due ٢٠/٠٢/٢٠٢٧.", "Payment due 2027-03-01."]
+        refs = []
+        for i, text in enumerate(bodies):
+            response = self._mutate(self.client_a, "post", "/documents/library",
+                                    json=dict(data, name=f"Dates{i}.txt", text=text))
+            self.assertEqual(response.status_code, 201, response.text)
+            refs.append("library:" + str(response.json()["id"]))
+
+        def request(action, documents, actor=None):
+            return self._mutate(actor or self.client_a, "post", endpoint,
+                                json=dict(q="dates", action=action, scope="documents",
+                                          case_id=case, documents=documents))
+
+        dates = request("dates", refs).json()
+        self.assertEqual({r["literal"] for r in dates}, {"٢٠/٠٢/٢٠٢٧", "2027-03-01"})
+        self.assertEqual([r["text"] for r in request("compare", refs[::-1]).json()], bodies[::-1])
+        for invalid in ([], refs[:1], [refs[0]] * 2):
+            self.assertEqual(request("compare", invalid).status_code, 422)
+        for action in ("dates", "compare"):
+            self.assertEqual(request(action, refs, self.client_b).status_code, 404)
+
     def test_subject_specific_family_excerpts(self):
         story = "Louis was an orphan. Henry was the son of artist Alice Hill."
         r = self._mutate(self.client_a, "post", "/documents/library", json=dict(
@@ -581,6 +606,9 @@ class LitigationWorkflowTests(unittest.TestCase):
             removed = self._mutate(self.client_a, "delete", f"/cases/{cid}/members/{uid}")
             self.assertEqual(removed.status_code, 200, removed.text)
             self.assertEqual(post(lawyer, endpoint, **office), [])
+            for action in ("compare", "dates"):
+                denied = dict(selected, action=action, documents=[f"{r['kind']}:{r['id']}" for r in hits])
+                self.assertEqual(self._mutate(lawyer, "post", endpoint, json=denied).status_code, 404)
             self.assertEqual(self._mutate(lawyer, "post", endpoint, json=selected).status_code, 404)
             revoked = self._mutate(lawyer, "post", endpoint, json=question)
             self.assertIn(revoked.status_code, (403, 404))

@@ -12569,6 +12569,7 @@ def _library_rows(c, u, query="", category="", client_id=None, case_id=None,
 
 
 class LibraryQuestion(BaseModel):
+    action: str = Field(default="evidence", pattern="^(evidence|dates|compare)$")
     focused: bool = False
     q: str = Field(min_length=1, max_length=2000)
     case_id: int | None = Field(default=None, gt=0)
@@ -12618,6 +12619,7 @@ def _passage_sources(c, u, b):
             raise HTTPException(422, "invalid document reference")
         kind, number = key.split(":")
         ids[kind].append(number)
+    queries = []
     for kind, sql in (("library", library), ("case", chunks)):
         if b.documents:
             if not ids[kind]:
@@ -12628,7 +12630,34 @@ def _passage_sources(c, u, b):
             count = c.execute(prefix + "SELECT COUNT(DISTINCT id) FROM (" + sql + ")", params).fetchone()[0]
             if count != len(ids[kind]):
                 raise HTTPException(404, "document unavailable")
-        yield from c.execute(prefix + sql, params)
+        queries.append((prefix + sql, params.copy()))
+    for query, bindings in queries:
+        yield from c.execute(query, bindings)
+
+
+_NUMERIC_DATE = re.compile(r"(?<!\d)(\d{4}|\d{1,2})([./-])(\d{1,2})\2(\d{1,2}|\d{4})(?!\d)")
+
+
+def _dated_passages(rows):
+    """Bound output and keep literal dates and offsets in the authorized source."""
+    hits = []
+    for row in rows:
+        body = row["body"]
+        for match in _NUMERIC_DATE.finditer(body):
+            first, _, month, last = match.groups()
+            year, day = (first, last) if len(first) == 4 else (last, first)
+            if len(year) != 4 or len(day) > 2:
+                continue
+            try:
+                date(int(year), int(month), int(day))
+            except ValueError:
+                continue
+            start = max(0, match.start() - 140)
+            hits.append({key: row[key] for key in row.keys() if key != "body"})
+            hits[-1].update(offset=start, text=body[start:match.end()+140], literal=match.group())
+            if len(hits) == 5:
+                return hits
+    return hits
 
 
 @app.post("/research/library-passages")
@@ -12636,6 +12665,20 @@ def library_passages(b: LibraryQuestion, u: dict = Depends(user)):
     """Live excerpts only. Never persist these as answers or send them to a provider."""
     c = conn()
     need(c, u, b.case_id)
+    if b.action == "dates":
+        return _dated_passages(_passage_sources(c, u, b))
+    if b.action == "compare":
+        if b.scope != "documents" or len(b.documents) != 2 or len(set(b.documents)) != 2:
+            raise HTTPException(422, "select two distinct documents")
+        excerpts = {}
+        for row in _passage_sources(c, u, b):
+            key = f"{row['kind']}:{row['id']}"
+            if key not in excerpts and row["body"].strip():
+                excerpts[key] = {k: row[k] for k in row.keys() if k != "body"}
+                excerpts[key].update(offset=0, text=row["body"][:500])
+        if len(excerpts) != 2:
+            raise HTTPException(404, "two readable documents required")
+        return [excerpts[key] for key in b.documents]
     ignored = set(tokens("who what is the of in how when was did a for whose does are s about "
                          "tell me and or do know his her their name will be من هو هي هل ما كان عن اسم"))
     terms = set(expanded_tokens(b.q)) - ignored

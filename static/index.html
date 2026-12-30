@@ -3526,11 +3526,38 @@ async function law(){
  const researchExamples=h('div',{className:'research-example-chips',role:'group','aria-label':LANG==='ar'?'أمثلة للبحث':'Example research questions'});
  [['ما شروط إنهاء عقد العمل؟','What notice is required to terminate an employment contract?'],['كيف تُحسب مكافأة نهاية الخدمة؟','How is end-of-service gratuity calculated?'],['ما المستندات اللازمة لإثبات علاقة العمل؟','Which documents can evidence an employment relationship?'],['ما القواعد المسجلة للإجازات؟','What rules are recorded for employee leave?']].forEach(([ar,en])=>researchExamples.append(h('button',{type:'button',className:'research-example-chip',textContent:LANG==='ar'?ar:en,onclick:()=>{composer.value=LANG==='ar'?ar:en;composer.focus()}})));
 
- const compareFiles=control(uiText('مقارنة مستندات','Compare documents'),()=>{picker.open=true;filename.focus()});
+ const evidenceLabel=uiText('العثور على دليل','Find evidence');
+ const datesLabel=uiText('العثور على تواريخ','Find dates');
+ const compareLabel=uiText('مقارنة مستندات','Compare documents');
+ const pickTwo=uiText('اختر مستندين مختلفين ثم اضغط مقارنة مستندات.','Select two different documents, then choose Compare documents.');
+ const pickerHint=note(pickTwo);
+ function quickSearch(action){
+  if(sending)return;
+  if(scopeSelect.value==='firm_documents'&&!matterSelect.value){showResearchMatterError();return}
+  if(uploadInput.files.length||uploadSubmit.dataset.busy==='1'){
+   uploadPanel.hidden=false;uploadPanel.scrollIntoView({block:'nearest'});return;
+  }
+  if(action==='evidence'){
+   if(!composer.value.trim()){
+    researchStatus.textContent=uiText('اكتب اسماً أو عبارة أو سؤالاً ثم اضغط إرسال للبحث في النطاق المحدد.','Enter a name, phrase or question, then press Send to search this scope.');
+    composer.focus();return;
+   }
+   send.click();return;
+  }
+  if(picker.hidden)return;
+  if(action==='compare'&&selectedFiles.size!==2){
+   researchStatus.textContent=pickTwo;
+   if(selectedFiles.size>2){chips.querySelector('button').focus();return}
+   pickerHint.hidden=false;picker.open=true;filename.focus();return lookupFiles();
+  }
+  picker.open=false;researchStatus.textContent='';
+  return findPassages(action==='dates'?datesLabel:compareLabel,action);
+ }
+ const evidenceAction=control(evidenceLabel,()=>quickSearch('evidence'));
+ const dateAction=control(datesLabel,()=>quickSearch('dates'));
+ const compareFiles=control(compareLabel,()=>quickSearch('compare'));
  const welcome=h('section',{className:'research-welcome'},heading(uiText('ابحث في قضيتك','Research your case')),
-  toolsRow(control(uiText('العثور على دليل','Find evidence'),()=>composer.focus()),
-   control(uiText('العثور على تواريخ','Find dates'),()=>{composer.value=uiText('تاريخ التسليم','Delivery date');composer.focus()}),
-   compareFiles));
+  toolsRow(evidenceAction,dateAction,compareFiles));
  const clientFilter=choice([['',uiText('كل ملفات المكتب المصرح بها','All authorized office documents')]],'');
  clientFilter.setAttribute('aria-label',uiText('الموكل','Client'));
  if(allowed('clients.view'))for(const c of await api('/clients'))clientFilter.append(new Option(c.name,c.id));
@@ -3563,7 +3590,7 @@ async function law(){
   else if(library.items.length===15||legacy.items.length===15)options.append(note(uiText('حدد الاسم لعرض نتائج أدق','Refine the name for more matches')));
  }
  const picker=h('details',{className:'source-picker'},h('summary',{textContent:uiText('اختيار مستندات','Select documents')}),
-  h('div',{},toolsRow(filename,control(uiText('بحث','Search'),lookupFiles)),options));
+  h('div',{},pickerHint,toolsRow(filename,control(uiText('بحث','Search'),lookupFiles)),options));
  filename.oninput=()=>{++lookup;options.replaceChildren()};
  filename.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookupFiles()}};
  function resetSources(){
@@ -3571,7 +3598,8 @@ async function law(){
   clientFilter.hidden=scopeSelect.value!=='office';
   picker.hidden=!['office','firm_documents'].includes(scopeSelect.value);
   if(clientFilter.hidden)clientFilter.value='';
-  compareFiles.hidden=picker.hidden;
+  pickerHint.hidden=true;
+  dateAction.hidden=compareFiles.hidden=picker.hidden;
   ++historyRequest;activeId=null;renderMessages([]);
   researchStatus.textContent=scopeSelect.value==='metadata_only'?uiText('فهرس المصادر فقط','Source catalog · metadata only'):'';
  }
@@ -3580,7 +3608,7 @@ async function law(){
  const offlineQuestion=h('p',{className:'local-question',dir:'auto'});
  function clearExcerpts(){excerptRequest++;excerpts.replaceChildren();offlineQuestion.textContent='';evidenceToggle.hidden=!evidenceCards.childElementCount}
  for(const element of [matterSelect,scopeSelect,clientFilter])element.addEventListener('change',resetSources);
- async function findPassages(q){
+ async function findPassages(q,action='evidence'){
   clearExcerpts();
   const request=excerptRequest,office=scopeSelect.value==='office';
   const case_id=office?null:Number(matterSelect.value),client_id=office&&clientFilter.value?Number(clientFilter.value):null;
@@ -3590,16 +3618,32 @@ async function law(){
   try{
    offlineQuestion.textContent=q;
    excerpts.textContent=uiText('جارٍ البحث…','Searching…');
-   const hits=await api('/research/library-passages','POST',{q,scope,case_id,client_id,documents,focused:true});
+   const hits=await api('/research/library-passages','POST',{q,scope,case_id,client_id,documents,focused:true,action});
    if(request!==excerptRequest||(!office&&case_id!==Number(matterSelect.value)))return;
    if(!hits.length){
     researchStatus.textContent='';
+    if(action==='dates'){
+     excerpts.textContent=uiText('لم نجد تواريخ رقمية صالحة بسنة من أربعة أرقام في هذا النطاق.','No valid numeric dates with four-digit years found in this scope.');return;
+    }
     excerpts.replaceChildren(emptyReply(office?'office':'firm_documents',q));return;
    }
    evidenceToggle.hidden=false;
+   const comparing=action==='compare';
+   const words=value=>value.split(/([\p{L}\p{N}]+)/gu);
    const cards=hits.map((hit,index)=>{
     const readable=value=>value.replace(/^\[\[PDF_PAGE:(\d+)\]\]$/gm,(_,n)=>uiText('صفحة ','Page ')+n);
-    const quote=h('blockquote',{dir:'auto',textContent:readable(hit.text)});
+    const quote=h('blockquote',{dir:'auto'});
+    function showExcerpt(){
+     const text=readable(hit.text);
+     if(comparing){
+      const other=new Set(words(readable(hits[1-index].text)).map(searchFold));
+      quote.append(...words(text).map((part,i)=>i%2&&!other.has(searchFold(part))?h('mark',{textContent:part}):part));
+     }else if(hit.literal){
+      const start=text.indexOf(hit.literal);
+      quote.append(text.slice(0,start),h('mark',{textContent:hit.literal}),text.slice(start+hit.literal.length));
+     }else quote.textContent=text;
+    }
+    showExcerpt();
     const source=control(uiText('عرض النص الكامل','Read full text'),async()=>{
      let doc;
      try{
@@ -3625,15 +3669,25 @@ async function law(){
     });
     const collapse=control(uiText('العودة للمقتطف','Back to excerpt'),()=>{
      quote.classList.remove('full-source');
-     quote.textContent=readable(hit.text);collapse.hidden=true;source.hidden=false;source.focus();
+     quote.textContent="";showExcerpt();collapse.hidden=true;source.hidden=false;source.focus();
     });
     collapse.hidden=true;
-    return h('details',{open:index===0},h('summary',{textContent:hit.name+(hit.version?' · v'+hit.version:hit.page?' · '+uiText('صفحة ','Page ')+hit.page:'')}),
+    return h('details',{open:comparing||index===0},h('summary',{textContent:(hit.literal?hit.literal+' · ':'')+hit.name+(hit.version?' · v'+hit.version:hit.page?' · '+uiText('صفحة ','Page ')+hit.page:'')}),
      quote,toolsRow(source,collapse));
    });
+   if(comparing||action==='dates'){
+    const description=comparing
+     ?uiText('بداية كل مستند (حتى ٥٠٠ حرف). التظليل للكلمات والأرقام غير الموجودة في المقتطف الآخر.','Opening excerpts, up to 500 characters each. Highlights show words and numbers absent from the other excerpt.')
+     :uiText('حتى خمسة تواريخ رقمية بالسنة أولاً أو اليوم أولاً. راجع الأصل.','Up to five numeric dates, year-first or day-first. Check the originals.');
+    excerpts.replaceChildren(note(description),...cards);return;
+   }
    excerpts.replaceChildren(h('strong',{textContent:uiText('أدلة محتملة · مطابقة محلية','Relevant evidence · offline keyword matches')}),
     h('small',{textContent:uiText('راجع الأصل قبل الاعتماد على النص المستخرج.','Check extracted text against the original.')}),resultCount(hits.length),...cards);
-  }catch{if(request===excerptRequest)excerpts.textContent=uiText('تعذر البحث في المكتبة','Library search unavailable')}
+  }catch{
+   if(request!==excerptRequest)return;
+   evidenceToggle.hidden=true;
+   excerpts.textContent=uiText('تعذر قراءة المصادر. راجع التحديد والصلاحيات.','Sources unavailable. Check the selection and permissions.');
+  }
  }
  const offline=tick(true);
  const offlineLabel=field(uiText('بحث محلي بالكلمات فقط','Offline keywords only'),offline);
@@ -3641,6 +3695,7 @@ async function law(){
  const modeLabel=()=>{
   offlineLabel.hidden=scopeSelect.value!=='firm_documents';
   const verified=scopeSelect.value==='verified_corpus';
+  evidenceAction.hidden=scopeSelect.value==='metadata_only'||(verified&&(checkingCorpus||!allowed('research.ai')||researchCorpusStatus.textContent===corpusWarning));
   send.disabled=sending||(verified&&(checkingCorpus||!allowed('research.ai')));
   if(verified)researchStatus.textContent=checkingCorpus?uiText('جارٍ فحص المصادر…','Checking verified sources…'):
    [researchCorpusStatus.textContent,!allowed('research.ai')&&uiText('البحث القانوني المتحقق غير متاح لهذا الحساب.','Verified search is unavailable for this account.')].filter(Boolean).join(' ');
