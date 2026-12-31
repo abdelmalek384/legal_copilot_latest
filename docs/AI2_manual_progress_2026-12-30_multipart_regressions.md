@@ -5,7 +5,7 @@ Added focused synthetic wire-format regressions for the existing Starlette multi
 
 ## Changes
 - Empty file part followed by a valid file remains represented as two distinct upload fields with exact contents.
-- Bare LF embedded in a multipart part-header value is rejected as malformed input.
+- Bare LF embedded in a multipart part-header value is rejected as malformed input.\n- A synthetic RFC 2046 preamble is ignored and legal transport padding after the opening boundary is accepted without changing file contents.
 
 ## Branch and dependency
 - Base: `dependabot/pip/python-multipart-0.0.37`
