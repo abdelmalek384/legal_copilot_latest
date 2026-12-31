@@ -337,3 +337,26 @@ Local checkout attempt `git ls-remote https://github.com/abdelmalek384/legal_cop
 - Issue #1903 remains open. Current PR #2068 body retains the requirements for exact source/version binding, full evidence and rights gates, matter-linked exclusion, test-firm-only retrieval, candidate rows unverified/not-in-force/not-applicable-as-of, and no `verified_corpus` or production relaxation.
 - No code change was made in this checkpoint because the only latest-head failure is the device/browser acceptance evidence gate and its detailed diagnostic was not available; guessing at or bypassing a release-evidence gate would be unsafe. No tests were executed locally. A local runtime/checkout remains blocked by DNS: prior `git ls-remote https://github.com/abdelmalek384/legal_copilot_latest.git HEAD` exited 128 (`Could not resolve host: github.com`). GitHub connector read access is available.
 - Percentages unchanged: #1903 86%, frontend 72%, security 80%, legal/compliance 43%, business readiness 28%, overall historical estimate 76.8% (0 pp). The latest full Tests workflow is red; no acceptance or readiness increase. Pilot NOT READY. No production access, `verified_corpus` relaxation, lawyer-verification promotion or Law 14/2025 activation.
+
+
+---
+
+## Live engineering checkpoint — 2026-12-31 (automation run)
+
+Repository state was re-read from GitHub. `main` is `d94222bd7e2bb3de8d0d030ba47554926771b628`; PR #2068 head before this checkpoint was `9e4da51e2bd6cf7de3b8e55cbf86b700ce9ee713`; compare against main: 192 ahead / 12 behind, merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`. PR #2068 remains open and unmerged.
+
+P0 files read at that head: `tools/source_match_evidence.py` blob `85919986e6039f93bb4869ac6818121dff429761`; `tests/test_source_matched_candidate_retrieval.py` blob `83d5a9ada0bd30da26e361d6afdc8dcab3672c43`. Adapter remains fail-closed for exact version/source, latest revision, all five affirmative flags, six approved uses, date/hash/independent-source matching, and credential-free HTTPS evidence. Firm-test feature/policy gates and matter isolation remain. No production or `verified_corpus` change.
+
+Exact-head Actions for `9e4da51...`:
+- Focused source-trust job `163143535470`, run `52714178706`: success; all four focused test steps succeeded (individual counts not retrieved).
+- Non-database safety job `163143535913`, run `52714178746`: success.
+- CodeQL/Bandit jobs `163143541828` / `163143541523`, run `52714178718`: success.
+- Aggregate test job `163143535909`, run `52714178706`: failure at device/browser acceptance evidence gate. Detailed log: `test_json_loader_rejects_excessive_nesting` and JSONL loader nesting/duplicate-key cases used literal backslash-n sequences, so JSONL parsing saw one malformed line and emitted “invalid JSON: Extra data” rather than the intended nesting/duplicate-key diagnostic.
+- Browser job `163143543208`, run `52714178804`: 21 tests, 5 failures, 10 errors; six visible buttons lack accessible names among findings.
+- Dependency audit job `163143541862`, run `52714178847`: exit 1; Python 3.12.16; `pip-audit --require-hashes --strict --progress-spinner off -r requirements-py312.lock`; `pypdf==7.1.0`, `CVE-2026-150312`, fixed version 7.2.0.
+
+Narrow test-fixture correction committed after inspecting the failing log: `220915c8bfbd11e2b1dd50bf25001edc9d7dd5fc`, file `tests/test_device_browser_acceptance.py` blob `059dfb96db7df958f31a2f67830f3d85748b13d5`. It changes three JSONL fixture delimiters from literal backslash+n to actual newline escapes. This is test-only; no acceptance gate was relaxed. **No test has yet run on this new commit.**
+
+PR #2050 was rechecked: merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; historical Tests, Non-database and Browser workflows failed; CodeQL and dependency audit passed. Its body says tests were not run during authoring.
+
+Local checkout remains unavailable in this environment; no local test command or exit status can be claimed. The next evidence must be exact-head CI for `220915c...`. Overall/P0 percentages unchanged (P0 86%, overall 76.8%); pilot NOT READY. No production, verified_corpus, lawyer-verification or Law 14/2025 relaxation.
