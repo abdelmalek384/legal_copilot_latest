@@ -5,7 +5,8 @@ Added focused synthetic wire-format regressions for the existing Starlette multi
 
 ## Changes
 - Empty file part followed by a valid file remains represented as two distinct upload fields with exact contents.
-- Bare LF embedded in a multipart part-header value is rejected as malformed input.\n- A synthetic RFC 2046 preamble is ignored and legal transport padding after the opening boundary is accepted without changing file contents.
+- Bare LF embedded in a multipart part-header value is rejected as malformed input.
+- A synthetic RFC 2046 preamble is ignored and legal transport padding after the opening boundary is accepted without changing file contents.
 
 ## Branch and dependency
 - Base: `dependabot/pip/python-multipart-0.0.37`
@@ -13,8 +14,11 @@ Added focused synthetic wire-format regressions for the existing Starlette multi
 - Dependency target: `python-multipart==0.0.37`
 - The mainline hash lock still pins `python-multipart==0.0.33`. Do not merge the dependency upgrade until the Python 3.12 hash lock is regenerated with the project's pinned pip-tools process and reviewed; do not hand-edit hashes.
 
+## 2026-12-31 extension
+Added one synthetic regression for RFC 2046 preamble skipping and transport padding after the opening delimiter. Exact uploaded bytes are asserted. This test is authored but not executed.
+
 ## Validation
-- Source and test read-back: required before PR creation.
+- Source, tests, and documentation were read back from the updated PR branch.
 - Runtime execution: not performed in this environment; no Python runtime/checkout was available.
 - GitHub Actions: not used (billing restriction).
 - Browser/upload acceptance: not performed.
