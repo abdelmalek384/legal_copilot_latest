@@ -45,12 +45,12 @@ class MultipartUploadParserRegressionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_preamble_and_transport_padding_before_first_boundary_are_accepted(self):
         payload = (
-            b"Synthetic multipart preamble that must be ignored\\r\\n"
-            + DELIMITER + b"   \\r\\n"
-            + b'Content-Disposition: form-data; name="file"; filename="matter.pdf"\\r\\n'
-            + b"Content-Type: application/pdf\\r\\n\\r\\n"
-            + b"%PDF-synthetic\\r\\n"
-            + DELIMITER + b"--\\r\\n"
+            b"Synthetic multipart preamble that must be ignored\r\n"
+            + DELIMITER + b"   \r\n"
+            + b'Content-Disposition: form-data; name="file"; filename="matter.pdf"\r\n'
+            + b"Content-Type: application/pdf\r\n\r\n"
+            + b"%PDF-synthetic\r\n"
+            + DELIMITER + b"--\r\n"
         )
         form = await _parse(payload)
         uploaded = form["file"]
