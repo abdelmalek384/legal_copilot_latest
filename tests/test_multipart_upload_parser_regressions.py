@@ -43,6 +43,20 @@ class MultipartUploadParserRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(files[1].filename, "matter.pdf")
         self.assertEqual(await files[1].read(), b"%PDF-synthetic")
 
+    async def test_preamble_and_transport_padding_before_first_boundary_are_accepted(self):
+        payload = (
+            b"Synthetic multipart preamble that must be ignored\\r\\n"
+            + DELIMITER + b"   \\r\\n"
+            + b'Content-Disposition: form-data; name="file"; filename="matter.pdf"\\r\\n'
+            + b"Content-Type: application/pdf\\r\\n\\r\\n"
+            + b"%PDF-synthetic\\r\\n"
+            + DELIMITER + b"--\\r\\n"
+        )
+        form = await _parse(payload)
+        uploaded = form["file"]
+        self.assertEqual(uploaded.filename, "matter.pdf")
+        self.assertEqual(await uploaded.read(), b"%PDF-synthetic")
+
     async def test_bare_lf_in_part_header_value_is_rejected(self):
         payload = (
             DELIMITER + b"\r\n"
