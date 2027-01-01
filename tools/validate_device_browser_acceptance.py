@@ -221,8 +221,33 @@ def _read_evidence_input(path):
         raise EvidenceError("evidence input must be valid UTF-8") from exc
 
 
+MAX_JSON_NESTING = 100
+
+def _reject_excessive_json_nesting(raw):
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in raw:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == chr(92):
+                escaped = True
+            elif character == chr(34):
+                in_string = False
+            continue
+        if character == chr(34):
+            in_string = True
+        elif character == chr(91) or character == chr(123):
+            depth += 1
+            if depth > MAX_JSON_NESTING:
+                raise EvidenceError("evidence JSON nesting exceeds parser limits")
+        elif character == chr(93) or character == chr(125):
+            depth = max(0, depth - 1)
+
 def load_records(path):
     raw = _read_evidence_input(path)
+    _reject_excessive_json_nesting(raw)
     if not raw.strip():
         raise EvidenceError("input file is empty")
     try:
