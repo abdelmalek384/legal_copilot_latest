@@ -29,3 +29,6 @@ Added one synthetic regression for RFC 2046 preamble skipping and transport padd
 2. Execute this module and the existing upload/document extraction regressions on the exact PR head.
 3. Exercise the actual authenticated upload route with synthetic multipart requests, including request-size and tenant-scope negative controls.
 4. Complete bilingual browser and mobile acceptance separately.
+
+## 2027-01-01 isolated runtime check
+A temporary harness ran the three authored cases with the available Python 3.13.5 environment (`starlette==0.50.0`, `python-multipart==0.0.29`). Command: `python -m unittest discover -s <temporary-harness-directory> -p test_multipart_harness.py -v`. Result: 3 tests attempted, 2 failures and 1 error. The older parser rejected the preamble, did not preserve the empty header-only part as expected, and did not reject the bare LF header value. This environment does not match the PR dependency target (`python-multipart==0.0.37`) or pinned Python 3.12 lock, so the result is diagnostic only and is not an exact-head regression result. A first invocation using `python -m unittest -v <absolute-file-path>` was an invalid unittest invocation and failed module discovery; the corrected discovery invocation above produced the three parser results. No browser, authenticated-route, tenant-isolation, or production tests were run.
