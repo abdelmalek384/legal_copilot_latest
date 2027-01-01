@@ -2951,3 +2951,11 @@ Narrow test-fixture correction committed after inspecting the failing log: `2209
 PR #2050 was rechecked: merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; historical Tests, Non-database and Browser workflows failed; CodeQL and dependency audit passed. Its body says tests were not run during authoring.
 
 Local checkout remains unavailable in this environment; no local test command or exit status can be claimed. The next evidence must be exact-head CI for `220915c...`. Overall/P0 percentages unchanged (P0 86%, overall 76.8%); pilot NOT READY. No production, verified_corpus, lawyer-verification or Law 14/2025 relaxation.
+
+## Engineering checkpoint — 2027-01-01
+
+PR #2068 remains open, draft and unmerged. Latest application/test branch head before this documentation update: `5f12190b7630002b0d673d1980a5cc725ec916c8`. Main: `d94222bd7e2bb3de8d0d030ba47554926771b628`; merge base `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`; 199 commits ahead / 12 behind at the pre-documentation comparison.
+
+Fixed the exact CI causes found in run `52931086940`: added a 100-level JSON nesting guard before recursive parsing (`740b52a4ed9bfff292897adfde82db498b50c66c`) and corrected the invalid-UTF8 fixture to contain byte `0xff` (`5f12190b7630002b0d673d1980a5cc725ec916c8`). Both are unverified pending exact-head Actions. Prior-head device acceptance test command ran 25 tests and failed 3; no pass is claimed.
+
+Dependency audit `52931086985` failed on pypdf 7.1.0 / CVE-2026-150312. Browser acceptance `52931086962` failed; artifact 18316111669. Non-database `52931086942` and CodeQL `52931086930` passed on prior head. P0 #1903 controls remain unchanged. No production or `verified_corpus` relaxation. Pilot NOT READY; progress estimates unchanged.
