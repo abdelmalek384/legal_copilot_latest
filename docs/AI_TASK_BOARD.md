@@ -360,3 +360,11 @@ Narrow test-fixture correction committed after inspecting the failing log: `2209
 PR #2050 was rechecked: merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; historical Tests, Non-database and Browser workflows failed; CodeQL and dependency audit passed. Its body says tests were not run during authoring.
 
 Local checkout remains unavailable in this environment; no local test command or exit status can be claimed. The next evidence must be exact-head CI for `220915c...`. Overall/P0 percentages unchanged (P0 86%, overall 76.8%); pilot NOT READY. No production, verified_corpus, lawyer-verification or Law 14/2025 relaxation.
+
+## 2027-01-01 continuation — acceptance validator follow-up
+
+P0 #1903 remains the top task and remains 86% (no increase this run). Existing exact-version/source, complete evidence/rights and test-firm isolation controls are preserved; no production or `verified_corpus` relaxation.
+
+Actionable CI defect: prior exact-head Tests run `52931086940` / job `163873808884` ran `PYTHONPATH=. python tests/test_device_browser_acceptance.py` on hosted Python 3.12.16 and failed 3 of 25 tests. The invalid UTF-8 fixture used literal `\\xff` (valid UTF-8 bytes that form invalid JSON), and the JSON/JSONL loader had no deterministic nesting-depth bound. Committed parser hardening at `740b52a4ed9bfff292897adfde82db498b50c66c` (max nesting 100, fail closed before JSON decode) and fixture correction at `5f12190b7630002b0d673d1980a5cc725ec916c8` (actual `0xff` byte). Exact-head execution pending.
+
+Remaining blockers: browser acceptance `52931086962` failed (artifact `18316111669`); dependency audit `52931086985` failed on pypdf 7.1.0 / CVE-2026-150312 (fixed version 7.2.0); full Tests and browser results must be rerun after parser fixes. Branch comparison at pre-doc head: 199 ahead / 12 behind; do not blind-rebase. Local runtime remains blocked by DNS; no local tests.
