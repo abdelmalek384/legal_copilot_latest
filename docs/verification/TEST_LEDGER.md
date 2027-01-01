@@ -439,3 +439,15 @@ Narrow test-fixture correction committed after inspecting the failing log: `2209
 PR #2050 was rechecked: merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; historical Tests, Non-database and Browser workflows failed; CodeQL and dependency audit passed. Its body says tests were not run during authoring.
 
 Local checkout remains unavailable in this environment; no local test command or exit status can be claimed. The next evidence must be exact-head CI for `220915c...`. Overall/P0 percentages unchanged (P0 86%, overall 76.8%); pilot NOT READY. No production, verified_corpus, lawyer-verification or Law 14/2025 relaxation.
+
+## 2027-01-01 — exact-head CI diagnosis and parser hardening
+
+| Date | Commit / scope | Command or evidence | Outcome | Classification |
+|---|---|---|---|---|
+| 2027-01-01 | Prior PR #2068 head `1271a6830cdf9576e8ab2c7a34142be42684d898`; Tests run `52931086940`, job `163873808884`; hosted Ubuntu, Python 3.12.16 | `PYTHONPATH=. python tests/test_device_browser_acceptance.py` | 25 tests; 3 failures: invalid UTF-8 fixture encoded literal `\\xff`; JSON and JSONL 1,100-level nesting were not rejected | CI failure diagnosis |
+| 2027-01-01 | `740b52a4ed9bfff292897adfde82db498b50c66c`; validator blob `f51946c3009d5e121802560ebe8a5a00082f45ae` | Source change: pre-parse JSON nesting guard, maximum 100 containers | Committed; exact-head test not yet run | Code change, unverified |
+| 2027-01-01 | `5f12190b7630002b0d673d1980a5cc725ec916c8`; test blob `a00dacdce3c2fde9712e7344bcd179ad4e9f7128` | Fixture writes `bytes([255])` inside JSON string | Committed; exact-head test not yet run | Regression correction, unverified |
+| 2027-01-01 | Dependency audit run `52931086985`, job `163873814904` | `python -m pip_audit --require-hashes --strict --progress-spinner off -r requirements-py312.lock` | Exit 1; pypdf 7.1.0, CVE-2026-150312; fixed version 7.2.0 | CI failure |
+| 2027-01-01 | Browser run `52931086962`, job `163873813907` | Chromium browser acceptance workflow | Failed; screenshot artifact 18316111669 uploaded | CI failure |
+
+New commits have not yet produced exact-head workflow evidence. No local Python tests were run. Prior-head outcomes must not be attributed to the new head.
