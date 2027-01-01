@@ -193,3 +193,15 @@ Each gate requires an owner, exact candidate commit, reproducible command/config
 - Source review only; tests and GitHub Actions not run. Do not treat this as archive restore acceptance.
 
 - 2026-11-29: Staged-original recovery CLI now emits a structured JSON failure report for preflight, processing, and filesystem exceptions when `--json` is supplied. Incomplete reports explicitly mark mutations/findings incomplete, unknown counts as null, and require manual review. Added two authored regressions and a runbook stop/review instruction. Exact repository tests remain unexecuted; no Actions or live storage operations were used. See `docs/AI2_manual_progress_2026-11-29_recovery_json.md`.
+
+
+## Multipart upload parser regression — 2026-12-30
+
+- Added synthetic parser regressions on `ai2/multipart-upload-regressions-20261230` (based on `dependabot/pip/python-multipart-0.0.37`): an empty file part followed by a valid file must remain two distinct fields, and a bare LF in a part-header value must be rejected.
+- The mainline `requirements-py312.lock` still pins `python-multipart==0.0.33`, while the dependency PR updates `requirements.txt` to `0.0.37`. Lock parity is a release blocker. Regenerate with the repository's pinned Python 3.12/pip-tools process; do not hand-edit hashes.
+- Exact-head Python execution and authenticated route/browser upload tests were not run because no supported local Python checkout/runtime was available. GitHub Actions were not used due to billing constraints. No test pass or upload acceptance is claimed.
+
+
+- 2026-12-31: Extended the multipart parser regression branch with a synthetic RFC 2046 preamble plus transport-padding case. The parser must ignore preamble bytes and accept legal padding after the opening delimiter while preserving the uploaded file content. This is authored coverage only; no runtime test is claimed.
+
+- 2027-01-01: An isolated Python 3.13.5 harness was available, but it contained Starlette 0.50.0 and python-multipart 0.0.29 rather than the PR's Starlette/dependency set. Running the three synthetic multipart regressions against that older parser produced 3 failures/errors (empty-part preservation failed; preamble parsing errored at the preamble; bare-LF rejection was not raised). This is evidence that the old environment does not satisfy the 0.0.37 behavior, not a failure of the exact PR dependency set. Exact Python 3.12 lock regeneration and exact-head tests remain blocked; do not treat the isolated run as a PR test pass.
