@@ -368,3 +368,15 @@ Narrow test-fixture correction committed after inspecting the failing log: `2209
 PR #2050 was rechecked: merged at `791c72b97b00e0bbe42a703b9dc2f4d26eaa4f96`; historical Tests, Non-database and Browser workflows failed; CodeQL and dependency audit passed. Its body says tests were not run during authoring.
 
 Local checkout remains unavailable in this environment; no local test command or exit status can be claimed. The next evidence must be exact-head CI for `220915c...`. Overall/P0 percentages unchanged (P0 86%, overall 76.8%); pilot NOT READY. No production, verified_corpus, lawyer-verification or Law 14/2025 relaxation.
+
+## 2027-01-01 continuation — device acceptance parser hardening
+
+Live PR #2068 head before this documentation update: `5f12190b7630002b0d673d1980a5cc725ec916c8`; main: `d94222bd7e2bb3de8d0d030ba47554926771b628`; merge base: `7b7a5b7bdfea1a85d9ded39da4053e8c91310431`; comparison: 199 ahead / 12 behind. PR remains draft/open/unmerged.
+
+P0 #1903 source-match adapter and candidate retrieval remain unchanged in this run; current adapter blob `85919986e6039f93bb4869ac6818121dff429761`, synthetic retrieval test blob `83d5a9ada0bd30da26e361d6afdc8dcab3672c43`. Exact source/version, latest revision, strict evidence flags, six-use rights set, independent-copy checks, date chronology, central rights evidence and test-firm-only isolation remain in place. No production or `verified_corpus` relaxation.
+
+New acceptance-validator hardening: `tools/validate_device_browser_acceptance.py` now rejects JSON nesting beyond 100 levels before calling the recursive JSON decoder (commit `740b52a4ed9bfff292897adfde82db498b50c66c`, blob `f51946c3009d5e121802560ebe8a5a00082f45ae`). The invalid-UTF8 synthetic fixture now writes an actual byte `0xff`, not the two-character escaped sequence (commit `5f12190b7630002b0d673d1980a5cc725ec916c8`, test blob `a00dacdce3c2fde9712e7344bcd179ad4e9f7128`). These changes are committed but have no exact-head CI result yet.
+
+On prior head `1271a6830cdf9576e8ab2c7a34142be42684d898`, Tests run `52931086940`, job `163873808884`, Python 3.12.16: device/browser acceptance test command `PYTHONPATH=. python tests/test_device_browser_acceptance.py` ran 25 tests and failed 3. Failures: invalid-UTF8 fixture supplied valid UTF-8 containing invalid JSON escape; JSON and JSONL nesting tests expected a depth limit that the validator did not implement. New validator and fixture changes target those exact failures. Dependency audit run `52931086985`, job `163873814904`, exit 1: `pypdf==7.1.0`, `CVE-2026-150312`, fixed version 7.2.0. Browser run `52931086962`, job `163873813907`, failed; screenshot artifact 18316111669 uploaded. Non-database run `52931086942` and CodeQL `52931086930` passed. These are prior-head results only.
+
+Local checkout remains unavailable: `git ls-remote https://github.com/abdelmalek384/legal_copilot_latest.git HEAD` previously exited 128 due DNS resolution. No local tests claimed. Overall and workstream estimates unchanged; pilot NOT READY.
