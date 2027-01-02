@@ -288,7 +288,7 @@ class DeviceBrowserAcceptanceTests(unittest.TestCase):
     def test_evidence_loader_rejects_invalid_utf8(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "invalid.json"
-            path.write_bytes(b'{"record_version":1,"label":"\\xff"}')
+            path.write_bytes(b'{"record_version":1,"label":"' + bytes([255]) + b'"}')
             with self.assertRaisesRegex(EvidenceError, "valid UTF-8"):
                 load_records(path)
 
@@ -302,7 +302,7 @@ class DeviceBrowserAcceptanceTests(unittest.TestCase):
     def test_jsonl_loader_rejects_excessive_nesting(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "nested.jsonl"
-            path.write_text("[" * 1100 + "0" + "]" * 1100 + "\\n", encoding="utf-8")
+            path.write_text("[" * 1100 + "0" + "]" * 1100 + "\n", encoding="utf-8")
             with self.assertRaisesRegex(EvidenceError, "nesting exceeds parser limits"):
                 load_records(path)
 
@@ -320,7 +320,7 @@ class DeviceBrowserAcceptanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "duplicate.jsonl"
             path.write_text(
-                '{"record_version":1,"record_version":1}\\n{"record_version":1}\\n',
+                '{"record_version":1,"record_version":1}\n{"record_version":1}\n',
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(EvidenceError, "duplicate JSON object key"):

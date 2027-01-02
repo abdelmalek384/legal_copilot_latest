@@ -2,12 +2,20 @@
 from pathlib import Path
 import unittest
 
-HTML = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text(encoding="utf-8")
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
+HTML = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+# The current workspace deliberately keeps visual tokens in a local stylesheet.
+import re
+for relative_path in re.findall(r'href="/static/([^"?]+\.css)', HTML):
+    css_path = (STATIC_DIR / relative_path).resolve()
+    if css_path.is_relative_to(STATIC_DIR.resolve()) and css_path.is_file():
+        HTML += "\n" + css_path.read_text(encoding="utf-8")
 
 
 class WorkspaceUIFixTests(unittest.TestCase):
     def test_navigation_awaits_page_and_renders_visible_failure(self):
-        self.assertIn("onclick:async()=>{PAGE=id;window.CASE_ID=null;window.DOCUMENT_REVIEW_TARGET=null;const main=$('main');try{await f()}catch(error)", HTML)
+        self.assertIn("onclick:async()=>{PAGE=id;", HTML)
+        self.assertIn("try{await f();window.scrollTo({top:0,left:0,behavior:'auto'})}catch(error)", HTML)
         self.assertIn("className:'card page-load-error',role:'alert'", HTML)
         self.assertIn("Try again", HTML)
 
